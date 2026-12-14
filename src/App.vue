@@ -5,6 +5,7 @@ import type { HistoryPoint, ValuePoint } from "@/lib/history"
 import ItemPicker from "@/components/ItemPicker.vue"
 import AboutDialog from "@/components/AboutDialog.vue"
 import BrandMark from "@/components/BrandMark.vue"
+import BrandWordmark from "@/components/BrandWordmark.vue"
 import ItemSprite from "@/components/ItemSprite.vue"
 import MenuPopover from "@/components/MenuPopover.vue"
 import PriceChart from "@/components/PriceChart.vue"
@@ -434,7 +435,7 @@ const rangeThumb = computed(() => ({ transform: days.value === 7 ? "translateX(0
     <header class="topbar">
       <div class="wordmark">
         <BrandMark :size="18" />
-        <span class="wordmark-name">Xiangr</span>
+        <BrandWordmark class="wordmark-name" :height="13" />
       </div>
 
       <div class="topbar-actions">
@@ -748,14 +749,12 @@ const rangeThumb = computed(() => ({ transform: days.value === 7 ? "translateX(0
   gap: 10px;
   align-items: center;
   min-width: 0;
+  color: var(--text);
 }
 
 .wordmark-name {
-  font-family: "Audiowide", var(--font-ui);
-  font-size: 16px;
-  font-weight: 400;
-  letter-spacing: 0.015em;
-  line-height: 1;
+  height: 13px;
+  color: var(--text);
 }
 
 .topbar-actions {

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import BrandWordmark from "@/components/BrandWordmark.vue"
 import { useTrans } from "@/locales"
 
 const props = defineProps<{ open: boolean }>()
@@ -44,9 +45,7 @@ onBeforeUnmount(() => {
             </svg>
           </button>
 
-          <p class="about-eyebrow">
-            Xiangr
-          </p>
+          <BrandWordmark class="about-wordmark" :height="11" />
           <h2 class="about-title">
             {{ t("关于") }}
           </h2>
@@ -122,13 +121,9 @@ onBeforeUnmount(() => {
   color: var(--text);
 }
 
-.about-eyebrow {
-  margin: 0 0 10px;
+.about-wordmark {
+  margin-bottom: 12px;
   color: var(--brass);
-  font-size: 10.5px;
-  font-weight: 600;
-  letter-spacing: 0.22em;
-  text-transform: uppercase;
 }
 
 .about-title {
