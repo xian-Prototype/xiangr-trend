@@ -1,134 +1,1329 @@
-<script lang="ts" setup>
-import Globalization from "@@/components/Globalization/index.vue"
-import en from "element-plus/es/locale/lang/en"
-import es from "element-plus/es/locale/lang/es"
-import fr from "element-plus/es/locale/lang/fr"
-import ja from "element-plus/es/locale/lang/ja"
-import ko from "element-plus/es/locale/lang/ko"
-import pt from "element-plus/es/locale/lang/pt"
-import ru from "element-plus/es/locale/lang/ru"
-import zhCn from "element-plus/es/locale/lang/zh-cn"
-import zhTw from "element-plus/es/locale/lang/zh-tw"
-import PriceTrend from "@/pages/pricetrend/index.vue"
+<script setup lang="ts">
+import type { CatalogItem } from "@/lib/catalog"
+import type { Lang } from "@/locales"
+import type { PickerItem } from "@/components/ItemPicker.vue"
+import type { HistoryPoint } from "@/lib/history"
+import ItemPicker from "@/components/ItemPicker.vue"
+import ItemSprite from "@/components/ItemSprite.vue"
+import MenuPopover from "@/components/MenuPopover.vue"
+import PriceChart from "@/components/PriceChart.vue"
+import locales, { setLang } from "@/locales"
+import { fetchMarket, loadCatalog, readMarketCache } from "@/lib/catalog"
+import { formatChange, formatClock, formatMoney } from "@/lib/format"
+import { getItemHistory, isHistoryEnabled } from "@/lib/history"
+import { readJSON, writeJSON } from "@/lib/storage"
+
+type ChartState = "loading" | "ready" | "empty" | "error"
 
 const { t, locale } = useI18n()
 
-const elLocale = computed(() => {
-  switch (locale.value) {
-    case "zhCn":
-      return zhCn
-    case "zhTw":
-      return zhTw
-    case "ja":
-      return ja
-    case "ko":
-      return ko
-    case "fr":
-      return fr
-    case "es":
-      return es
-    case "pt":
-      return pt
-    case "ru":
-      return ru
-    default:
-      return en
+const historyEnabled = isHistoryEnabled()
+
+/* ---------------------------------- 语言 ---------------------------------- */
+
+const LANG_OPTIONS = [
+  { value: "en", label: "English" },
+  { value: "zhCn", label: "简体中文" },
+  { value: "zhTw", label: "繁體中文" },
+  { value: "ja", label: "日本語" },
+  { value: "ko", label: "한국어" },
+  { value: "fr", label: "Français" },
+  { value: "es", label: "Español" },
+  { value: "pt", label: "Português" },
+  { value: "ru", label: "Русский" }
+] as const
+
+const localeTag = computed(() => ({
+  zhCn: "zh-CN",
+  zhTw: "zh-TW",
+  ja: "ja",
+  ko: "ko",
+  fr: "fr",
+  es: "es",
+  pt: "pt",
+  ru: "ru"
+}[locale.value] ?? "en"))
+
+function changeLang(value: string) {
+  if (value === locale.value) {
+    return
+  }
+  setLang(value)
+  locales.global.locale.value = value as Lang
+}
+
+/* ---------------------------------- 时区 ---------------------------------- */
+
+const TIME_ZONES = [
+  { value: "Pacific/Auckland", label: "UTC+12 · Auckland" },
+  { value: "Australia/Sydney", label: "UTC+10 · Sydney" },
+  { value: "Asia/Seoul", label: "UTC+9 · Seoul" },
+  { value: "Asia/Tokyo", label: "UTC+9 · Tokyo" },
+  { value: "Asia/Shanghai", label: "UTC+8 · Beijing" },
+  { value: "Asia/Taipei", label: "UTC+8 · Taipei" },
+  { value: "Asia/Kolkata", label: "UTC+5:30 · India" },
+  { value: "Europe/Moscow", label: "UTC+3 · Moscow" },
+  { value: "Europe/Berlin", label: "UTC+1 · Berlin" },
+  { value: "Europe/Paris", label: "UTC+1 · Paris" },
+  { value: "Europe/Madrid", label: "UTC+1 · Madrid" },
+  { value: "Europe/London", label: "UTC+0 · London" },
+  { value: "America/Sao_Paulo", label: "UTC-3 · São Paulo" },
+  { value: "America/New_York", label: "UTC-5 · New York" },
+  { value: "America/Los_Angeles", label: "UTC-8 · Los Angeles" }
+]
+
+const detectedTimeZone = Intl.DateTimeFormat().resolvedOptions().timeZone
+
+/** 语言 → 默认时区与货币符号，英文无法判断地区时沿用浏览器时区 */
+const LANG_REGION: Record<string, { timeZone: string, currency: string }> = {
+  zhCn: { timeZone: "Asia/Shanghai", currency: "¥" },
+  zhTw: { timeZone: "Asia/Taipei", currency: "NT$" },
+  ja: { timeZone: "Asia/Tokyo", currency: "¥" },
+  ko: { timeZone: "Asia/Seoul", currency: "₩" },
+  fr: { timeZone: "Europe/Paris", currency: "€" },
+  es: { timeZone: "Europe/Madrid", currency: "€" },
+  pt: { timeZone: "America/Sao_Paulo", currency: "R$" },
+  ru: { timeZone: "Europe/Moscow", currency: "₽" },
+  en: { timeZone: detectedTimeZone, currency: "$" }
+}
+
+/** 每个语言分别记住自己选过的时区，切换语言后回到该语言的默认地区 */
+const zoneStore = ref<Record<string, string>>(readJSON("xiangr-trend:zones", {}))
+
+const timeZone = ref(zoneStore.value[locale.value] ?? LANG_REGION[locale.value]?.timeZone ?? detectedTimeZone)
+
+watch(timeZone, (value) => {
+  zoneStore.value = { ...zoneStore.value, [locale.value]: value }
+  writeJSON("xiangr-trend:zones", zoneStore.value)
+})
+
+watch(locale, (value) => {
+  timeZone.value = zoneStore.value[value] ?? LANG_REGION[value]?.timeZone ?? detectedTimeZone
+})
+
+const timeZoneOptions = computed(() => {
+  const list = [...TIME_ZONES]
+  if (!list.some(item => item.value === detectedTimeZone)) {
+    list.unshift({ value: detectedTimeZone, label: detectedTimeZone })
+  }
+  return list
+})
+
+const timeZoneLabel = computed(() =>
+  timeZoneOptions.value.find(item => item.value === timeZone.value)?.label ?? timeZone.value
+)
+
+/** 货币符号跟随界面语言 */
+const currency = computed(() => LANG_REGION[locale.value]?.currency ?? "$")
+
+/* --------------------------------- 数据状态 -------------------------------- */
+
+const catalog = ref<Map<string, CatalogItem>>(new Map())
+const marketHrids = ref<string[]>([])
+
+const prefs = readJSON("xiangr-trend:prefs", { item: "", level: "0", days: 7 })
+
+const hrid = ref(prefs.item || "")
+const level = ref(prefs.level || "0")
+const days = ref(prefs.days === 30 ? 30 : 7)
+
+const points = ref<HistoryPoint[]>([])
+const chartState = ref<ChartState>(historyEnabled ? "loading" : "empty")
+const pickerOpen = ref(false)
+
+const placeholderText = computed(() => {
+  if (!historyEnabled) {
+    return t("尚未配置历史数据源")
+  }
+  return chartState.value === "error" ? t("历史数据加载失败") : t("暂无该物品的历史数据")
+})
+
+watch([hrid, level, days], () => {
+  writeJSON("xiangr-trend:prefs", { item: hrid.value, level: level.value, days: days.value })
+})
+
+/* --------------------------------- 物品列表 -------------------------------- */
+
+function prettyHrid(value: string) {
+  const slug = value.split("/").filter(Boolean).pop() || value
+  const text = slug.replace(/_/g, " ")
+  return text.charAt(0).toUpperCase() + text.slice(1)
+}
+
+const pickerItems = computed<PickerItem[]>(() => {
+  const map = catalog.value
+  const hrids = marketHrids.value.length > 0 ? marketHrids.value : [...map.keys()]
+  const collator = new Intl.Collator(localeTag.value)
+  return hrids
+    .map((key) => {
+      const item = map.get(key)
+      return {
+        hrid: key,
+        label: item ? t(item.name) : prettyHrid(key),
+        itemLevel: item?.itemLevel ?? 0,
+        known: Boolean(item)
+      }
+    })
+    .sort((a, b) => (a.known === b.known ? collator.compare(a.label, b.label) : a.known ? -1 : 1))
+})
+
+const currentItem = computed(() => catalog.value.get(hrid.value))
+
+const itemName = computed(() => {
+  const item = currentItem.value
+  return item ? t(item.name) : (hrid.value ? prettyHrid(hrid.value) : t("选择物品"))
+})
+
+/* --------------------------------- 走势数据 -------------------------------- */
+
+const levelOptions = computed(() => {
+  const set = new Set<string>()
+  points.value.forEach(point => Object.keys(point.levels).forEach(key => set.add(key)))
+  return [...set].sort((a, b) => Number(a) - Number(b))
+})
+
+const chartPoints = computed(() =>
+  points.value
+    .map((point) => {
+      const price = point.levels[level.value]
+      return { t: point.t, ask: price?.[0] ?? -1, bid: price?.[1] ?? -1 }
+    })
+    .filter(point => point.ask > 0 || point.bid > 0)
+)
+
+const summary = computed(() => {
+  const list = chartPoints.value
+  const asks = list.map(point => point.ask).filter(value => value > 0)
+  const first = list[0]
+  const latest = list.at(-1)
+  const latestAsk = latest?.ask && latest.ask > 0 ? latest.ask : undefined
+  const latestBid = latest?.bid && latest.bid > 0 ? latest.bid : undefined
+  return {
+    ask: latestAsk,
+    bid: latestBid,
+    high: asks.length ? Math.max(...asks) : undefined,
+    low: asks.length ? Math.min(...asks) : undefined,
+    change: first?.ask && first.ask > 0 && latestAsk ? (latestAsk - first.ask) / first.ask : undefined,
+    spread: latestAsk && latestBid ? latestAsk - latestBid : undefined,
+    count: list.length,
+    updatedAt: latest?.t
   }
 })
+
+const changeTone = computed(() => {
+  if (summary.value.change === undefined) {
+    return ""
+  }
+  return summary.value.change >= 0 ? "is-up" : "is-down"
+})
+
+const updatedLabel = computed(() =>
+  summary.value.updatedAt ? formatClock(summary.value.updatedAt, timeZone.value) : ""
+)
+
+let requestId = 0
+
+async function loadHistory() {
+  if (!hrid.value || !historyEnabled) {
+    return
+  }
+  const current = ++requestId
+  chartState.value = "loading"
+  try {
+    const result = await getItemHistory(hrid.value, days.value)
+    if (current !== requestId) {
+      return
+    }
+    points.value = result.points
+    const options = levelOptions.value
+    if (!options.includes(level.value)) {
+      level.value = options.includes("0") ? "0" : (options[0] ?? "0")
+    }
+    chartState.value = chartPoints.value.length > 1 ? "ready" : "empty"
+  } catch (error) {
+    if (current !== requestId) {
+      return
+    }
+    console.error(error)
+    points.value = []
+    chartState.value = "error"
+  }
+}
+
+watch(hrid, () => {
+  points.value = []
+  loadHistory()
+})
+
+watch(days, () => {
+  points.value = []
+  loadHistory()
+})
+
+/* --------------------------------- 地址同步 -------------------------------- */
+
+function slugOf(value: string) {
+  return value.split("/").filter(Boolean).pop() ?? value
+}
+
+function findHrid(keyword: string) {
+  const list = pickerItems.value
+  const byHrid = list.find(item => item.hrid === keyword)
+  if (byHrid) {
+    return byHrid.hrid
+  }
+  return list.find(item => slugOf(item.hrid) === keyword)?.hrid ?? ""
+}
+
+function syncAddress() {
+  const params = new URLSearchParams()
+  if (hrid.value) {
+    params.set("item", slugOf(hrid.value))
+  }
+  if (level.value !== "0") {
+    params.set("level", level.value)
+  }
+  if (days.value !== 7) {
+    params.set("days", String(days.value))
+  }
+  const search = params.toString()
+  history.replaceState(null, "", search ? `?${search}` : location.pathname)
+}
+
+watch([hrid, level, days], syncAddress)
+
+/* ---------------------------------- 启动 ---------------------------------- */
+
+const booting = ref(true)
+
+onMounted(async () => {
+  const cached = readMarketCache()
+  if (cached) {
+    marketHrids.value = cached.hrids
+  }
+
+  try {
+    catalog.value = await loadCatalog()
+  } catch (error) {
+    console.error(error)
+    booting.value = false
+    chartState.value = "error"
+    return
+  }
+
+  const params = new URLSearchParams(location.search)
+  const paramItem = params.get("item") ?? ""
+  const paramLevel = params.get("level")
+  const paramDays = Number(params.get("days"))
+  if (paramLevel && /^\d+$/.test(paramLevel)) {
+    level.value = paramLevel
+  }
+  if (paramDays === 7 || paramDays === 30) {
+    days.value = paramDays
+  }
+
+  const initial = (paramItem && findHrid(paramItem)) || hrid.value || pickerItems.value[0]?.hrid || ""
+  if (initial) {
+    if (initial === hrid.value) {
+      loadHistory()
+    } else {
+      hrid.value = initial
+    }
+  } else {
+    chartState.value = "empty"
+  }
+  booting.value = false
+
+  fetchMarket()
+    .then((snapshot) => {
+      marketHrids.value = snapshot.hrids
+    })
+    .catch((error) => {
+      console.warn("market snapshot unavailable", error)
+    })
+})
+
+/* ---------------------------------- 交互 ---------------------------------- */
+
+function openPicker() {
+  pickerOpen.value = true
+}
+
+function onSelect(value: string) {
+  pickerOpen.value = false
+  if (value !== hrid.value) {
+    hrid.value = value
+  }
+}
+
+function onGlobalKeydown(event: KeyboardEvent) {
+  const target = event.target as HTMLElement | null
+  const typing = target && (target.tagName === "INPUT" || target.tagName === "TEXTAREA")
+  if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k") {
+    event.preventDefault()
+    openPicker()
+  } else if (event.key === "/" && !typing && !pickerOpen.value) {
+    event.preventDefault()
+    openPicker()
+  } else if (event.key === "Escape" && pickerOpen.value) {
+    pickerOpen.value = false
+  }
+}
+
+onMounted(() => {
+  document.addEventListener("keydown", onGlobalKeydown)
+  document.title = `Xiangr · ${t("价格走势")}`
+})
+
+onBeforeUnmount(() => {
+  document.removeEventListener("keydown", onGlobalKeydown)
+})
+
+watch(locale, () => {
+  document.documentElement.lang = localeTag.value
+  document.title = `Xiangr · ${t("价格走势")}`
+}, { immediate: true })
+
+const stats = computed(() => [
+  { label: t("区间最高"), value: formatMoney(currency.value, summary.value.high) },
+  { label: t("区间最低"), value: formatMoney(currency.value, summary.value.low) },
+  { label: t("价差"), value: formatMoney(currency.value, summary.value.spread) },
+  { label: t("数据点"), value: String(summary.value.count) }
+])
+
+const rangeThumb = computed(() => ({ transform: days.value === 7 ? "translateX(0)" : "translateX(100%)" }))
 </script>
 
 <template>
-  <el-config-provider :locale="elLocale">
-    <div class="app-shell">
-      <header class="app-header">
-        <div class="brand">
-          <span class="brand-name">Xiangr</span>
-          <span class="brand-sub">{{ t('价格走势') }}</span>
-        </div>
-        <Globalization />
-      </header>
-      <main class="app-main">
-        <PriceTrend />
-      </main>
-      <footer class="app-footer">
-        MIT License © 2025
-        <a href="https://github.com/luyh7/milkonomy" target="_blank" rel="noopener noreferrer">luyh7</a>
-        © 2026
-        <a href="https://github.com/xian-Prototype/Xiangr/" target="_blank" rel="noopener noreferrer">Xiangr</a>
-      </footer>
+  <div class="shell">
+    <div class="atmosphere" aria-hidden="true">
+      <div class="glow glow-a" />
+      <div class="glow glow-b" />
+      <div class="mesh" />
+      <div class="grain" />
     </div>
-  </el-config-provider>
+
+    <header class="topbar">
+      <div class="wordmark">
+        <span class="wordmark-mark" aria-hidden="true">✦</span>
+        <span class="wordmark-name">Xiangr</span>
+        <span class="wordmark-rule" aria-hidden="true" />
+        <span class="wordmark-section">{{ t("价格走势") }}</span>
+      </div>
+
+      <div class="topbar-actions">
+        <button type="button" class="search-trigger" :aria-label="t('搜索物品')" @click="openPicker">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+            <circle cx="11" cy="11" r="7" />
+            <path d="m20 20-3.6-3.6" stroke-linecap="round" />
+          </svg>
+          <span class="search-trigger-label">{{ t("搜索物品") }}</span>
+          <kbd class="search-trigger-key">⌘K</kbd>
+        </button>
+
+        <MenuPopover :width="188" :label="t('语言')">
+          <template #trigger>
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6">
+              <circle cx="12" cy="12" r="9" />
+              <path d="M3 12h18M12 3c2.5 2.6 3.8 5.7 3.8 9S14.5 18.4 12 21c-2.5-2.6-3.8-5.7-3.8-9S9.5 5.6 12 3Z" />
+            </svg>
+          </template>
+          <template #default="{ close }">
+            <ul class="menu-list">
+              <li v-for="option in LANG_OPTIONS" :key="option.value">
+                <button
+                  type="button"
+                  class="menu-item"
+                  :class="{ 'is-active': option.value === locale }"
+                  @click="changeLang(option.value); close()"
+                >
+                  <span>{{ option.label }}</span>
+                  <svg v-if="option.value === locale" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+                    <path d="m4 12.5 5 5L20 6.5" stroke-linecap="round" stroke-linejoin="round" />
+                  </svg>
+                </button>
+              </li>
+            </ul>
+          </template>
+        </MenuPopover>
+
+        <MenuPopover :width="286" :label="t('设置')">
+          <template #trigger>
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6">
+              <path d="M4 7h10M18 7h2M4 17h4M12 17h8" stroke-linecap="round" />
+              <circle cx="16" cy="7" r="2" />
+              <circle cx="10" cy="17" r="2" />
+            </svg>
+          </template>
+          <template #default="{ close }">
+            <div class="settings">
+              <p class="micro settings-title">
+                {{ t("时区") }}
+              </p>
+              <ul class="menu-list settings-zones">
+                <li v-for="option in timeZoneOptions" :key="option.value">
+                  <button
+                    type="button"
+                    class="menu-item"
+                    :class="{ 'is-active': option.value === timeZone }"
+                    @click="timeZone = option.value; close()"
+                  >
+                    <span>{{ option.label }}</span>
+                    <svg v-if="option.value === timeZone" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+                      <path d="m4 12.5 5 5L20 6.5" stroke-linecap="round" stroke-linejoin="round" />
+                    </svg>
+                  </button>
+                </li>
+              </ul>
+              <div class="settings-currency">
+                <span class="micro">{{ t("货币") }}</span>
+                <span class="settings-currency-value num">{{ currency }}</span>
+                <span class="settings-currency-hint">{{ t("跟随界面语言") }}</span>
+              </div>
+            </div>
+          </template>
+        </MenuPopover>
+      </div>
+    </header>
+
+    <main class="stage">
+      <aside class="identity">
+        <button type="button" class="item-card" @click="openPicker">
+          <span class="item-halo" aria-hidden="true" />
+          <ItemSprite v-if="hrid" :hrid="hrid" :size="54" class="item-icon" />
+          <span class="item-copy">
+            <span class="micro">
+              {{ t("物品") }}<template v-if="currentItem && currentItem.itemLevel"> · Lv {{ currentItem.itemLevel }}</template>
+            </span>
+            <span class="item-name">{{ itemName }}</span>
+          </span>
+          <svg class="item-caret" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+            <path d="m6 9 6 6 6-6" stroke-linecap="round" stroke-linejoin="round" />
+          </svg>
+        </button>
+
+        <div v-if="levelOptions.length > 1" class="levels">
+          <p class="micro">
+            {{ t("等级") }}
+          </p>
+          <div class="level-row">
+            <button
+              v-for="option in levelOptions"
+              :key="option"
+              type="button"
+              class="level-chip num"
+              :class="{ 'is-active': option === level }"
+              @click="level = option"
+            >
+              +{{ option }}
+            </button>
+          </div>
+        </div>
+
+        <div class="ledger">
+          <div class="ledger-row">
+            <span class="ledger-label">
+              <i class="swatch swatch-ask" />{{ t("左价") }}
+            </span>
+            <span class="ledger-value num">{{ formatMoney(currency, summary.ask) }}</span>
+          </div>
+          <div class="ledger-row">
+            <span class="ledger-label">
+              <i class="swatch swatch-bid" />{{ t("右价") }}
+            </span>
+            <span class="ledger-value num">{{ formatMoney(currency, summary.bid) }}</span>
+          </div>
+          <div class="ledger-row">
+            <span class="ledger-label">{{ t("区间变化") }}</span>
+            <span class="ledger-value num" :class="changeTone">{{ formatChange(summary.change) }}</span>
+          </div>
+        </div>
+      </aside>
+
+      <section class="panel">
+        <header class="panel-head">
+          <div class="panel-meta">
+            <span class="legend"><i class="swatch swatch-ask" />{{ t("左价") }}</span>
+            <span class="legend"><i class="swatch swatch-bid" />{{ t("右价") }}</span>
+            <span class="meta-rule" aria-hidden="true" />
+            <span class="micro">{{ timeZoneLabel }}</span>
+            <span class="micro">{{ currency }}</span>
+          </div>
+          <div class="range" role="tablist">
+            <span class="range-thumb" :style="rangeThumb" aria-hidden="true" />
+            <button
+              v-for="option in [7, 30]"
+              :key="option"
+              type="button"
+              class="range-btn"
+              :class="{ 'is-active': days === option }"
+              @click="days = option"
+            >
+              {{ t(option === 7 ? "近 7 天" : "近 30 天") }}
+            </button>
+          </div>
+        </header>
+
+        <div class="chart-holder">
+          <PriceChart
+            v-if="chartState === 'ready'"
+            :points="chartPoints"
+            :ask-label="t('左价')"
+            :bid-label="t('右价')"
+            :time-zone="timeZone"
+            :currency="currency"
+            :hour-unit="t('时')"
+          />
+
+          <div v-else-if="chartState === 'loading' || booting" class="skeleton" aria-hidden="true">
+            <span class="skeleton-line skeleton-line-a" />
+            <span class="skeleton-line skeleton-line-b" />
+            <span class="skeleton-line skeleton-line-c" />
+          </div>
+
+          <div v-else class="placeholder">
+            <span class="placeholder-ring" aria-hidden="true" />
+            <p class="micro">
+              {{ placeholderText }}
+            </p>
+            <button v-if="chartState === 'error'" type="button" class="placeholder-action" @click="loadHistory">
+              {{ t("重试") }}
+            </button>
+          </div>
+        </div>
+
+        <footer class="stats">
+          <div v-for="stat in stats" :key="stat.label" class="stat">
+            <p class="micro">
+              {{ stat.label }}
+            </p>
+            <p class="stat-value num">
+              {{ stat.value }}
+            </p>
+          </div>
+          <div v-if="updatedLabel" class="stat stat-updated">
+            <p class="micro">
+              {{ t("数据更新于：{0}", [updatedLabel]) }}
+            </p>
+          </div>
+        </footer>
+      </section>
+    </main>
+
+    <footer class="site-foot">
+      MIT License © 2025
+      <a href="https://github.com/luyh7/milkonomy" target="_blank" rel="noopener noreferrer">luyh7</a>
+      © 2026
+      <a href="https://github.com/xian-Prototype/Xiangr" target="_blank" rel="noopener noreferrer">Xiangr</a>
+    </footer>
+
+    <ItemPicker
+      v-if="pickerOpen"
+      :items="pickerItems"
+      :current="hrid"
+      @select="onSelect"
+      @close="pickerOpen = false"
+    />
+  </div>
 </template>
 
-<style lang="scss" scoped>
-.app-shell {
+<style scoped>
+.shell {
+  position: relative;
   display: flex;
   flex-direction: column;
   min-height: 100vh;
-  background: var(--el-bg-color-page);
 }
 
-.app-header {
+/* --------------------------------- 氛围层 --------------------------------- */
+
+.atmosphere {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.glow {
+  position: absolute;
+  border-radius: 50%;
+  filter: blur(70px);
+}
+
+.glow-a {
+  top: -26vh;
+  left: -14vw;
+  width: 68vw;
+  height: 68vw;
+  background: radial-gradient(circle, rgba(95, 227, 189, 0.11), transparent 62%);
+}
+
+.glow-b {
+  right: -18vw;
+  bottom: -30vh;
+  width: 62vw;
+  height: 62vw;
+  background: radial-gradient(circle, rgba(227, 193, 136, 0.1), transparent 64%);
+}
+
+.mesh {
+  position: absolute;
+  inset: 0;
+  background-image:
+    linear-gradient(to right, rgba(255, 255, 255, 0.026) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(255, 255, 255, 0.026) 1px, transparent 1px);
+  background-size: 88px 88px;
+  mask-image: radial-gradient(ellipse 80% 55% at 50% 0%, #000 25%, transparent 76%);
+}
+
+.grain {
+  position: absolute;
+  inset: 0;
+  opacity: 0.28;
+  mix-blend-mode: overlay;
+  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='160' height='160'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='0.82' numOctaves='3' stitchTiles='stitch'/></filter><rect width='160' height='160' filter='url(%23n)' opacity='0.55'/></svg>");
+}
+
+/* --------------------------------- 顶栏 --------------------------------- */
+
+.topbar {
+  position: sticky;
+  top: 0;
+  z-index: 20;
   display: flex;
+  gap: 16px;
   align-items: center;
   justify-content: space-between;
-  gap: 16px;
-  height: 56px;
-  padding: 0 20px;
-  background: var(--el-bg-color);
-  border-bottom: 1px solid var(--el-border-color-light);
+  height: 62px;
+  padding: 0 var(--pad);
+  border-bottom: 1px solid var(--line);
+  background: color-mix(in srgb, #07080b 76%, transparent);
+  backdrop-filter: blur(16px) saturate(1.15);
 }
 
-.brand {
+.wordmark {
   display: flex;
-  align-items: baseline;
   gap: 10px;
+  align-items: center;
   min-width: 0;
 }
 
-.brand-name {
-  font-size: 18px;
-  font-weight: 600;
-  color: var(--el-color-primary);
+.wordmark-mark {
+  color: var(--brass);
+  font-size: 13px;
+  line-height: 1;
 }
 
-.brand-sub {
-  font-size: 14px;
-  color: var(--el-text-color-secondary);
+.wordmark-name {
+  font-family: var(--font-display);
+  font-size: 18px;
+  font-weight: 500;
+  letter-spacing: 0.01em;
+}
+
+.wordmark-rule {
+  width: 18px;
+  height: 1px;
+  background: var(--line-strong);
+}
+
+.wordmark-section {
   overflow: hidden;
+  color: var(--text-3);
+  font-family: var(--font-mono);
+  font-size: 10px;
+  letter-spacing: 0.16em;
+  text-overflow: ellipsis;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.topbar-actions {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+
+.search-trigger {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  height: 36px;
+  padding: 0 10px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  color: var(--text-3);
+  font-size: 12.5px;
+  transition: color 0.2s var(--ease), border-color 0.2s var(--ease), background 0.2s var(--ease);
+}
+
+.search-trigger:hover {
+  border-color: var(--line-strong);
+  background: var(--panel-2);
+  color: var(--text-2);
+}
+
+.search-trigger-key {
+  padding: 1px 5px;
+  border: 1px solid var(--line);
+  border-radius: 5px;
+  font-family: var(--font-mono);
+  font-size: 10px;
+}
+
+/* --------------------------------- 主舞台 --------------------------------- */
+
+.stage {
+  flex: 1;
+  display: grid;
+  grid-template-columns: minmax(268px, 27%) minmax(0, 1fr);
+  gap: clamp(18px, 2.2vw, 32px);
+  align-items: start;
+  padding: clamp(22px, 3vw, 40px) var(--pad) 0;
+}
+
+.identity {
+  display: flex;
+  flex-direction: column;
+  gap: 22px;
+  position: sticky;
+  top: 88px;
+  animation: rise 0.7s var(--ease-out) both;
+}
+
+.item-card {
+  position: relative;
+  display: flex;
+  gap: 14px;
+  align-items: center;
+  width: 100%;
+  padding: 16px;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  background: linear-gradient(150deg, rgba(255, 255, 255, 0.052), rgba(255, 255, 255, 0.012));
+  text-align: left;
+  transition: border-color 0.25s var(--ease), transform 0.25s var(--ease);
+}
+
+.item-card:hover {
+  border-color: var(--line-strong);
+  transform: translateY(-1px);
+}
+
+.item-halo {
+  position: absolute;
+  top: 50%;
+  left: -10px;
+  width: 132px;
+  height: 132px;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(227, 193, 136, 0.16), transparent 68%);
+  filter: blur(6px);
+  pointer-events: none;
+  transform: translateY(-50%);
+}
+
+.item-icon {
+  position: relative;
+  filter: drop-shadow(0 8px 18px rgba(0, 0, 0, 0.6));
+}
+
+.item-copy {
+  position: relative;
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.item-name {
+  overflow: hidden;
+  font-family: var(--font-display);
+  font-size: clamp(22px, 2.1vw, 28px);
+  font-weight: 500;
+  letter-spacing: -0.012em;
+  line-height: 1.14;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-.app-main {
+.item-caret {
+  flex: none;
+  color: var(--text-4);
+  transition: color 0.2s var(--ease), transform 0.2s var(--ease);
+}
+
+.item-card:hover .item-caret {
+  color: var(--text-2);
+  transform: translateY(1px);
+}
+
+.levels {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+}
+
+.level-row {
+  display: flex;
+  gap: 6px;
+  padding-bottom: 2px;
+  overflow-x: auto;
+}
+
+.level-chip {
+  flex: none;
+  padding: 5px 10px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  color: var(--text-2);
+  font-size: 11px;
+  transition: color 0.18s var(--ease), border-color 0.18s var(--ease), background 0.18s var(--ease);
+}
+
+.level-chip:hover {
+  border-color: var(--line-strong);
+  color: var(--text);
+}
+
+.level-chip.is-active {
+  border-color: color-mix(in srgb, var(--brass) 52%, transparent);
+  background: color-mix(in srgb, var(--brass) 13%, transparent);
+  color: var(--brass);
+  box-shadow: 0 0 22px color-mix(in srgb, var(--brass) 12%, transparent);
+}
+
+.ledger {
+  display: flex;
+  flex-direction: column;
+}
+
+.ledger-row {
+  display: flex;
+  gap: 12px;
+  align-items: baseline;
+  justify-content: space-between;
+  padding: 12px 0;
+  border-bottom: 1px dashed var(--line);
+}
+
+.ledger-row:last-child {
+  border-bottom: 0;
+}
+
+.ledger-label {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  color: var(--text-2);
+  font-size: 12.5px;
+}
+
+.ledger-value {
+  font-size: 16px;
+  letter-spacing: -0.01em;
+}
+
+.swatch {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+}
+
+.swatch-ask {
+  background: var(--ask);
+  box-shadow: 0 0 9px color-mix(in srgb, var(--ask) 70%, transparent);
+}
+
+.swatch-bid {
+  background: var(--bid);
+  box-shadow: 0 0 9px color-mix(in srgb, var(--bid) 70%, transparent);
+}
+
+.is-up {
+  color: var(--up);
+}
+
+.is-down {
+  color: var(--down);
+}
+
+/* --------------------------------- 图表面板 -------------------------------- */
+
+.panel {
+  display: flex;
+  flex-direction: column;
+  min-height: 560px;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 22px;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.038), rgba(255, 255, 255, 0.008));
+  box-shadow: 0 40px 90px rgba(0, 0, 0, 0.35);
+  animation: rise 0.8s 0.06s var(--ease-out) both;
+}
+
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+    filter: blur(6px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+    filter: blur(0);
+  }
+}
+
+.panel-head {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px;
+  align-items: center;
+  justify-content: space-between;
+  padding: 16px 20px 14px;
+  border-bottom: 1px solid var(--line);
+}
+
+.panel-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px;
+  align-items: center;
+}
+
+.legend {
+  display: inline-flex;
+  gap: 7px;
+  align-items: center;
+  color: var(--text-2);
+  font-size: 12px;
+}
+
+.meta-rule {
+  width: 1px;
+  height: 11px;
+  background: var(--line-strong);
+}
+
+.range {
+  position: relative;
+  display: flex;
+  padding: 3px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.028);
+}
+
+.range-thumb {
+  position: absolute;
+  top: 3px;
+  bottom: 3px;
+  left: 3px;
+  width: calc(50% - 3px);
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.1);
+  transition: transform 0.4s var(--ease-spring);
+}
+
+.range-btn {
+  position: relative;
+  z-index: 1;
+  flex: 1 1 0;
+  padding: 5px 14px;
+  border-radius: 999px;
+  color: var(--text-3);
+  font-size: 12px;
+  text-align: center;
+  white-space: nowrap;
+  transition: color 0.2s var(--ease);
+}
+
+.range-btn.is-active {
+  color: var(--text);
+}
+
+.chart-holder {
+  position: relative;
   flex: 1;
   min-height: 0;
+  height: clamp(300px, 48vh, 460px);
+  padding: 6px 12px 0 4px;
 }
 
-.app-footer {
-  padding: 10px 0 14px;
+.placeholder {
+  display: flex;
+  gap: 14px;
+  align-items: center;
+  justify-content: center;
+  flex-direction: column;
+  height: 100%;
   text-align: center;
+}
+
+.placeholder-ring {
+  width: 54px;
+  height: 54px;
+  border: 1px dashed var(--line-strong);
+  border-radius: 50%;
+  position: relative;
+}
+
+.placeholder-ring::after {
+  content: "";
+  position: absolute;
+  inset: 50% 12px auto;
+  height: 1px;
+  background: var(--line-strong);
+  transform: translateY(-50%) rotate(-24deg);
+}
+
+.placeholder-action {
+  padding: 6px 14px;
+  border: 1px solid var(--line-strong);
+  border-radius: 999px;
+  color: var(--text-2);
   font-size: 12px;
-  color: var(--el-text-color-placeholder);
+  transition: color 0.2s var(--ease), border-color 0.2s var(--ease);
+}
 
-  a {
-    color: inherit;
-    text-decoration: none;
+.placeholder-action:hover {
+  border-color: var(--brass);
+  color: var(--brass);
+}
 
-    &:hover {
-      color: var(--el-color-primary);
-      text-decoration: underline;
-    }
+.skeleton {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 26px;
+  height: 100%;
+  padding: 0 8% 6%;
+}
+
+.skeleton-line {
+  height: 1px;
+  border-radius: 2px;
+  background: linear-gradient(
+    90deg,
+    rgba(255, 255, 255, 0.04) 0%,
+    rgba(255, 255, 255, 0.13) 40%,
+    rgba(255, 255, 255, 0.04) 80%
+  );
+  background-size: 220% 100%;
+  animation: shimmer 1.5s ease-in-out infinite;
+}
+
+.skeleton-line-a {
+  width: 62%;
+}
+
+.skeleton-line-b {
+  width: 84%;
+  animation-delay: 0.12s;
+}
+
+.skeleton-line-c {
+  width: 46%;
+  animation-delay: 0.24s;
+}
+
+@keyframes shimmer {
+  from {
+    background-position: 120% 0;
+  }
+  to {
+    background-position: -40% 0;
   }
 }
 
-@media (max-width: 576px) {
-  .app-header {
-    padding: 0 12px;
+.stats {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+  padding: 15px 20px 17px;
+  border-top: 1px solid var(--line);
+  background: rgba(255, 255, 255, 0.012);
+}
+
+.stat {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.stat-value {
+  font-size: 16px;
+  letter-spacing: -0.01em;
+}
+
+.stat-updated {
+  grid-column: 1 / -1;
+}
+
+.stat-updated .micro {
+  color: var(--text-4);
+  letter-spacing: 0.1em;
+}
+
+/* --------------------------------- 菜单 --------------------------------- */
+
+.menu-list {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.menu-item {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  padding: 8px 10px;
+  border-radius: 8px;
+  color: var(--text-2);
+  font-size: 13px;
+  text-align: left;
+  transition: color 0.16s var(--ease), background 0.16s var(--ease);
+}
+
+.menu-item:hover {
+  background: rgba(255, 255, 255, 0.05);
+  color: var(--text);
+}
+
+.menu-item.is-active {
+  color: var(--brass);
+}
+
+.settings {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.settings-title {
+  padding: 4px 10px 0;
+}
+
+.settings-zones {
+  max-height: 260px;
+  overflow-y: auto;
+}
+
+.settings-currency {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  padding: 9px 10px 5px;
+  border-top: 1px solid var(--line);
+}
+
+.settings-currency-value {
+  color: var(--text);
+  font-size: 13px;
+}
+
+.settings-currency-hint {
+  margin-left: auto;
+  color: var(--text-4);
+  font-size: 10.5px;
+}
+
+/* --------------------------------- 页脚 --------------------------------- */
+
+.site-foot {
+  padding: 26px 0 30px;
+  color: var(--text-4);
+  font-size: 11px;
+  letter-spacing: 0.02em;
+  text-align: center;
+}
+
+.site-foot a {
+  color: var(--text-3);
+  transition: color 0.2s var(--ease);
+}
+
+.site-foot a:hover {
+  color: var(--brass);
+}
+
+/* --------------------------------- 适配 --------------------------------- */
+
+@media (max-width: 960px) {
+  .stage {
+    grid-template-columns: minmax(0, 1fr);
   }
 
-  .brand-sub {
+  .identity {
+    position: static;
+    gap: 18px;
+  }
+}
+
+@media (max-width: 640px) {
+  .topbar {
+    height: 56px;
+  }
+
+  .search-trigger-label,
+  .search-trigger-key {
     display: none;
+  }
+
+  .search-trigger {
+    width: 36px;
+    justify-content: center;
+    padding: 0;
+  }
+
+  .wordmark-section,
+  .wordmark-rule {
+    display: none;
+  }
+
+  .stage {
+    padding-top: 16px;
+  }
+
+  .item-card {
+    padding: 13px;
+  }
+
+  .panel {
+    min-height: auto;
+    border-radius: 18px;
+  }
+
+  .panel-head {
+    padding: 13px 15px 12px;
+  }
+
+  .panel-meta {
+    gap: 10px;
+  }
+
+  .meta-rule {
+    display: none;
+  }
+
+  .chart-holder {
+    height: 300px;
+    padding: 4px 6px 0 0;
+  }
+
+  .stats {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    padding: 13px 15px 15px;
+  }
+
+  .stat-value {
+    font-size: 14px;
   }
 }
 </style>
