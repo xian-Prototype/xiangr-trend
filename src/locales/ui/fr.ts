@@ -232,7 +232,7 @@ export default {
   "公告": "Valeurs de référence",
   "公告正文": "Les valeurs de référence sont en ligne depuis le 14/12/2026 : seuls quelques points de données ont donc été collectés jusqu'ici. La série s'étoffera au fil du temps — merci de votre compréhension et de votre soutien.",
   "点击图例中的": "Cliquez sur",
-  "可切换该曲线的显示。": "dans la légende pour masquer ou afficher cette courbe.",
+  "可切换该曲线是否显示。": "dans la légende pour masquer ou afficher cette courbe.",
   "知道了": "Compris",
   "右价": "Bid",
   "山川铭记着那些不屈的魂灵，他们的传说在牛铃声中回响，诉说着血泪与抗争。": "Les montagnes et les rivières se souviennent de ces âmes indomptables, dont les légendes résonnent dans le son des cloches de vache, racontant des histoires de sang, de larmes et de résistance.",
