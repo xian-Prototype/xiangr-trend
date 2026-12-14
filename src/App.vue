@@ -142,18 +142,35 @@ const aboutOpen = ref(false)
 const expanded = ref(false)
 const expandPhase = ref<"idle" | "opening" | "closing">("idle")
 const expandedOnce = ref(false)
+const panelEl = ref<HTMLElement>()
 let expandTimer: number | undefined
+
+/** 记录展开前卡片在视口中的位置，让全屏从卡片原位“长”出来 */
+function measureFlip() {
+  const el = panelEl.value
+  if (!el) {
+    return
+  }
+  const rect = el.getBoundingClientRect()
+  const vw = window.innerWidth || 1
+  const vh = window.innerHeight || 1
+  el.style.setProperty("--flip-x", `${Math.round(rect.left + rect.width / 2 - vw / 2)}px`)
+  el.style.setProperty("--flip-y", `${Math.round(rect.top + rect.height / 2 - vh / 2)}px`)
+  el.style.setProperty("--flip-sx", (rect.width / vw).toFixed(4))
+  el.style.setProperty("--flip-sy", (rect.height / vh).toFixed(4))
+}
 
 function setExpanded(value: boolean) {
   window.clearTimeout(expandTimer)
   if (value) {
+    measureFlip()
     expanded.value = true
     expandedOnce.value = true
     expandPhase.value = "opening"
     document.body.style.overflow = "hidden"
     expandTimer = window.setTimeout(() => {
       expandPhase.value = "idle"
-    }, 320)
+    }, 460)
     return
   }
   if (!expanded.value) {
@@ -164,7 +181,7 @@ function setExpanded(value: boolean) {
     expanded.value = false
     expandPhase.value = "idle"
     document.body.style.overflow = ""
-  }, 170)
+  }, 300)
 }
 
 /* 首次进入的公告：关掉后写入本地标记，不再打扰 */
@@ -613,6 +630,7 @@ const rangeThumb = computed(() => ({ transform: days.value === 7 ? "translateX(0
       </aside>
 
       <section
+        ref="panelEl"
         class="panel"
         :class="{
           'is-full': expanded,
@@ -1139,11 +1157,13 @@ const rangeThumb = computed(() => ({ transform: days.value === 7 ? "translateX(0
 }
 
 .panel.is-full.is-opening {
-  animation: panel-expand 0.32s var(--ease-out) both;
+  animation: panel-expand 0.46s var(--ease-spring) both;
+  will-change: transform, opacity;
 }
 
 .panel.is-full.is-closing {
-  animation: panel-collapse 0.17s var(--ease) both;
+  animation: panel-collapse 0.3s var(--ease) both;
+  will-change: transform, opacity;
 }
 
 /* 退出全屏后不要再重放初次进入页面的抬升动画 */
@@ -1151,10 +1171,11 @@ const rangeThumb = computed(() => ({ transform: days.value === 7 ? "translateX(0
   animation: none;
 }
 
+/* 从卡片原位“长”到铺满，位置与缩放由展开前实测的 --flip-* 变量决定 */
 @keyframes panel-expand {
   from {
-    opacity: 0;
-    transform: scale(0.972);
+    opacity: 0.3;
+    transform: translate(var(--flip-x, 0px), var(--flip-y, 0px)) scale(var(--flip-sx, 0.9), var(--flip-sy, 0.9));
   }
   to {
     opacity: 1;
@@ -1169,7 +1190,7 @@ const rangeThumb = computed(() => ({ transform: days.value === 7 ? "translateX(0
   }
   to {
     opacity: 0;
-    transform: scale(0.978);
+    transform: translate(var(--flip-x, 0px), var(--flip-y, 0px)) scale(var(--flip-sx, 0.9), var(--flip-sy, 0.9));
   }
 }
 
