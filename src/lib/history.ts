@@ -25,6 +25,19 @@ export interface ItemHistory {
   points: HistoryPoint[]
 }
 
+/** 官方参考市值：每个等级一个标量，按版本时间戳排列 */
+export interface ValuePoint {
+  /** 参考市值版本时间戳（秒） */
+  t: number
+  /** 强化等级 -> 参考市值 */
+  values: number[]
+}
+
+interface RawValueHistory {
+  hrid: string
+  points: [number, number[]][]
+}
+
 interface RawItemHistory {
   hrid: string
   points: [number, Record<string, [number, number]>][]
@@ -168,4 +181,43 @@ export async function getItemHistory(hrid: string, days: number): Promise<ItemHi
     hrid,
     points: [...unique.values()].filter(point => point.t >= deadline).sort((a, b) => a.t - b.t)
   }
+}
+
+/**
+ * 获取某个物品的官方参考市值序列
+ * 数据按天累积，缺失或未开始采集时返回空数组，不影响价格曲线
+ * @param hrid 物品 hrid
+ * @param days 只保留最近多少天
+ */
+export async function getItemValues(hrid: string, days: number): Promise<ValuePoint[]> {
+  if (!isHistoryEnabled()) {
+    return []
+  }
+  const slug = toSlug(hrid)
+  const [seriesResponse, latestResponse] = await Promise.all([
+    fetchHistoryFile(`/mv-items/${slug}.json`),
+    fetchHistoryFile("/mv-latest.json", { cache: "no-cache" }).catch(() => null)
+  ])
+  if (!seriesResponse.ok && seriesResponse.status !== 404) {
+    return []
+  }
+  const raw = seriesResponse.status === 404
+    ? { hrid, points: [] as RawValueHistory["points"] }
+    : await seriesResponse.json() as RawValueHistory
+  const points: ValuePoint[] = raw.points.map(([t, values]) => ({ t: Math.round(t / 1000), values }))
+
+  if (latestResponse?.ok) {
+    const latest = await latestResponse.json() as { t?: number, v?: Record<string, number[]> }
+    const values = latest?.v?.[slug]
+    if (latest?.t && values) {
+      points.push({ t: Math.round(latest.t / 1000), values })
+    }
+  }
+
+  const deadline = Date.now() / 1000 - days * 24 * 60 * 60
+  const unique = new Map<number, ValuePoint>()
+  for (const point of points) {
+    unique.set(point.t, point)
+  }
+  return [...unique.values()].filter(point => point.t >= deadline).sort((a, b) => a.t - b.t)
 }

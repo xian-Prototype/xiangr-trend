@@ -262,6 +262,7 @@ export default {
   "超级强化分解": "Enhan Decompose(S)",
   "卖价": "Selling Price",
   "左价": "Ask",
+  "参考值": "Reference",
   "右价": "Bid",
 
   // 英灵殿
