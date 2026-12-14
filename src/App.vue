@@ -1087,7 +1087,9 @@ const rangeThumb = computed(() => ({ transform: days.value === 7 ? "translateX(0
   overflow: hidden;
   border: 1px solid var(--line);
   border-radius: 22px;
-  background: linear-gradient(180deg, rgba(255, 255, 255, 0.038), rgba(255, 255, 255, 0.008));
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.038), rgba(255, 255, 255, 0.008)),
+    #0a0c11;
   box-shadow: 0 40px 90px rgba(0, 0, 0, 0.35);
   animation: rise 0.8s 0.06s var(--ease-out) both;
 }

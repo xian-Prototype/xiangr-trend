@@ -494,7 +494,7 @@ function axisTagY(value: number) {
 }
 
 .grid-x text {
-  fill: var(--text-4);
+  fill: var(--text-3);
 }
 
 .area {
