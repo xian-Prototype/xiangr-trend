@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import ItemSprite from "./ItemSprite.vue"
+import { useTrans } from "@/locales"
 
 export interface PickerItem {
   hrid: string
@@ -18,24 +19,21 @@ const emit = defineEmits<{
   close: []
 }>()
 
-const { t } = useI18n()
+const t = useTrans()
 
 const query = ref("")
 const activeIndex = ref(0)
 const inputRef = ref<HTMLInputElement>()
 const listRef = ref<HTMLElement>()
 
-const MAX_RESULTS = 80
-
 const results = computed(() => {
   const keyword = query.value.trim().toLowerCase()
   if (!keyword) {
-    return props.items.slice(0, MAX_RESULTS)
+    return props.items
   }
-  const matched = props.items.filter(item =>
+  return props.items.filter(item =>
     item.label.toLowerCase().includes(keyword) || item.hrid.toLowerCase().includes(keyword)
   )
-  return matched.slice(0, MAX_RESULTS)
 })
 
 watch(query, () => {
@@ -265,6 +263,9 @@ kbd {
   padding: 9px 10px;
   border-radius: 10px;
   text-align: left;
+  /* 列表可能上千行，交给浏览器跳过视口外的渲染 */
+  content-visibility: auto;
+  contain-intrinsic-size: auto 40px;
   transition: background 0.16s var(--ease), color 0.16s var(--ease);
 }
 

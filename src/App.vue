@@ -1,13 +1,13 @@
 <script setup lang="ts">
 import type { CatalogItem } from "@/lib/catalog"
-import type { Lang } from "@/locales"
 import type { PickerItem } from "@/components/ItemPicker.vue"
 import type { HistoryPoint } from "@/lib/history"
 import ItemPicker from "@/components/ItemPicker.vue"
+import BrandMark from "@/components/BrandMark.vue"
 import ItemSprite from "@/components/ItemSprite.vue"
 import MenuPopover from "@/components/MenuPopover.vue"
 import PriceChart from "@/components/PriceChart.vue"
-import locales, { setLang } from "@/locales"
+import { currentLang, setLang, useTrans } from "@/locales"
 import { fetchMarket, loadCatalog, readMarketCache } from "@/lib/catalog"
 import { formatChange, formatClock, formatMoney } from "@/lib/format"
 import { getItemHistory, isHistoryEnabled } from "@/lib/history"
@@ -15,7 +15,10 @@ import { readJSON, writeJSON } from "@/lib/storage"
 
 type ChartState = "loading" | "ready" | "empty" | "error"
 
-const { t, locale } = useI18n()
+const t = useTrans()
+
+/** 当前语言，与 vue-i18n 共享同一个 ref */
+const locale = currentLang
 
 const historyEnabled = isHistoryEnabled()
 
@@ -34,6 +37,7 @@ const LANG_OPTIONS = [
 ] as const
 
 const localeTag = computed(() => ({
+  en: "en",
   zhCn: "zh-CN",
   zhTw: "zh-TW",
   ja: "ja",
@@ -49,7 +53,6 @@ function changeLang(value: string) {
     return
   }
   setLang(value)
-  locales.global.locale.value = value as Lang
 }
 
 /* ---------------------------------- 时区 ---------------------------------- */
@@ -152,7 +155,8 @@ function prettyHrid(value: string) {
 
 const pickerItems = computed<PickerItem[]>(() => {
   const map = catalog.value
-  const hrids = marketHrids.value.length > 0 ? marketHrids.value : [...map.keys()]
+  // 本地游戏数据里的可交易物品 + 行情里的物品取并集，避免任何一边缺失导致列表不全
+  const hrids = [...new Set([...map.keys(), ...marketHrids.value])]
   const collator = new Intl.Collator(localeTag.value)
   return hrids
     .map((key) => {
@@ -405,7 +409,7 @@ const rangeThumb = computed(() => ({ transform: days.value === 7 ? "translateX(0
 
     <header class="topbar">
       <div class="wordmark">
-        <span class="wordmark-mark" aria-hidden="true">✦</span>
+        <BrandMark :size="19" />
         <span class="wordmark-name">Xiangr</span>
         <span class="wordmark-rule" aria-hidden="true" />
         <span class="wordmark-section">{{ t("价格走势") }}</span>
@@ -475,11 +479,6 @@ const rangeThumb = computed(() => ({ transform: days.value === 7 ? "translateX(0
                   </button>
                 </li>
               </ul>
-              <div class="settings-currency">
-                <span class="micro">{{ t("货币") }}</span>
-                <span class="settings-currency-value num">{{ currency }}</span>
-                <span class="settings-currency-hint">{{ t("跟随界面语言") }}</span>
-              </div>
             </div>
           </template>
         </MenuPopover>
@@ -611,9 +610,7 @@ const rangeThumb = computed(() => ({ transform: days.value === 7 ? "translateX(0
     </main>
 
     <footer class="site-foot">
-      MIT License © 2025
-      <a href="https://github.com/luyh7/milkonomy" target="_blank" rel="noopener noreferrer">luyh7</a>
-      © 2026
+      AGPL-3.0 © 2026
       <a href="https://github.com/xian-Prototype/Xiangr" target="_blank" rel="noopener noreferrer">Xiangr</a>
     </footer>
 
@@ -707,12 +704,6 @@ const rangeThumb = computed(() => ({ transform: days.value === 7 ? "translateX(0
   gap: 10px;
   align-items: center;
   min-width: 0;
-}
-
-.wordmark-mark {
-  color: var(--brass);
-  font-size: 13px;
-  line-height: 1;
 }
 
 .wordmark-name {
@@ -1211,27 +1202,8 @@ const rangeThumb = computed(() => ({ transform: days.value === 7 ? "translateX(0
 }
 
 .settings-zones {
-  max-height: 260px;
+  max-height: 300px;
   overflow-y: auto;
-}
-
-.settings-currency {
-  display: flex;
-  gap: 8px;
-  align-items: center;
-  padding: 9px 10px 5px;
-  border-top: 1px solid var(--line);
-}
-
-.settings-currency-value {
-  color: var(--text);
-  font-size: 13px;
-}
-
-.settings-currency-hint {
-  margin-left: auto;
-  color: var(--text-4);
-  font-size: 10.5px;
 }
 
 /* --------------------------------- 页脚 --------------------------------- */
