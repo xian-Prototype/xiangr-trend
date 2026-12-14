@@ -13,6 +13,7 @@ declare module 'vue' {
     ItemPicker: typeof import('./../../src/components/ItemPicker.vue')['default']
     ItemSprite: typeof import('./../../src/components/ItemSprite.vue')['default']
     MenuPopover: typeof import('./../../src/components/MenuPopover.vue')['default']
+    NoticeDialog: typeof import('./../../src/components/NoticeDialog.vue')['default']
     PriceChart: typeof import('./../../src/components/PriceChart.vue')['default']
   }
 }

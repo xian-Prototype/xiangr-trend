@@ -4,6 +4,7 @@ import type { PickerItem } from "@/components/ItemPicker.vue"
 import type { HistoryPoint, ValuePoint } from "@/lib/history"
 import ItemPicker from "@/components/ItemPicker.vue"
 import AboutDialog from "@/components/AboutDialog.vue"
+import NoticeDialog from "@/components/NoticeDialog.vue"
 import BrandMark from "@/components/BrandMark.vue"
 import BrandWordmark from "@/components/BrandWordmark.vue"
 import ItemSprite from "@/components/ItemSprite.vue"
@@ -136,6 +137,15 @@ const points = ref<HistoryPoint[]>([])
 const valuePoints = ref<ValuePoint[]>([])
 const showValue = ref(prefs.showValue !== false)
 const aboutOpen = ref(false)
+
+/* 首次进入的公告：关掉后写入本地标记，不再打扰 */
+const NOTICE_KEY = "xiangr-trend:notice:ref-value-2026-12"
+const noticeOpen = ref(false)
+
+function dismissNotice() {
+  localStorage.setItem(NOTICE_KEY, "1")
+  noticeOpen.value = false
+}
 const chartState = ref<ChartState>(historyEnabled ? "loading" : "empty")
 const pickerOpen = ref(false)
 
@@ -401,6 +411,9 @@ function onGlobalKeydown(event: KeyboardEvent) {
 
 onMounted(() => {
   document.addEventListener("keydown", onGlobalKeydown)
+  if (!localStorage.getItem(NOTICE_KEY)) {
+    noticeOpen.value = true
+  }
 })
 
 onBeforeUnmount(() => {
@@ -664,6 +677,7 @@ const rangeThumb = computed(() => ({ transform: days.value === 7 ? "translateX(0
     />
 
     <AboutDialog :open="aboutOpen" @close="aboutOpen = false" />
+    <NoticeDialog :open="noticeOpen" @close="dismissNotice" />
   </div>
 </template>
 
