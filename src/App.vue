@@ -434,8 +434,8 @@ const rangeThumb = computed(() => ({ transform: days.value === 7 ? "translateX(0
 
     <header class="topbar">
       <div class="wordmark">
-        <BrandMark :size="18" />
-        <BrandWordmark class="wordmark-name" :height="13" />
+        <BrandMark :size="24" />
+        <BrandWordmark class="wordmark-name" :height="14" />
       </div>
 
       <div class="topbar-actions">
@@ -753,7 +753,7 @@ const rangeThumb = computed(() => ({ transform: days.value === 7 ? "translateX(0
 }
 
 .wordmark-name {
-  height: 13px;
+  height: 14px;
   color: var(--text);
 }
 
@@ -1321,6 +1321,14 @@ const rangeThumb = computed(() => ({ transform: days.value === 7 ? "translateX(0
     width: 36px;
     justify-content: center;
     padding: 0;
+  }
+
+  .wordmark {
+    gap: 8px;
+  }
+
+  .wordmark-name {
+    height: 12px;
   }
 
   .stage {
