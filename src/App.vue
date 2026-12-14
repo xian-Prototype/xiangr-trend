@@ -409,10 +409,8 @@ const rangeThumb = computed(() => ({ transform: days.value === 7 ? "translateX(0
 
     <header class="topbar">
       <div class="wordmark">
-        <BrandMark :size="19" />
+        <BrandMark :size="18" />
         <span class="wordmark-name">Xiangr</span>
-        <span class="wordmark-rule" aria-hidden="true" />
-        <span class="wordmark-section">{{ t("价格走势") }}</span>
       </div>
 
       <div class="topbar-actions">
@@ -611,7 +609,7 @@ const rangeThumb = computed(() => ({ transform: days.value === 7 ? "translateX(0
 
     <footer class="site-foot">
       AGPL-3.0 © 2026
-      <a href="https://github.com/xian-Prototype/Xiangr" target="_blank" rel="noopener noreferrer">Xiangr</a>
+      <a href="https://github.com/xian-Prototype/xiangr-trend" target="_blank" rel="noopener noreferrer">Xiangr</a>
     </footer>
 
     <ItemPicker
@@ -707,27 +705,11 @@ const rangeThumb = computed(() => ({ transform: days.value === 7 ? "translateX(0
 }
 
 .wordmark-name {
-  font-family: var(--font-display);
-  font-size: 18px;
-  font-weight: 500;
-  letter-spacing: 0.01em;
-}
-
-.wordmark-rule {
-  width: 18px;
-  height: 1px;
-  background: var(--line-strong);
-}
-
-.wordmark-section {
-  overflow: hidden;
-  color: var(--text-3);
-  font-family: var(--font-mono);
-  font-size: 10px;
-  letter-spacing: 0.16em;
-  text-overflow: ellipsis;
-  text-transform: uppercase;
-  white-space: nowrap;
+  font-family: "Audiowide", var(--font-ui);
+  font-size: 16px;
+  font-weight: 400;
+  letter-spacing: 0.015em;
+  line-height: 1;
 }
 
 .topbar-actions {
@@ -1252,11 +1234,6 @@ const rangeThumb = computed(() => ({ transform: days.value === 7 ? "translateX(0
     width: 36px;
     justify-content: center;
     padding: 0;
-  }
-
-  .wordmark-section,
-  .wordmark-rule {
-    display: none;
   }
 
   .stage {
