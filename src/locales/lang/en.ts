@@ -266,7 +266,7 @@ export default {
   "公告": "Reference value notice",
   "公告正文": "Reference values went live on 2026/12/14, so only a handful of data points have been collected so far. The series will fill out over time — thank you for your understanding and support.",
   "点击图例中的": "Click",
-  "可切换该曲线的显示。": "in the legend to hide or show that curve.",
+  "可切换该曲线是否显示。": "in the legend to hide or show that curve.",
   "知道了": "Got it",
   "右价": "Bid",
 

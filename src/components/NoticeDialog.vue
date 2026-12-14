@@ -57,7 +57,7 @@ onBeforeUnmount(() => {
             <span class="notice-chip">
               <i class="notice-chip-dot" />{{ t("参考值") }}
             </span>
-            {{ t("可切换该曲线的显示。") }}
+            {{ t("可切换该曲线是否显示。") }}
           </p>
 
           <div class="notice-foot">
