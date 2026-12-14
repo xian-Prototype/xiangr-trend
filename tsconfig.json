@@ -1,7 +1,6 @@
 /**
  * @link https://www.typescriptlang.org/tsconfig
  * @link https://cn.vuejs.org/guide/typescript/overview#configuring-tsconfig-json
- * @link https://cn.vite.dev/guide/features#typescript-compiler-options
  */
 
 {
@@ -18,12 +17,10 @@
     "moduleResolution": "bundler",
     // 非相对模块导入的路径映射配置，根据 baseUrl 配置进行路径计算，与 vite.config 中 alias 配置同步
     "paths": {
-      "@/*": ["src/*"],
-      "@@/*": ["src/common/*"],
-      "~/*": ["types/*"]
+      "@/*": ["src/*"]
     },
     "resolveJsonModule": true,
-    "types": ["vite/client", "element-plus/global"],
+    "types": ["vite/client"],
     // 允许导入 .ts .mts .tsx 拓展名的文件
     "allowImportingTsExtensions": true,
     // 允许 JS
@@ -40,7 +37,7 @@
     "skipLibCheck": true
   },
   // 需要被编译的文件列表
-  "include": ["**/*.ts", "**/*.tsx", "**/*.vue", "**/*.d.ts", "src/common/apis/leaderboard", "src/common/apis/game"],
+  "include": ["**/*.ts", "**/*.tsx", "**/*.vue", "**/*.d.ts"],
   // 从编译中排除的文件列表
   "exclude": ["node_modules", "dist"]
 }

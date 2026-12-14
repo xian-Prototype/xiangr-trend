@@ -1,0 +1,575 @@
+<script setup lang="ts">
+import { monotonePath } from "@/lib/chart"
+import { formatAxisTime, formatClock, formatCompact, formatPrice } from "@/lib/format"
+
+export interface ChartPoint {
+  t: number
+  ask: number
+  bid: number
+}
+
+const props = defineProps<{
+  points: ChartPoint[]
+  askLabel: string
+  bidLabel: string
+  timeZone: string
+  currency: string
+  hourUnit?: string
+}>()
+
+const wrap = ref<HTMLDivElement>()
+const width = ref(900)
+const height = ref(380)
+let observer: ResizeObserver | undefined
+
+onMounted(() => {
+  if (!wrap.value) {
+    return
+  }
+  observer = new ResizeObserver((entries) => {
+    const entry = entries[0]
+    if (!entry) {
+      return
+    }
+    width.value = Math.max(entry.contentRect.width, 260)
+    height.value = Math.max(entry.contentRect.height, 200)
+  })
+  observer.observe(wrap.value)
+})
+
+onBeforeUnmount(() => observer?.disconnect())
+
+const narrow = computed(() => width.value < 560)
+
+const pad = computed(() => ({
+  top: 20,
+  right: narrow.value ? 44 : 62,
+  bottom: 26,
+  left: narrow.value ? 38 : 56
+}))
+
+const plotW = computed(() => Math.max(width.value - pad.value.left - pad.value.right, 10))
+const plotH = computed(() => Math.max(height.value - pad.value.top - pad.value.bottom, 10))
+const plotL = computed(() => pad.value.left)
+const plotR = computed(() => pad.value.left + plotW.value)
+const plotT = computed(() => pad.value.top)
+const plotB = computed(() => pad.value.top + plotH.value)
+
+const validPoints = computed(() => props.points.filter(point => point.ask > 0 || point.bid > 0))
+
+const timeRange = computed(() => {
+  const list = validPoints.value
+  if (list.length === 0) {
+    return { start: 0, end: 1 }
+  }
+  const start = list[0].t
+  const end = list[list.length - 1].t
+  if (end === start) {
+    return { start: start - 1800, end: start + 1800 }
+  }
+  return { start, end }
+})
+
+const priceRange = computed(() => {
+  const values = validPoints.value.flatMap(point => [point.ask, point.bid]).filter(value => value > 0)
+  if (values.length === 0) {
+    return { min: 0, max: 1 }
+  }
+  const min = Math.min(...values)
+  const max = Math.max(...values)
+  const pad = (max - min) * 0.1 || max * 0.04 || 1
+  return { min: Math.max(min - pad, 0), max: max + pad }
+})
+
+function scaleX(t: number) {
+  const { start, end } = timeRange.value
+  return plotL.value + ((t - start) / (end - start)) * plotW.value
+}
+
+function scaleY(value: number) {
+  const { min, max } = priceRange.value
+  return plotT.value + (1 - (value - min) / (max - min)) * plotH.value
+}
+
+interface SeriesSegment {
+  line: string
+  area: string
+}
+
+/** 断点（无报价）处断开，每段单独平滑 */
+function buildSeries(key: "ask" | "bid"): SeriesSegment[] {
+  const segments: SeriesSegment[] = []
+  let run: { x: number, y: number }[] = []
+
+  const flush = () => {
+    if (run.length > 1) {
+      const line = monotonePath(run)
+      const first = run[0]
+      const last = run[run.length - 1]
+      segments.push({
+        line,
+        area: `${line}L${last.x.toFixed(2)} ${plotB.value}L${first.x.toFixed(2)} ${plotB.value}Z`
+      })
+    }
+    run = []
+  }
+
+  for (const point of validPoints.value) {
+    const value = point[key]
+    if (value > 0) {
+      run.push({ x: scaleX(point.t), y: scaleY(value) })
+    } else {
+      flush()
+    }
+  }
+  flush()
+  return segments
+}
+
+const askSegments = computed(() => buildSeries("ask"))
+const bidSegments = computed(() => buildSeries("bid"))
+
+/** 数据变化时重建路径，触发绘制动画 */
+const seriesKey = computed(() => {
+  const list = validPoints.value
+  return `${list.length}-${list[0]?.t ?? 0}-${list.at(-1)?.t ?? 0}`
+})
+
+const yTicks = computed(() => {
+  const { min, max } = priceRange.value
+  const count = narrow.value ? 3 : 4
+  return Array.from({ length: count + 1 }, (_, index) => {
+    const value = min + ((max - min) * index) / count
+    return { value, y: scaleY(value) }
+  })
+})
+
+const spanHours = computed(() => (timeRange.value.end - timeRange.value.start) / 3600)
+
+const xTicks = computed(() => {
+  const { start, end } = timeRange.value
+  const count = Math.min(Math.max(Math.floor(plotW.value / 118), 2), 7)
+  return Array.from({ length: count + 1 }, (_, index) => {
+    const t = start + ((end - start) * index) / count
+    return { t, x: scaleX(t), label: formatAxisTime(t, props.timeZone, spanHours.value, props.hourUnit ?? "h") }
+  })
+})
+
+/** 最近的数据点，鼠标与手指滑动共用 */
+const activeIndex = ref(-1)
+
+function updateActive(clientX: number, element: SVGSVGElement) {
+  const rect = element.getBoundingClientRect()
+  const ratio = rect.width > 0 ? width.value / rect.width : 1
+  const x = (clientX - rect.left) * ratio
+  let nearest = -1
+  let distance = Number.POSITIVE_INFINITY
+  validPoints.value.forEach((point, index) => {
+    const dx = Math.abs(scaleX(point.t) - x)
+    if (dx < distance) {
+      distance = dx
+      nearest = index
+    }
+  })
+  activeIndex.value = nearest
+}
+
+function onPointerMove(event: PointerEvent) {
+  updateActive(event.clientX, event.currentTarget as SVGSVGElement)
+}
+
+function onPointerDown(event: PointerEvent) {
+  updateActive(event.clientX, event.currentTarget as SVGSVGElement)
+}
+
+/** 鼠标移出即隐藏，手指抬起后保留方便查看 */
+function onPointerLeave(event: PointerEvent) {
+  if (event.pointerType === "mouse") {
+    activeIndex.value = -1
+  }
+}
+
+watch(() => props.points, () => {
+  activeIndex.value = -1
+})
+
+const active = computed(() => validPoints.value[activeIndex.value])
+
+const TOOLTIP_W = 172
+const TOOLTIP_H = 78
+const TOOLTIP_GAP = 14
+
+/** 浮层避开折线：优先放在线段较少的一侧，横向放不下就翻到另一边 */
+const tooltipStyle = computed(() => {
+  const point = active.value
+  if (!point) {
+    return {}
+  }
+  const x = scaleX(point.t)
+  const ys = [point.ask, point.bid].filter(value => value > 0).map(value => scaleY(value))
+  const topLine = ys.length ? Math.min(...ys) : plotT.value
+  const bottomLine = ys.length ? Math.max(...ys) : plotB.value
+  const spaceAbove = topLine - plotT.value
+  const spaceBelow = plotB.value - bottomLine
+  const top = spaceAbove >= spaceBelow
+    ? Math.max(plotT.value, topLine - TOOLTIP_H - 10)
+    : Math.min(plotB.value - TOOLTIP_H, bottomLine + 10)
+
+  const fitsRight = x + TOOLTIP_GAP + TOOLTIP_W <= plotR.value
+  const fitsLeft = x - TOOLTIP_GAP - TOOLTIP_W >= plotL.value
+  const placeLeft = fitsRight ? false : (fitsLeft || x - plotL.value > plotR.value - x)
+  const left = placeLeft ? x - TOOLTIP_GAP : x + TOOLTIP_GAP
+
+  return {
+    top: `${Math.min(Math.max(top, 0), height.value - TOOLTIP_H)}px`,
+    left: `${Math.min(Math.max(left, 0), width.value - TOOLTIP_W)}px`,
+    transform: placeLeft ? "translateX(-100%) scale(1)" : "scale(1)"
+  }
+})
+
+function axisTagY(value: number) {
+  return Math.min(Math.max(scaleY(value), plotT.value + 8), plotB.value - 8)
+}
+</script>
+
+<template>
+  <div ref="wrap" class="chart">
+    <svg
+      :width="width"
+      :height="height"
+      class="chart-svg"
+      role="img"
+      @pointerdown="onPointerDown"
+      @pointermove="onPointerMove"
+      @pointerleave="onPointerLeave"
+    >
+      <defs>
+        <linearGradient :id="`ask-fill-${seriesKey}`" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" class="stop-ask" stop-opacity="0.26" />
+          <stop offset="100%" class="stop-ask" stop-opacity="0" />
+        </linearGradient>
+        <linearGradient :id="`bid-fill-${seriesKey}`" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" class="stop-bid" stop-opacity="0.16" />
+          <stop offset="100%" class="stop-bid" stop-opacity="0" />
+        </linearGradient>
+      </defs>
+
+      <!-- 横向网格与价格刻度 -->
+      <g class="grid-y">
+        <g v-for="tick in yTicks" :key="`y-${tick.value}`">
+          <line :x1="plotL" :x2="plotR" :y1="tick.y" :y2="tick.y" />
+          <text :x="plotL - 10" :y="tick.y + 3.5" text-anchor="end">
+            {{ formatCompact(tick.value) }}
+          </text>
+        </g>
+      </g>
+
+      <!-- 时间刻度 -->
+      <g class="grid-x">
+        <g v-for="tick in xTicks" :key="`x-${tick.t}`">
+          <line :x1="tick.x" :x2="tick.x" :y1="plotT" :y2="plotB" />
+          <text :x="tick.x" :y="height - 6" text-anchor="middle">
+            {{ tick.label }}
+          </text>
+        </g>
+      </g>
+
+      <!-- 面积 -->
+      <g :key="`area-${seriesKey}`" class="areas">
+        <path
+          v-for="(segment, index) in askSegments"
+          :key="`ask-area-${index}`"
+          :d="segment.area"
+          :fill="`url(#ask-fill-${seriesKey})`"
+          class="area"
+          :style="{ animationDelay: `${index * 40}ms` }"
+        />
+        <path
+          v-for="(segment, index) in bidSegments"
+          :key="`bid-area-${index}`"
+          :d="segment.area"
+          :fill="`url(#bid-fill-${seriesKey})`"
+          class="area"
+          :style="{ animationDelay: `${index * 40}ms` }"
+        />
+      </g>
+
+      <!-- 折线 -->
+      <g :key="`line-${seriesKey}`" class="lines">
+        <path
+          v-for="(segment, index) in askSegments"
+          :key="`ask-${index}`"
+          :d="segment.line"
+          pathLength="1"
+          class="line line-ask"
+          :style="{ animationDelay: `${index * 60}ms` }"
+        />
+        <path
+          v-for="(segment, index) in bidSegments"
+          :key="`bid-${index}`"
+          :d="segment.line"
+          pathLength="1"
+          class="line line-bid"
+          :style="{ animationDelay: `${120 + index * 60}ms` }"
+        />
+      </g>
+
+      <!-- 悬停指示 -->
+      <template v-if="active">
+        <line
+          :x1="scaleX(active.t)"
+          :x2="scaleX(active.t)"
+          :y1="plotT"
+          :y2="plotB"
+          class="crosshair"
+        />
+        <g v-if="active.ask > 0">
+          <circle :cx="scaleX(active.t)" :cy="scaleY(active.ask)" r="10" class="halo halo-ask" />
+          <circle :cx="scaleX(active.t)" :cy="scaleY(active.ask)" r="3.6" class="dot dot-ask" />
+          <g class="axis-tag">
+            <rect :x="plotR + 6" :y="axisTagY(active.ask) - 9" :width="narrow ? 36 : 52" height="18" rx="9" class="tag-bg tag-ask" />
+            <text :x="plotR + 6 + (narrow ? 18 : 26)" :y="axisTagY(active.ask) + 3.5" text-anchor="middle" class="tag-text">
+              {{ formatCompact(active.ask) }}
+            </text>
+          </g>
+        </g>
+        <g v-if="active.bid > 0">
+          <circle :cx="scaleX(active.t)" :cy="scaleY(active.bid)" r="10" class="halo halo-bid" />
+          <circle :cx="scaleX(active.t)" :cy="scaleY(active.bid)" r="3.6" class="dot dot-bid" />
+          <g class="axis-tag">
+            <rect :x="plotR + 6" :y="axisTagY(active.bid) - 9" :width="narrow ? 36 : 52" height="18" rx="9" class="tag-bg tag-bid" />
+            <text :x="plotR + 6 + (narrow ? 18 : 26)" :y="axisTagY(active.bid) + 3.5" text-anchor="middle" class="tag-text">
+              {{ formatCompact(active.bid) }}
+            </text>
+          </g>
+        </g>
+      </template>
+    </svg>
+
+    <Transition name="tip">
+      <div v-if="active" class="tooltip" :style="tooltipStyle">
+        <p class="tooltip-time num">
+          {{ formatClock(active.t, timeZone) }}
+        </p>
+        <div class="tooltip-row">
+          <span class="swatch swatch-ask" />
+          <span class="tooltip-label">{{ askLabel }}</span>
+          <span class="tooltip-value num">
+            {{ active.ask > 0 ? `${currency}${formatPrice(active.ask)}` : "—" }}
+          </span>
+        </div>
+        <div class="tooltip-row">
+          <span class="swatch swatch-bid" />
+          <span class="tooltip-label">{{ bidLabel }}</span>
+          <span class="tooltip-value num">
+            {{ active.bid > 0 ? `${currency}${formatPrice(active.bid)}` : "—" }}
+          </span>
+        </div>
+      </div>
+    </Transition>
+  </div>
+</template>
+
+<style scoped>
+.chart {
+  position: relative;
+  width: 100%;
+  height: 100%;
+}
+
+.chart-svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  /* 手指横向滑动查看价格，纵向滑动仍可滚动页面 */
+  touch-action: pan-y;
+  cursor: crosshair;
+}
+
+.grid-y line {
+  stroke: var(--line);
+  stroke-width: 1;
+  stroke-dasharray: 2 6;
+}
+
+.grid-x line {
+  stroke: rgba(255, 255, 255, 0.035);
+  stroke-width: 1;
+}
+
+.grid-y text,
+.grid-x text {
+  fill: var(--text-3);
+  font-family: var(--font-mono);
+  font-size: 10px;
+  letter-spacing: 0.04em;
+}
+
+.grid-x text {
+  fill: var(--text-4);
+}
+
+.area {
+  opacity: 0;
+  animation: area-in 1s var(--ease-out) forwards;
+}
+
+.stop-ask {
+  stop-color: var(--ask);
+}
+
+.stop-bid {
+  stop-color: var(--bid);
+}
+
+@keyframes area-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+.line {
+  fill: none;
+  stroke-width: 1.7;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+  animation: draw 1.25s var(--ease-out) forwards;
+  filter: drop-shadow(0 0 6px rgba(0, 0, 0, 0.45));
+}
+
+@keyframes draw {
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+.line-ask {
+  stroke: var(--ask);
+}
+
+.line-bid {
+  stroke: var(--bid);
+}
+
+.crosshair {
+  stroke: rgba(255, 255, 255, 0.24);
+  stroke-width: 1;
+  stroke-dasharray: 3 4;
+}
+
+.halo {
+  opacity: 0.16;
+}
+
+.halo-ask {
+  fill: var(--ask);
+}
+
+.halo-bid {
+  fill: var(--bid);
+}
+
+.dot-ask {
+  fill: var(--ask);
+}
+
+.dot-bid {
+  fill: var(--bid);
+}
+
+.tag-bg {
+  stroke-width: 1;
+}
+
+.tag-ask {
+  fill: color-mix(in srgb, var(--ask) 14%, #0b0d12);
+  stroke: color-mix(in srgb, var(--ask) 38%, transparent);
+}
+
+.tag-bid {
+  fill: color-mix(in srgb, var(--bid) 12%, #0b0d12);
+  stroke: color-mix(in srgb, var(--bid) 34%, transparent);
+}
+
+.tag-text {
+  fill: var(--text);
+  font-family: var(--font-mono);
+  font-size: 9.5px;
+  letter-spacing: -0.02em;
+}
+
+.tooltip {
+  position: absolute;
+  width: 172px;
+  padding: 10px 12px 11px;
+  border: 1px solid var(--line-strong);
+  border-radius: 12px;
+  background: color-mix(in srgb, #0b0d12 88%, transparent);
+  box-shadow: 0 18px 44px rgba(0, 0, 0, 0.55);
+  backdrop-filter: blur(14px) saturate(1.2);
+  pointer-events: none;
+  white-space: nowrap;
+  z-index: 2;
+  transition:
+    top 0.34s var(--ease-spring),
+    left 0.12s var(--ease-out),
+    transform 0.26s var(--ease-spring);
+  will-change: top, left, transform;
+}
+
+.tooltip-time {
+  margin-bottom: 7px;
+  color: var(--text-3);
+  font-size: 10px;
+  letter-spacing: 0.05em;
+}
+
+.tooltip-row {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  font-size: 12px;
+  line-height: 1.7;
+}
+
+.swatch {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+}
+
+.swatch-ask {
+  background: var(--ask);
+  box-shadow: 0 0 8px color-mix(in srgb, var(--ask) 70%, transparent);
+}
+
+.swatch-bid {
+  background: var(--bid);
+  box-shadow: 0 0 8px color-mix(in srgb, var(--bid) 70%, transparent);
+}
+
+.tooltip-label {
+  color: var(--text-2);
+}
+
+.tooltip-value {
+  margin-left: auto;
+  color: var(--text);
+  font-size: 12px;
+}
+
+.tip-enter-active,
+.tip-leave-active {
+  transition: opacity 0.18s var(--ease-out);
+}
+
+.tip-enter-from,
+.tip-leave-to {
+  opacity: 0;
+}
+</style>

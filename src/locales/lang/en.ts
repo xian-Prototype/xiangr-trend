@@ -350,5 +350,17 @@ export default {
   "关于": "About",
   "有更好的翻译？": "Know a better translation?",
   "有更好的建议？": "Have a better suggestion?",
-  "请联系我：": "Please contact me:"
+  "请联系我：": "Please contact me:",
+
+  // Price trend (v2)
+  "搜索物品": "Search items",
+  "选择": "Select",
+  "确认": "Confirm",
+  "无可匹配物品": "No matching items",
+  "价差": "Spread",
+  "数据点": "Points",
+  "货币": "Currency",
+  "跟随界面语言": "Follows interface language",
+  "语言": "Language",
+  "重试": "Retry"
 }

@@ -307,5 +307,17 @@ export default {
   "关于": "Acerca de",
   "有更好的翻译？": "¿Tienes una mejor traducción?",
   "有更好的建议？": "¿Tienes una mejor sugerencia?",
-  "请联系我：": "Por favor, contáctame："
+  "请联系我：": "Por favor, contáctame：",
+
+  // Tendencia de precios (v2)
+  "搜索物品": "Buscar objetos",
+  "选择": "Seleccionar",
+  "确认": "Confirmar",
+  "无可匹配物品": "Ningún objeto coincide",
+  "价差": "Diferencial",
+  "数据点": "Puntos de datos",
+  "货币": "Moneda",
+  "跟随界面语言": "Sigue el idioma de la interfaz",
+  "语言": "Idioma",
+  "重试": "Reintentar"
 }

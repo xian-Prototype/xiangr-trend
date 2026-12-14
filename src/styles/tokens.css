@@ -1,0 +1,47 @@
+/* 设计 token：颜色、字体、尺寸、动效曲线 */
+
+:root {
+  color-scheme: dark;
+
+  /* 表面 */
+  --bg: #07080b;
+  --bg-soft: #0a0c11;
+  --panel: rgba(255, 255, 255, 0.024);
+  --panel-2: rgba(255, 255, 255, 0.045);
+  --line: rgba(255, 255, 255, 0.072);
+  --line-strong: rgba(255, 255, 255, 0.14);
+
+  /* 文字 */
+  --text: #eeebe1;
+  --text-2: #9ba1af;
+  --text-3: #626878;
+  --text-4: #40454f;
+
+  /* 语义色 */
+  --ask: #5fe3bd;
+  --bid: #ffa86b;
+  --up: #5fe3bd;
+  --down: #ff6f8f;
+  --brass: #e3c188;
+
+  /* 字体 */
+  --font-display: "Fraunces Variable", "Songti SC", "Noto Serif SC", "Source Han Serif SC", "SimSun", serif;
+  --font-ui: "Instrument Sans Variable", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans SC", sans-serif;
+  --font-mono: "JetBrains Mono Variable", "SFMono-Regular", ui-monospace, "PingFang SC", monospace;
+
+  /* 尺寸 */
+  --pad: clamp(18px, 3.4vw, 44px);
+  --radius-sm: 7px;
+  --radius-md: 13px;
+  --radius-lg: 22px;
+
+  /* 动效 */
+  --ease: cubic-bezier(0.22, 0.68, 0.24, 1);
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+
+  /* 层级 */
+  --z-sheet: 60;
+  --z-popover: 40;
+  --z-toast: 80;
+}
