@@ -4,6 +4,8 @@
 import "@fontsource-variable/fraunces/wght.css"
 import "@fontsource-variable/instrument-sans/wght.css"
 import "@fontsource-variable/jetbrains-mono/wght.css"
+// 品牌字标，风格与标志里的字形一致
+import "@fontsource/audiowide/latin-400.css"
 
 // 全局样式
 import "@/styles/tokens.css"
