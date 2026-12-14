@@ -138,12 +138,33 @@ const valuePoints = ref<ValuePoint[]>([])
 const showValue = ref(prefs.showValue !== false)
 const aboutOpen = ref(false)
 
-/* 图表全屏：铺满视口，Esc 或按钮退出 */
+/* 图表全屏：铺满视口，Esc 或按钮退出；带进出场过渡 */
 const expanded = ref(false)
+const expandPhase = ref<"idle" | "opening" | "closing">("idle")
+const expandedOnce = ref(false)
+let expandTimer: number | undefined
 
 function setExpanded(value: boolean) {
-  expanded.value = value
-  document.body.style.overflow = value ? "hidden" : ""
+  window.clearTimeout(expandTimer)
+  if (value) {
+    expanded.value = true
+    expandedOnce.value = true
+    expandPhase.value = "opening"
+    document.body.style.overflow = "hidden"
+    expandTimer = window.setTimeout(() => {
+      expandPhase.value = "idle"
+    }, 320)
+    return
+  }
+  if (!expanded.value) {
+    return
+  }
+  expandPhase.value = "closing"
+  expandTimer = window.setTimeout(() => {
+    expanded.value = false
+    expandPhase.value = "idle"
+    document.body.style.overflow = ""
+  }, 170)
 }
 
 /* 首次进入的公告：关掉后写入本地标记，不再打扰 */
@@ -591,7 +612,15 @@ const rangeThumb = computed(() => ({ transform: days.value === 7 ? "translateX(0
         </div>
       </aside>
 
-      <section class="panel" :class="{ 'is-full': expanded }">
+      <section
+        class="panel"
+        :class="{
+          'is-full': expanded,
+          'is-opening': expandPhase === 'opening',
+          'is-closing': expandPhase === 'closing',
+          'no-rise': expandedOnce
+        }"
+      >
         <header class="panel-head">
           <div class="panel-meta">
             <span class="legend"><i class="swatch swatch-ask" />{{ t("左价") }}</span>
@@ -1105,7 +1134,43 @@ const rangeThumb = computed(() => ({ transform: days.value === 7 ? "translateX(0
   border: 0;
   border-radius: 0;
   background: var(--bg);
+  transform-origin: center;
   animation: none;
+}
+
+.panel.is-full.is-opening {
+  animation: panel-expand 0.32s var(--ease-out) both;
+}
+
+.panel.is-full.is-closing {
+  animation: panel-collapse 0.17s var(--ease) both;
+}
+
+/* 退出全屏后不要再重放初次进入页面的抬升动画 */
+.panel.no-rise {
+  animation: none;
+}
+
+@keyframes panel-expand {
+  from {
+    opacity: 0;
+    transform: scale(0.972);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes panel-collapse {
+  from {
+    opacity: 1;
+    transform: none;
+  }
+  to {
+    opacity: 0;
+    transform: scale(0.978);
+  }
 }
 
 .panel.is-full .panel-head {
