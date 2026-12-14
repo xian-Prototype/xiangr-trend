@@ -7,14 +7,6 @@ export interface CatalogItem {
   itemLevel: number
 }
 
-interface RawGameData {
-  itemDetailMap: Record<string, {
-    name?: string
-    itemLevel?: number
-    isTradable?: boolean
-  }>
-}
-
 export interface MarketSnapshot {
   /** 行情时间戳（秒） */
   timestamp: number
@@ -27,26 +19,24 @@ const MARKET_TIMEOUT = 12000
 
 let catalogPromise: Promise<Map<string, CatalogItem>> | null = null
 
-/** 读取随站点发布的游戏数据，仅用于物品名称与等级 */
+/** 随站点发布的物品目录：hrid -> [英文名, 物品等级] */
+interface RawCatalog {
+  items: Record<string, [string, number]>
+}
+
+/** 读取物品目录，只用于物品名称与等级 */
 export function loadCatalog() {
-  catalogPromise ??= fetch(`${import.meta.env.BASE_URL}data/data.json`)
+  catalogPromise ??= fetch(`${import.meta.env.BASE_URL}data/items.json`)
     .then(response => {
       if (!response.ok) {
-        throw new Error(`game data HTTP ${response.status}`)
+        throw new Error(`catalog HTTP ${response.status}`)
       }
-      return response.json() as Promise<RawGameData>
+      return response.json() as Promise<RawCatalog>
     })
     .then((data) => {
       const map = new Map<string, CatalogItem>()
-      for (const [hrid, detail] of Object.entries(data.itemDetailMap)) {
-        if (!detail?.name || !detail.isTradable) {
-          continue
-        }
-        map.set(hrid, {
-          hrid,
-          name: detail.name,
-          itemLevel: detail.itemLevel ?? 0
-        })
+      for (const [hrid, [name, itemLevel]] of Object.entries(data.items)) {
+        map.set(hrid, { hrid, name, itemLevel })
       }
       return map
     })
