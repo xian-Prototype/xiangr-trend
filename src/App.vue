@@ -401,7 +401,6 @@ function onGlobalKeydown(event: KeyboardEvent) {
 
 onMounted(() => {
   document.addEventListener("keydown", onGlobalKeydown)
-  document.title = `Xiangr · ${t("价格走势")}`
 })
 
 onBeforeUnmount(() => {
@@ -410,7 +409,6 @@ onBeforeUnmount(() => {
 
 watch(locale, () => {
   document.documentElement.lang = localeTag.value
-  document.title = `Xiangr · ${t("价格走势")}`
 }, { immediate: true })
 
 const stats = computed(() => [
