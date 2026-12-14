@@ -802,7 +802,7 @@ const rangeThumb = computed(() => ({ transform: days.value === 7 ? "translateX(0
   border: 1px solid var(--line-strong);
   border-radius: 5px;
   background: color-mix(in srgb, var(--panel-2) 80%, transparent);
-  color: var(--text);
+  color: var(--text-2);
   font-family: var(--font-mono);
   font-size: 11px;
   font-weight: 600;
