@@ -1022,5 +1022,7 @@ export default {
   "Expert Tea Crate": "专家茶叶箱",
   "Basic Coffee Crate": "基础咖啡箱",
   "Advanced Coffee Crate": "进阶咖啡箱",
-  "Expert Coffee Crate": "专家咖啡箱"
+  "Expert Coffee Crate": "专家咖啡箱",
+  "公告": "公告",
+  "公告正文": "参考值于 2026/12/14 上线，因此到目前为止仅采集了极少量数据点。后续数据会越来越多，感谢你的理解与支持。"
 }

@@ -139,7 +139,7 @@ const showValue = ref(prefs.showValue !== false)
 const aboutOpen = ref(false)
 
 /* 首次进入的公告：关掉后写入本地标记，不再打扰 */
-const NOTICE_KEY = "xiangr-trend:notice:ref-value-2026-12"
+const NOTICE_KEY = "xiangr-trend:notice:ref-value-2026-12-v2"
 const noticeOpen = ref(false)
 
 function dismissNotice() {
