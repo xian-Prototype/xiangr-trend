@@ -186,10 +186,14 @@ const xTicks = computed(() => {
 /** 最近的数据点，鼠标与手指滑动共用 */
 const activeIndex = ref(-1)
 
-function updateActive(clientX: number, element: SVGSVGElement) {
+/** 指针的纵向位置（图表坐标系），让浮层跟随鼠标高度 */
+const pointerY = ref(-1)
+
+function updateActive(clientX: number, clientY: number, element: SVGSVGElement) {
   const rect = element.getBoundingClientRect()
   const ratio = rect.width > 0 ? width.value / rect.width : 1
   const x = (clientX - rect.left) * ratio
+  pointerY.value = rect.height > 0 ? (clientY - rect.top) * (height.value / rect.height) : -1
   let nearest = -1
   let distance = Number.POSITIVE_INFINITY
   validPoints.value.forEach((point, index) => {
@@ -203,22 +207,24 @@ function updateActive(clientX: number, element: SVGSVGElement) {
 }
 
 function onPointerMove(event: PointerEvent) {
-  updateActive(event.clientX, event.currentTarget as SVGSVGElement)
+  updateActive(event.clientX, event.clientY, event.currentTarget as SVGSVGElement)
 }
 
 function onPointerDown(event: PointerEvent) {
-  updateActive(event.clientX, event.currentTarget as SVGSVGElement)
+  updateActive(event.clientX, event.clientY, event.currentTarget as SVGSVGElement)
 }
 
 /** 鼠标移出即隐藏，手指抬起后保留方便查看 */
 function onPointerLeave(event: PointerEvent) {
   if (event.pointerType === "mouse") {
     activeIndex.value = -1
+    pointerY.value = -1
   }
 }
 
 watch(() => props.points, () => {
   activeIndex.value = -1
+  pointerY.value = -1
 })
 
 const active = computed(() => validPoints.value[activeIndex.value])
@@ -256,7 +262,7 @@ const TOOLTIP_W = 172
 const TOOLTIP_H = computed(() => (activeValue.value === null ? 78 : 96))
 const TOOLTIP_GAP = 14
 
-/** 浮层避开折线：优先放在线段较少的一侧，横向放不下就翻到另一边 */
+/** 浮层横向避开竖线；纵向跟随鼠标，只在绘图区内做夹取 */
 const tooltipStyle = computed(() => {
   const point = active.value
   if (!point) {
@@ -264,22 +270,23 @@ const tooltipStyle = computed(() => {
   }
   const x = scaleX(point.t)
   const ys = [point.ask, point.bid, activeValue.value ?? 0].filter(value => value > 0).map(value => scaleY(value))
-  const topLine = ys.length ? Math.min(...ys) : plotT.value
-  const bottomLine = ys.length ? Math.max(...ys) : plotB.value
-  const spaceAbove = topLine - plotT.value
-  const spaceBelow = plotB.value - bottomLine
-  const top = spaceAbove >= spaceBelow
-    ? Math.max(plotT.value, topLine - TOOLTIP_H.value - 10)
-    : Math.min(plotB.value - TOOLTIP_H.value, bottomLine + 10)
+  const centerY = ys.length
+    ? ys.reduce((sum, value) => sum + value, 0) / ys.length
+    : (plotT.value + plotB.value) / 2
+  const anchorY = pointerY.value >= 0 ? pointerY.value : centerY
+  const top = anchorY - TOOLTIP_H.value / 2
 
   const fitsRight = x + TOOLTIP_GAP + TOOLTIP_W <= plotR.value
   const fitsLeft = x - TOOLTIP_GAP - TOOLTIP_W >= plotL.value
   const placeLeft = fitsRight ? false : (fitsLeft || x - plotL.value > plotR.value - x)
   const left = placeLeft ? x - TOOLTIP_GAP : x + TOOLTIP_GAP
 
+  const minTop = Math.min(plotT.value, height.value - TOOLTIP_H.value)
+  const maxTop = Math.max(minTop, Math.min(plotB.value - TOOLTIP_H.value, height.value - TOOLTIP_H.value))
+
   return {
-    top: `${Math.min(Math.max(top, 0), height.value - TOOLTIP_H.value)}px`,
-    left: `${Math.min(Math.max(left, 0), width.value - TOOLTIP_W)}px`,
+    top: `${Math.round(Math.min(Math.max(top, minTop), maxTop))}px`,
+    left: `${Math.round(Math.min(Math.max(left, 0), width.value - TOOLTIP_W))}px`,
     transform: placeLeft ? "translateX(-100%) scale(1)" : "scale(1)"
   }
 })
@@ -622,7 +629,7 @@ function axisTagY(value: number) {
   white-space: nowrap;
   z-index: 2;
   transition:
-    top 0.34s var(--ease-spring),
+    top 0.08s linear,
     left 0.12s var(--ease-out),
     transform 0.26s var(--ease-spring);
   will-change: top, left, transform;
