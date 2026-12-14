@@ -7,6 +7,7 @@ export {}
 /* prettier-ignore */
 declare module 'vue' {
   export interface GlobalComponents {
+    AboutDialog: typeof import('./../../src/components/AboutDialog.vue')['default']
     BrandMark: typeof import('./../../src/components/BrandMark.vue')['default']
     ItemPicker: typeof import('./../../src/components/ItemPicker.vue')['default']
     ItemSprite: typeof import('./../../src/components/ItemSprite.vue')['default']

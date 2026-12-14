@@ -3,6 +3,7 @@ import type { CatalogItem } from "@/lib/catalog"
 import type { PickerItem } from "@/components/ItemPicker.vue"
 import type { HistoryPoint, ValuePoint } from "@/lib/history"
 import ItemPicker from "@/components/ItemPicker.vue"
+import AboutDialog from "@/components/AboutDialog.vue"
 import BrandMark from "@/components/BrandMark.vue"
 import ItemSprite from "@/components/ItemSprite.vue"
 import MenuPopover from "@/components/MenuPopover.vue"
@@ -133,6 +134,7 @@ const days = ref(prefs.days === 30 ? 30 : 7)
 const points = ref<HistoryPoint[]>([])
 const valuePoints = ref<ValuePoint[]>([])
 const showValue = ref(prefs.showValue !== false)
+const aboutOpen = ref(false)
 const chartState = ref<ChartState>(historyEnabled ? "loading" : "empty")
 const pickerOpen = ref(false)
 
@@ -502,6 +504,14 @@ const rangeThumb = computed(() => ({ transform: days.value === 7 ? "translateX(0
             </div>
           </template>
         </MenuPopover>
+
+        <button type="button" class="about-trigger" :aria-label="t('关于')" @click="aboutOpen = true">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6">
+            <circle cx="12" cy="12" r="9" />
+            <path d="M12 11v5.5" stroke-linecap="round" />
+            <circle cx="12" cy="7.7" r="1.05" fill="currentColor" stroke="none" />
+          </svg>
+        </button>
       </div>
     </header>
 
@@ -653,6 +663,8 @@ const rangeThumb = computed(() => ({ transform: days.value === 7 ? "translateX(0
       @select="onSelect"
       @close="pickerOpen = false"
     />
+
+    <AboutDialog :open="aboutOpen" @close="aboutOpen = false" />
   </div>
 </template>
 
@@ -750,6 +762,23 @@ const rangeThumb = computed(() => ({ transform: days.value === 7 ? "translateX(0
   display: flex;
   gap: 8px;
   align-items: center;
+}
+
+.about-trigger {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border: 1px solid transparent;
+  border-radius: 10px;
+  color: var(--text-2);
+  transition: color 0.2s var(--ease), background 0.2s var(--ease), border-color 0.2s var(--ease);
+}
+
+.about-trigger:hover {
+  border-color: var(--line);
+  background: var(--panel-2);
+  color: var(--text);
 }
 
 .search-trigger {
