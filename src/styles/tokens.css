@@ -24,6 +24,11 @@
   --down: #ff6f8f;
   --brass: #e3c188;
 
+  /* 标志：品牌绿过渡到界面薄荷色 */
+  --mark-top: #8ce81f;
+  --mark-bottom: #5fe3bd;
+  --mark-glow: #72e101;
+
   /* 字体 */
   --font-display: "Fraunces Variable", "Songti SC", "Noto Serif SC", "Source Han Serif SC", "SimSun", serif;
   --font-ui: "Instrument Sans Variable", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans SC", sans-serif;
