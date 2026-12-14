@@ -138,6 +138,14 @@ const valuePoints = ref<ValuePoint[]>([])
 const showValue = ref(prefs.showValue !== false)
 const aboutOpen = ref(false)
 
+/* 图表全屏：铺满视口，Esc 或按钮退出 */
+const expanded = ref(false)
+
+function setExpanded(value: boolean) {
+  expanded.value = value
+  document.body.style.overflow = value ? "hidden" : ""
+}
+
 /* 首次进入的公告：关掉后写入本地标记，不再打扰 */
 const NOTICE_KEY = "xiangr-trend:notice:ref-value-2026-12-v2"
 const noticeOpen = ref(false)
@@ -406,6 +414,8 @@ function onGlobalKeydown(event: KeyboardEvent) {
     openPicker()
   } else if (event.key === "Escape" && pickerOpen.value) {
     pickerOpen.value = false
+  } else if (event.key === "Escape" && expanded.value) {
+    setExpanded(false)
   }
 }
 
@@ -581,7 +591,7 @@ const rangeThumb = computed(() => ({ transform: days.value === 7 ? "translateX(0
         </div>
       </aside>
 
-      <section class="panel">
+      <section class="panel" :class="{ 'is-full': expanded }">
         <header class="panel-head">
           <div class="panel-meta">
             <span class="legend"><i class="swatch swatch-ask" />{{ t("左价") }}</span>
@@ -600,17 +610,35 @@ const rangeThumb = computed(() => ({ transform: days.value === 7 ? "translateX(0
             <span class="micro">{{ timeZoneLabel }}</span>
             <span class="micro">{{ currency }}</span>
           </div>
-          <div class="range" role="tablist">
-            <span class="range-thumb" :style="rangeThumb" aria-hidden="true" />
+          <div class="panel-actions">
+            <div class="range" role="tablist">
+              <span class="range-thumb" :style="rangeThumb" aria-hidden="true" />
+              <button
+                v-for="option in [7, 30]"
+                :key="option"
+                type="button"
+                class="range-btn"
+                :class="{ 'is-active': days === option }"
+                @click="days = option"
+              >
+                {{ t(option === 7 ? "近 7 天" : "近 30 天") }}
+              </button>
+            </div>
+
             <button
-              v-for="option in [7, 30]"
-              :key="option"
               type="button"
-              class="range-btn"
-              :class="{ 'is-active': days === option }"
-              @click="days = option"
+              class="full-btn"
+              :class="{ 'is-on': expanded }"
+              :aria-label="expanded ? t('退出全屏') : t('全屏')"
+              :title="expanded ? t('退出全屏') : t('全屏')"
+              @click="setExpanded(!expanded)"
             >
-              {{ t(option === 7 ? "近 7 天" : "近 30 天") }}
+              <svg v-if="!expanded" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+                <path d="M4 9V4h5M20 15v5h-5M15 4h5v5M9 20H4v-5" stroke-linecap="round" stroke-linejoin="round" />
+              </svg>
+              <svg v-else width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+                <path d="M9 4v5H4M15 20v-5h5M20 9h-5V4M4 15h5v5" stroke-linecap="round" stroke-linejoin="round" />
+              </svg>
             </button>
           </div>
         </header>
@@ -1038,6 +1066,60 @@ const rangeThumb = computed(() => ({ transform: days.value === 7 ? "translateX(0
   justify-content: space-between;
   padding: 16px 20px 14px;
   border-bottom: 1px solid var(--line);
+}
+
+.panel-actions {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+
+.full-btn {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  color: var(--text-3);
+  transition: color 0.2s var(--ease), background 0.2s var(--ease), border-color 0.2s var(--ease);
+}
+
+.full-btn:hover {
+  border-color: var(--line-strong);
+  background: var(--panel-2);
+  color: var(--text);
+}
+
+.full-btn.is-on {
+  border-color: color-mix(in srgb, var(--brass) 40%, transparent);
+  color: var(--brass);
+}
+
+/* 全屏：图表铺满视口，图表靠 ResizeObserver 自行重算尺寸 */
+.panel.is-full {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  min-height: 0;
+  border: 0;
+  border-radius: 0;
+  background: var(--bg);
+  animation: none;
+}
+
+.panel.is-full .panel-head {
+  padding: 18px 22px 14px;
+}
+
+.panel.is-full .chart-holder {
+  flex: 1;
+  height: auto;
+  padding: 10px 22px 0 10px;
+}
+
+.panel.is-full .stats {
+  padding: 14px 22px 18px;
 }
 
 .panel-meta {

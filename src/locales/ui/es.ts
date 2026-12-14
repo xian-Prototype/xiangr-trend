@@ -5,6 +5,7 @@ export default {
   "数据获取失败，请检查网络连接": "No se pudieron obtener los datos, comprueba la conexión de red",
   "已于{0}更新最新数据": "Datos más recientes actualizados a las {0}",
   "全屏": "Pantalla completa",
+  "退出全屏": "Salir de pantalla completa",
   "关闭全屏": "Salir de pantalla completa",
   "内容区放大": "Ampliar área de contenido",
   "内容区全屏": "Área de contenido a pantalla completa",
