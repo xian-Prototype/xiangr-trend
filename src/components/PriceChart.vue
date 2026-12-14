@@ -229,6 +229,10 @@ function valueAt(t: number): number | null {
   if (list.length === 0) {
     return null
   }
+  if (list.length === 1) {
+    // 只有一个点时，鼠标靠近该时刻才给出参考值
+    return Math.abs(t - list[0].t) <= 6 * 3600 ? list[0].value : null
+  }
   if (t < list[0].t || t > list[list.length - 1].t) {
     return null
   }
