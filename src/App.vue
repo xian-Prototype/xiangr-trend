@@ -798,11 +798,16 @@ const rangeThumb = computed(() => ({ transform: days.value === 7 ? "translateX(0
 }
 
 .search-trigger-key {
-  padding: 1px 5px;
-  border: 1px solid var(--line);
+  padding: 2px 6px;
+  border: 1px solid var(--line-strong);
   border-radius: 5px;
+  background: color-mix(in srgb, var(--panel-2) 80%, transparent);
+  color: var(--text);
   font-family: var(--font-mono);
-  font-size: 10px;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  line-height: 1.4;
 }
 
 /* --------------------------------- 主舞台 --------------------------------- */
