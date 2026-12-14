@@ -228,6 +228,7 @@ export default {
   "超级强化分解": "Super décomposition d'amélioration",
   "卖价": "Prix de vente",
   "左价": "Ask",
+  "参考值": "Référence",
   "右价": "Bid",
   "山川铭记着那些不屈的魂灵，他们的传说在牛铃声中回响，诉说着血泪与抗争。": "Les montagnes et les rivières se souviennent de ces âmes indomptables, dont les légendes résonnent dans le son des cloches de vache, racontant des histoires de sang, de larmes et de résistance.",
   "这里纪念着因各种原因离开游戏的玩家：": "Ici sont commémorés les joueurs qui ont quitté le jeu pour diverses raisons :",

@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import type { CatalogItem } from "@/lib/catalog"
 import type { PickerItem } from "@/components/ItemPicker.vue"
-import type { HistoryPoint } from "@/lib/history"
+import type { HistoryPoint, ValuePoint } from "@/lib/history"
 import ItemPicker from "@/components/ItemPicker.vue"
 import BrandMark from "@/components/BrandMark.vue"
 import ItemSprite from "@/components/ItemSprite.vue"
@@ -10,7 +10,7 @@ import PriceChart from "@/components/PriceChart.vue"
 import { currentLang, setLang, useTrans } from "@/locales"
 import { fetchMarket, loadCatalog, readMarketCache } from "@/lib/catalog"
 import { formatChange, formatClock, formatMoney } from "@/lib/format"
-import { getItemHistory, isHistoryEnabled } from "@/lib/history"
+import { getItemHistory, getItemValues, isHistoryEnabled } from "@/lib/history"
 import { readJSON, writeJSON } from "@/lib/storage"
 
 type ChartState = "loading" | "ready" | "empty" | "error"
@@ -124,13 +124,15 @@ const currency = computed(() => LANG_REGION[locale.value]?.currency ?? "$")
 const catalog = ref<Map<string, CatalogItem>>(new Map())
 const marketHrids = ref<string[]>([])
 
-const prefs = readJSON("xiangr-trend:prefs", { item: "", level: "0", days: 7 })
+const prefs = readJSON("xiangr-trend:prefs", { item: "", level: "0", days: 7, showValue: true })
 
 const hrid = ref(prefs.item || "")
 const level = ref(prefs.level || "0")
 const days = ref(prefs.days === 30 ? 30 : 7)
 
 const points = ref<HistoryPoint[]>([])
+const valuePoints = ref<ValuePoint[]>([])
+const showValue = ref(prefs.showValue !== false)
 const chartState = ref<ChartState>(historyEnabled ? "loading" : "empty")
 const pickerOpen = ref(false)
 
@@ -142,7 +144,11 @@ const placeholderText = computed(() => {
 })
 
 watch([hrid, level, days], () => {
-  writeJSON("xiangr-trend:prefs", { item: hrid.value, level: level.value, days: days.value })
+  writeJSON("xiangr-trend:prefs", { item: hrid.value, level: level.value, days: days.value, showValue: showValue.value })
+})
+
+watch(showValue, () => {
+  writeJSON("xiangr-trend:prefs", { item: hrid.value, level: level.value, days: days.value, showValue: showValue.value })
 })
 
 /* --------------------------------- 物品列表 -------------------------------- */
@@ -195,6 +201,17 @@ const chartPoints = computed(() =>
     .filter(point => point.ask > 0 || point.bid > 0)
 )
 
+/** 官方参考市值：只取当前选中等级，供图表画第三条曲线 */
+const valueSeries = computed(() => {
+  const index = Number(level.value)
+  return valuePoints.value
+    .map((point) => {
+      const value = point.values[index]
+      return { t: point.t, value: typeof value === "number" ? value : 0 }
+    })
+    .filter(point => point.value > 0)
+})
+
 const summary = computed(() => {
   const list = chartPoints.value
   const asks = list.map(point => point.ask).filter(value => value > 0)
@@ -234,11 +251,15 @@ async function loadHistory() {
   const current = ++requestId
   chartState.value = "loading"
   try {
-    const result = await getItemHistory(hrid.value, days.value)
+    const [result, values] = await Promise.all([
+      getItemHistory(hrid.value, days.value),
+      getItemValues(hrid.value, days.value).catch(() => [] as ValuePoint[])
+    ])
     if (current !== requestId) {
       return
     }
     points.value = result.points
+    valuePoints.value = values
     const options = levelOptions.value
     if (!options.includes(level.value)) {
       level.value = options.includes("0") ? "0" : (options[0] ?? "0")
@@ -250,6 +271,7 @@ async function loadHistory() {
     }
     console.error(error)
     points.value = []
+    valuePoints.value = []
     chartState.value = "error"
   }
 }
@@ -542,6 +564,16 @@ const rangeThumb = computed(() => ({ transform: days.value === 7 ? "translateX(0
           <div class="panel-meta">
             <span class="legend"><i class="swatch swatch-ask" />{{ t("左价") }}</span>
             <span class="legend"><i class="swatch swatch-bid" />{{ t("右价") }}</span>
+            <button
+              v-if="valueSeries.length > 0"
+              type="button"
+              class="legend legend-toggle"
+              :class="{ 'is-off': !showValue }"
+              :aria-pressed="showValue"
+              @click="showValue = !showValue"
+            >
+              <i class="swatch swatch-value" />{{ t("参考值") }}
+            </button>
             <span class="meta-rule" aria-hidden="true" />
             <span class="micro">{{ timeZoneLabel }}</span>
             <span class="micro">{{ currency }}</span>
@@ -565,8 +597,10 @@ const rangeThumb = computed(() => ({ transform: days.value === 7 ? "translateX(0
           <PriceChart
             v-if="chartState === 'ready'"
             :points="chartPoints"
+            :values="showValue ? valueSeries : []"
             :ask-label="t('左价')"
             :bid-label="t('右价')"
+            :value-label="t('参考值')"
             :time-zone="timeZone"
             :currency="currency"
             :hour-unit="t('时')"
@@ -974,6 +1008,31 @@ const rangeThumb = computed(() => ({ transform: days.value === 7 ? "translateX(0
   align-items: center;
   color: var(--text-2);
   font-size: 12px;
+}
+
+.legend-toggle {
+  padding: 2px 4px;
+  margin: -2px -4px;
+  border-radius: 7px;
+  color: var(--brass);
+  cursor: pointer;
+  transition:
+    opacity 0.2s var(--ease-out),
+    background 0.2s var(--ease-out);
+}
+
+.legend-toggle:hover {
+  background: color-mix(in srgb, var(--brass) 10%, transparent);
+}
+
+.legend-toggle.is-off {
+  color: var(--text-3);
+  opacity: 0.55;
+}
+
+.swatch-value {
+  background: var(--brass);
+  box-shadow: 0 0 8px color-mix(in srgb, var(--brass) 60%, transparent);
 }
 
 .meta-rule {

@@ -8,10 +8,18 @@ export interface ChartPoint {
   bid: number
 }
 
+/** 参考市值序列：每天（官方更新时）一个点，只有一个标量 */
+export interface ChartValuePoint {
+  t: number
+  value: number
+}
+
 const props = defineProps<{
   points: ChartPoint[]
+  values?: ChartValuePoint[]
   askLabel: string
   bidLabel: string
+  valueLabel?: string
   timeZone: string
   currency: string
   hourUnit?: string
@@ -57,6 +65,13 @@ const plotB = computed(() => pad.value.top + plotH.value)
 
 const validPoints = computed(() => props.points.filter(point => point.ask > 0 || point.bid > 0))
 
+const valuePoints = computed(() =>
+  (props.values ?? [])
+    .filter(point => point.value > 0)
+    .slice()
+    .sort((a, b) => a.t - b.t)
+)
+
 const timeRange = computed(() => {
   const list = validPoints.value
   if (list.length === 0) {
@@ -71,7 +86,9 @@ const timeRange = computed(() => {
 })
 
 const priceRange = computed(() => {
-  const values = validPoints.value.flatMap(point => [point.ask, point.bid]).filter(value => value > 0)
+  const prices = validPoints.value.flatMap(point => [point.ask, point.bid]).filter(value => value > 0)
+  const references = valuePoints.value.map(point => point.value)
+  const values = [...prices, ...references]
   if (values.length === 0) {
     return { min: 0, max: 1 }
   }
@@ -128,6 +145,17 @@ function buildSeries(key: "ask" | "bid"): SeriesSegment[] {
 
 const askSegments = computed(() => buildSeries("ask"))
 const bidSegments = computed(() => buildSeries("bid"))
+
+/** 参考市值线：按天取点，用直线连接，不做平滑以免伪造趋势 */
+const valuePath = computed(() => {
+  const list = valuePoints.value
+  if (list.length < 2) {
+    return ""
+  }
+  return list
+    .map((point, index) => `${index === 0 ? "M" : "L"}${scaleX(point.t).toFixed(2)} ${scaleY(point.value).toFixed(2)}`)
+    .join("")
+})
 
 /** 数据变化时重建路径，触发绘制动画 */
 const seriesKey = computed(() => {
@@ -195,8 +223,33 @@ watch(() => props.points, () => {
 
 const active = computed(() => validPoints.value[activeIndex.value])
 
+/** 参考市值按天一个点，悬停时在相邻两点间线性取值 */
+function valueAt(t: number): number | null {
+  const list = valuePoints.value
+  if (list.length === 0) {
+    return null
+  }
+  if (t < list[0].t || t > list[list.length - 1].t) {
+    return null
+  }
+  for (let index = 1; index < list.length; index++) {
+    const prev = list[index - 1]
+    const next = list[index]
+    if (t <= next.t) {
+      if (next.t === prev.t) {
+        return next.value
+      }
+      const ratio = (t - prev.t) / (next.t - prev.t)
+      return prev.value + (next.value - prev.value) * ratio
+    }
+  }
+  return list[list.length - 1].value
+}
+
+const activeValue = computed(() => (active.value ? valueAt(active.value.t) : null))
+
 const TOOLTIP_W = 172
-const TOOLTIP_H = 78
+const TOOLTIP_H = computed(() => (activeValue.value === null ? 78 : 96))
 const TOOLTIP_GAP = 14
 
 /** 浮层避开折线：优先放在线段较少的一侧，横向放不下就翻到另一边 */
@@ -206,14 +259,14 @@ const tooltipStyle = computed(() => {
     return {}
   }
   const x = scaleX(point.t)
-  const ys = [point.ask, point.bid].filter(value => value > 0).map(value => scaleY(value))
+  const ys = [point.ask, point.bid, activeValue.value ?? 0].filter(value => value > 0).map(value => scaleY(value))
   const topLine = ys.length ? Math.min(...ys) : plotT.value
   const bottomLine = ys.length ? Math.max(...ys) : plotB.value
   const spaceAbove = topLine - plotT.value
   const spaceBelow = plotB.value - bottomLine
   const top = spaceAbove >= spaceBelow
-    ? Math.max(plotT.value, topLine - TOOLTIP_H - 10)
-    : Math.min(plotB.value - TOOLTIP_H, bottomLine + 10)
+    ? Math.max(plotT.value, topLine - TOOLTIP_H.value - 10)
+    : Math.min(plotB.value - TOOLTIP_H.value, bottomLine + 10)
 
   const fitsRight = x + TOOLTIP_GAP + TOOLTIP_W <= plotR.value
   const fitsLeft = x - TOOLTIP_GAP - TOOLTIP_W >= plotL.value
@@ -221,7 +274,7 @@ const tooltipStyle = computed(() => {
   const left = placeLeft ? x - TOOLTIP_GAP : x + TOOLTIP_GAP
 
   return {
-    top: `${Math.min(Math.max(top, 0), height.value - TOOLTIP_H)}px`,
+    top: `${Math.min(Math.max(top, 0), height.value - TOOLTIP_H.value)}px`,
     left: `${Math.min(Math.max(left, 0), width.value - TOOLTIP_W)}px`,
     transform: placeLeft ? "translateX(-100%) scale(1)" : "scale(1)"
   }
@@ -314,6 +367,16 @@ function axisTagY(value: number) {
         />
       </g>
 
+      <!-- 参考市值：按天连线，虚线以免与真实成交价混淆 -->
+      <path v-if="valuePath" :d="valuePath" class="line-value" />
+      <circle
+        v-if="valuePoints.length === 1"
+        :cx="scaleX(valuePoints[0].t)"
+        :cy="scaleY(valuePoints[0].value)"
+        r="2.8"
+        class="dot-value"
+      />
+
       <!-- 悬停指示 -->
       <template v-if="active">
         <line
@@ -343,6 +406,13 @@ function axisTagY(value: number) {
             </text>
           </g>
         </g>
+        <circle
+          v-if="activeValue !== null"
+          :cx="scaleX(active.t)"
+          :cy="scaleY(activeValue)"
+          r="3"
+          class="dot-value"
+        />
       </template>
     </svg>
 
@@ -363,6 +433,13 @@ function axisTagY(value: number) {
           <span class="tooltip-label">{{ bidLabel }}</span>
           <span class="tooltip-value num">
             {{ active.bid > 0 ? `${currency}${formatPrice(active.bid)}` : "—" }}
+          </span>
+        </div>
+        <div v-if="activeValue !== null" class="tooltip-row">
+          <span class="swatch swatch-value" />
+          <span class="tooltip-label">{{ valueLabel ?? "参考值" }}</span>
+          <span class="tooltip-value num">
+            {{ `${currency}${formatPrice(activeValue)}` }}
           </span>
         </div>
       </div>
@@ -454,6 +531,31 @@ function axisTagY(value: number) {
 
 .line-bid {
   stroke: var(--bid);
+}
+
+.line-value {
+  fill: none;
+  stroke: var(--brass);
+  stroke-width: 1.3;
+  stroke-dasharray: 4 5;
+  stroke-linecap: round;
+  opacity: 0.9;
+  animation: value-in 0.9s var(--ease-out) both;
+}
+
+@keyframes value-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 0.9;
+  }
+}
+
+.dot-value {
+  fill: var(--brass);
+  stroke: color-mix(in srgb, var(--brass) 30%, #0b0d12);
+  stroke-width: 1;
 }
 
 .crosshair {
@@ -551,6 +653,11 @@ function axisTagY(value: number) {
 .swatch-bid {
   background: var(--bid);
   box-shadow: 0 0 8px color-mix(in srgb, var(--bid) 70%, transparent);
+}
+
+.swatch-value {
+  background: var(--brass);
+  box-shadow: 0 0 8px color-mix(in srgb, var(--brass) 60%, transparent);
 }
 
 .tooltip-label {

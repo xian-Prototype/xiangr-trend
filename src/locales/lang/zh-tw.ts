@@ -1,4 +1,5 @@
 export default {
+  "参考值": "參考值",
   "Abyssal Essence": "地獄精華",
   "Acrobatic Hood": "雜技師兜帽",
   "Acrobat's Ribbon": "雜技師之帶",
