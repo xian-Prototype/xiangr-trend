@@ -5,6 +5,7 @@ export default {
   "数据获取失败，请检查网络连接": "Échec de la récupération des données, veuillez vérifier la connexion réseau",
   "已于{0}更新最新数据": "Dernières données mises à jour à {0}",
   "全屏": "Plein écran",
+  "退出全屏": "Quitter le plein écran",
   "关闭全屏": "Quitter le plein écran",
   "内容区放大": "Agrandir la zone de contenu",
   "内容区全屏": "Zone de contenu en plein écran",

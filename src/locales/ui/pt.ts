@@ -5,6 +5,7 @@ export default {
   "数据获取失败，请检查网络连接": "Falha ao obter os dados, verifique a conexão de rede",
   "已于{0}更新最新数据": "Dados mais recentes atualizados às {0}",
   "全屏": "Tela cheia",
+  "退出全屏": "Sair da tela cheia",
   "关闭全屏": "Sair da tela cheia",
   "内容区放大": "Ampliar área de conteúdo",
   "内容区全屏": "Área de conteúdo em tela cheia",

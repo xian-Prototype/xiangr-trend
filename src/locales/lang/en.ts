@@ -6,6 +6,7 @@ export default {
   "已于{0}更新最新数据": "Updated the latest data at {0}",
   // 功能配置
   "全屏": "Full Screen",
+  "退出全屏": "Exit Full Screen",
   "关闭全屏": "Exit Full Screen",
   "内容区放大": "Content Zoom In",
   "内容区全屏": "Content Full Screen",
