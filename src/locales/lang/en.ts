@@ -263,7 +263,7 @@ export default {
   "卖价": "Selling Price",
   "左价": "Ask",
   "参考值": "Reference",
-  "参考值公告": "Reference value notice",
+  "公告": "Reference value notice",
   "公告正文": "Reference values went live on 2026/12/14, so only a handful of data points have been collected so far. The series will fill out over time — thank you for your understanding and support.",
   "点击图例中的": "Click",
   "可切换该曲线的显示。": "in the legend to hide or show that curve.",

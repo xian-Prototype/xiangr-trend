@@ -36,7 +36,7 @@ onBeforeUnmount(() => {
   <Teleport to="body">
     <Transition name="notice">
       <div v-if="open" class="notice-backdrop" @click.self="emit('close')">
-        <section class="notice" role="dialog" aria-modal="true" :aria-label="t('参考值公告')">
+        <section class="notice" role="dialog" aria-modal="true" :aria-label="t('公告')">
           <button ref="closeButton" type="button" class="notice-close" :aria-label="t('关闭')" @click="emit('close')">
             <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
               <path d="M6 6l12 12M18 6L6 18" stroke-linecap="round" />
@@ -45,7 +45,7 @@ onBeforeUnmount(() => {
 
           <p class="notice-eyebrow">
             <span class="notice-pulse" />
-            {{ t("参考值公告") }}
+            {{ t("公告") }}
           </p>
 
           <p class="notice-text">

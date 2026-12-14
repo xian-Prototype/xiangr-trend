@@ -229,7 +229,7 @@ export default {
   "卖价": "Preço de venda",
   "左价": "Compra",
   "参考值": "Referência",
-  "参考值公告": "Valores de referência",
+  "公告": "Valores de referência",
   "公告正文": "Os valores de referência estão no ar desde 14/12/2026, então até agora só foram coletados pouquíssimos pontos de dados. A série vai crescer com o tempo — obrigado pela compreensão e pelo apoio.",
   "点击图例中的": "Clique em",
   "可切换该曲线的显示。": "na legenda para ocultar ou exibir essa curva.",
