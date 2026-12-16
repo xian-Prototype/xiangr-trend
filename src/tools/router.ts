@@ -24,7 +24,7 @@ export interface ToolRouteMeta {
 /** 抽屉中各栏目顺序：价格走势排第一，其余沿用旧站入口顺序 */
 export const TOOL_ROUTES: ToolRouteMeta[] = [
   { key: "trend", title: "价格走势", icon: "trend" },
-  { key: "dashboard", title: "首页", icon: "dashboard" },
+  { key: "dashboard", title: "利润排行", icon: "dashboard" },
   { key: "manualchemy", title: "制作炼金", icon: "alchemy" },
   { key: "jungle", title: "打野工具", icon: "jungle" },
   { key: "pickout", title: "捡漏工具", icon: "pickout" },

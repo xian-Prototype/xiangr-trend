@@ -691,6 +691,12 @@
   text-align: center;
 }
 
+/* 计算中/暂无结果时为加载动画预留足够高度，避免被表头遮挡 */
+.table-shell:has(> .table-loading),
+.rank-stage:has(> .rank-overlay) {
+  min-height: 240px;
+}
+
 .tool-spinner {
   width: 34px;
   height: 34px;
@@ -1015,6 +1021,63 @@
 .tool-drawer-item.is-active .tool-drawer-icon {
   border-color: color-mix(in srgb, var(--brass) 42%, transparent);
   background: color-mix(in srgb, var(--brass) 14%, transparent);
+}
+
+.tool-drawer-group {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.tool-drawer-group-head {
+  display: flex;
+  gap: 11px;
+  align-items: center;
+  width: 100%;
+  padding: 9px 10px;
+  border: 1px solid transparent;
+  border-radius: 10px;
+  color: var(--text-2);
+  font-size: 13.5px;
+  text-align: left;
+  transition: color 0.18s var(--ease), background 0.18s var(--ease), border-color 0.18s var(--ease);
+}
+
+.tool-drawer-group-head:hover {
+  background: var(--panel-2);
+  color: var(--text);
+}
+
+.tool-drawer-group-head.is-open {
+  color: var(--text);
+}
+
+.tool-drawer-group-head.is-active .tool-drawer-label {
+  color: var(--brass);
+}
+
+.tool-drawer-group-head.is-active .tool-drawer-icon {
+  border-color: color-mix(in srgb, var(--brass) 42%, transparent);
+  background: color-mix(in srgb, var(--brass) 14%, transparent);
+  color: var(--brass);
+}
+
+.tool-drawer-group-chevron {
+  flex: none;
+  margin-left: auto;
+  color: var(--text-3);
+  transition: transform 0.2s var(--ease);
+}
+
+.tool-drawer-group-head.is-open .tool-drawer-group-chevron {
+  transform: rotate(180deg);
+}
+
+.tool-drawer-group-items {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding-left: 14px;
 }
 
 .tool-drawer-copy {

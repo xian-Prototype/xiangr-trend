@@ -145,6 +145,7 @@ const onPriceStatusChange = usePriceStatus("junglest-price-status")
       <PriceStatusSelect @change="onPriceStatusChange" />
     </div>
 
+    <div class="junglest-layout">
     <section class="tool-card is-flush">
       <div class="tool-card-head rank-head">
         <h2 class="tool-card-title">{{ t("利润排行") }}</h2>
@@ -390,7 +391,10 @@ const onPriceStatusChange = usePriceStatus("junglest-price-status")
       </div>
     </section>
 
-    <ManualPriceCard memory-key="junglest" />
+    <aside class="junglest-side">
+      <ManualPriceCard memory-key="junglest" />
+    </aside>
+    </div>
 
     <ActionDetail v-model="detailVisible" :data="currentRow" />
 
@@ -399,6 +403,21 @@ const onPriceStatusChange = usePriceStatus("junglest-price-status")
 </template>
 
 <style scoped>
+.junglest-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1.75fr) minmax(300px, 0.8fr);
+  gap: clamp(14px, 1.6vw, 20px);
+  align-items: start;
+}
+
+.junglest-layout:has(.manual-card.is-collapsed) {
+  grid-template-columns: minmax(0, 1fr) 56px;
+}
+
+.junglest-side {
+  min-width: 0;
+}
+
 .game-bar {
   gap: 10px 16px;
   min-height: 0;
@@ -595,6 +614,13 @@ const onPriceStatusChange = usePriceStatus("junglest-price-status")
 .rank-foot {
   padding: 4px 14px 10px;
   border-top: 1px solid var(--line);
+}
+
+@media (max-width: 1100px) {
+  .junglest-layout,
+  .junglest-layout:has(.manual-card.is-collapsed) {
+    grid-template-columns: 1fr;
+  }
 }
 
 @media (max-width: 760px) {

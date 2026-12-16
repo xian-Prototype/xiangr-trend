@@ -225,8 +225,8 @@ function isSorted(prop: string) {
     <header class="tool-head">
       <div>
         <div class="tool-eyebrow">MILKONOMY · DASHBOARD</div>
-        <h1 class="tool-title">{{ t("首页") }}</h1>
-        <p class="tool-desc">{{ t("利润排行") }} · {{ t("收藏夹") }}</p>
+        <h1 class="tool-title">{{ t("利润排行") }}</h1>
+        <p class="tool-desc">{{ t("市场概览") }} · {{ t("收藏夹") }}</p>
       </div>
       <div class="tool-head-actions dash-head-actions">
         <GameInfo />
@@ -614,6 +614,20 @@ function isSorted(prop: string) {
   min-width: 0;
 }
 
+.dash-grid:has(.manual-card.is-collapsed) {
+  grid-template-columns: minmax(0, 1fr) 56px;
+}
+
+.dash-grid:has(.manual-card.is-collapsed) .leaderboard-card,
+.dash-grid:has(.manual-card.is-collapsed) .favorites-card {
+  grid-column: 1;
+}
+
+.dash-grid:has(.manual-card.is-collapsed) .manual-col {
+  grid-column: 2;
+  grid-row: 1 / span 2;
+}
+
 .board-card {
   display: flex;
   flex-direction: column;
@@ -907,14 +921,19 @@ function isSorted(prop: string) {
 }
 
 @media (max-width: 1199px) {
-  .dash-grid {
+  .dash-grid,
+  .dash-grid:has(.manual-card.is-collapsed) {
     grid-template-columns: minmax(0, 1fr);
   }
 
   .leaderboard-card,
   .favorites-card,
-  .manual-col {
+  .manual-col,
+  .dash-grid:has(.manual-card.is-collapsed) .leaderboard-card,
+  .dash-grid:has(.manual-card.is-collapsed) .favorites-card,
+  .dash-grid:has(.manual-card.is-collapsed) .manual-col {
     grid-column: 1 / -1;
+    grid-row: auto;
   }
 }
 

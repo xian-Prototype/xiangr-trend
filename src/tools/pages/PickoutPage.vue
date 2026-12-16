@@ -1,7 +1,7 @@
 <script lang="ts" setup>
 import type Calculator from "@/tools/calculator"
 import type { Sort } from "@/tools/apis/leaderboard/type"
-import type { Action, Equipment } from "@/tools/types/game"
+
 import { getDataApi } from "@/tools/apis/jungle"
 import { useMemory } from "@/tools/composables/useMemory"
 import { usePagination } from "@/tools/composables/usePagination"
@@ -12,19 +12,14 @@ import { usePlayerStore } from "@/tools/stores/player"
 import { usePriceStore } from "@/tools/stores/price"
 import ToolItemIcon from "@/tools/components/ToolItemIcon.vue"
 import ToolPagination from "@/tools/components/ToolPagination.vue"
-import ActionConfig from "@/tools/components/tool/ActionConfig.vue"
 import ActionDetail from "@/tools/components/tool/ActionDetail.vue"
 import ActionPrice from "@/tools/components/tool/ActionPrice.vue"
-import GameInfo from "@/tools/components/tool/GameInfo.vue"
 import ManualPriceCard from "@/tools/components/tool/ManualPriceCard.vue"
 import { useTrans } from "@/locales"
 import { showConfirm } from "@/lib/toast"
 import { cloneDeep, debounce } from "lodash-es"
 
 const t = useTrans()
-
-const PICKOUT_ACTIONS: Action[] = ["enhancing", "cheesesmithing", "crafting", "tailoring"]
-const PICKOUT_EQUIPMENTS: Equipment[] = ["off_hand", "hands", "neck", "earrings", "ring", "pouch"]
 
 // #region 查
 const { paginationData: paginationDataLD, handleCurrentChange: handleCurrentChangeLD, handleSizeChange: handleSizeChangeLD } = usePagination({}, "pickout-leaderboard-pagination")
@@ -126,7 +121,7 @@ function setPrice(row: Calculator) {
   priceVisible.value = true
 }
 
-const onPriceStatusChange = usePriceStatus("pickout-price-status", {
+usePriceStatus("pickout-price-status", {
   sellStatus: PriceStatus.ASK
 })
 
@@ -174,11 +169,6 @@ function sellPriceFormat(row: Calculator): string {
         </h1>
       </div>
     </header>
-
-    <section class="tool-card tool-stack">
-      <GameInfo />
-      <ActionConfig :actions="PICKOUT_ACTIONS" :equipments="PICKOUT_EQUIPMENTS" />
-    </section>
 
     <div class="pickout-layout">
       <section class="tool-card">
@@ -414,6 +404,10 @@ function sellPriceFormat(row: Calculator): string {
   min-width: 0;
 }
 
+.pickout-layout:has(.manual-card.is-collapsed) {
+  grid-template-columns: minmax(0, 1fr) 56px;
+}
+
 .filter-bar {
   display: flex;
   flex-wrap: wrap;
@@ -568,7 +562,8 @@ function sellPriceFormat(row: Calculator): string {
 }
 
 @media (max-width: 1100px) {
-  .pickout-layout {
+  .pickout-layout,
+  .pickout-layout:has(.manual-card.is-collapsed) {
     grid-template-columns: 1fr;
   }
 }
