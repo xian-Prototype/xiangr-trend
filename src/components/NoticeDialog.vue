@@ -33,10 +33,13 @@ onBeforeUnmount(() => {
 
 /* 生日动效：固定种子生成稳定的轻量粒子布局，避免每次打开都乱跳 */
 function makeRng(seed: number) {
-  let state = seed
+  let state = seed >>> 0
   return () => {
-    state = (state * 16807) % 2147483647
-    return (state - 1) / 2147483646
+    state = (state + 0x6D2B79F5) >>> 0
+    let value = state
+    value = Math.imul(value ^ (value >>> 15), value | 1)
+    value ^= value + Math.imul(value ^ (value >>> 7), value | 61)
+    return ((value ^ (value >>> 14)) >>> 0) / 4294967296
   }
 }
 
@@ -80,10 +83,18 @@ const FIREWORK_RINGS = [
 
 const FIREWORK_COLORS = ["#ffd166", "#ff8fa3", "#8ecbff", "#b388ff", "#7cf5c4", "#ff9f6b", "#ff6bd6", "#fff0a8"]
 
-const FIREWORK_SPECS = Array.from({ length: 5 }, (_, index) => ({
-  x: 8 + rng() * 84,
-  y: 9 + rng() * 27,
-  color: FIREWORK_COLORS[Math.floor(rng() * FIREWORK_COLORS.length)],
+const fireworkBands = [0, 1, 2, 3, 4]
+for (let i = fireworkBands.length - 1; i > 0; i--) {
+  const j = Math.floor(rng() * (i + 1))
+  const temp = fireworkBands[i]!
+  fireworkBands[i] = fireworkBands[j]!
+  fireworkBands[j] = temp
+}
+
+const FIREWORK_SPECS = fireworkBands.map((band, index) => ({
+  x: 5 + band * 18 + rng() * 13,
+  y: 8 + rng() * 29,
+  color: FIREWORK_COLORS[Math.floor(rng() * FIREWORK_COLORS.length)]!,
   dist: 78 + rng() * 34,
   duration: 2.9 + rng() * 1.7,
   delay: index * 0.9 + rng() * 0.5
