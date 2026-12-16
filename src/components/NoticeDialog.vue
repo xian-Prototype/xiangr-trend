@@ -59,7 +59,7 @@ const balloons = Array.from({ length: 6 }, (_, index) => {
 
 const confetti = Array.from({ length: 44 }, (_, index) => {
   const duration = 3.8 + rng() * 3.4
-  const delay = rng() * 2.4
+  const delay = -(rng() * duration)
   const drift = (rng() * 2 - 1) * 120
   const width = 6 + rng() * 5
   const height = width * (1.6 + rng() * 1)
@@ -377,7 +377,7 @@ const sparkles = Array.from({ length: 18 }, (_, index) => {
   position: absolute;
   top: -16vh;
   opacity: 0;
-  animation: notice-confetti-fall var(--dur, 4.5s) linear var(--delay, 0s) 2 both;
+  animation: notice-confetti-fall var(--dur, 4.5s) linear var(--delay, 0s) infinite;
   will-change: transform, opacity;
 }
 
