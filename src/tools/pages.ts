@@ -1,0 +1,18 @@
+import type { ToolRouteKey } from "./router"
+import { defineAsyncComponent } from "vue"
+
+/** 工具页面异步加载，避免拖慢价格走势首屏 */
+export const TOOL_PAGE_COMPONENTS: Partial<Record<ToolRouteKey, ReturnType<typeof defineAsyncComponent>>> = {
+  dashboard: defineAsyncComponent(() => import("./pages/DashboardPage.vue")),
+  manualchemy: defineAsyncComponent(() => import("./pages/ManualchemyPage.vue")),
+  jungle: defineAsyncComponent(() => import("./pages/JunglePage.vue")),
+  pickout: defineAsyncComponent(() => import("./pages/PickoutPage.vue")),
+  junglest: defineAsyncComponent(() => import("./pages/JunglestPage.vue")),
+  junglerit: defineAsyncComponent(() => import("./pages/JungleritPage.vue")),
+  inherit: defineAsyncComponent(() => import("./pages/InheritPage.vue")),
+  decompose: defineAsyncComponent(() => import("./pages/DecomposePage.vue")),
+  enhancer: defineAsyncComponent(() => import("./pages/EnhancerPage.vue")),
+  enhancest: defineAsyncComponent(() => import("./pages/EnhancestPage.vue")),
+  enhanposer: defineAsyncComponent(() => import("./pages/EnhanposerPage.vue")),
+  enhanposest: defineAsyncComponent(() => import("./pages/EnhanposestPage.vue"))
+}

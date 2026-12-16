@@ -16,14 +16,21 @@
   },
   "dependencies": {
     "@fontsource-variable/fraunces": "5.3.2",
-    "@fontsource/audiowide": "5.3.1",
     "@fontsource-variable/instrument-sans": "5.3.1",
     "@fontsource-variable/jetbrains-mono": "5.3.1",
+    "@fontsource/audiowide": "5.3.1",
+    "dayjs": "1.11.13",
+    "deep-freeze-strict": "1.1.1",
+    "lodash-es": "4.17.21",
+    "mathjs": "14.2.1",
+    "pinia": "2.3.0",
     "vue": "3.5.13",
     "vue-i18n": "11.1.1"
   },
   "devDependencies": {
     "@antfu/eslint-config": "3.14.0",
+    "@types/deep-freeze-strict": "1.1.2",
+    "@types/lodash-es": "4.17.12",
     "@types/node": "22.13.1",
     "@vitejs/plugin-vue": "5.2.1",
     "eslint": "9.18.0",

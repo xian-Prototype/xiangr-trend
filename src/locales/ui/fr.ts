@@ -327,5 +327,12 @@ export default {
   "货币": "Devise",
   "跟随界面语言": "Suit la langue de l'interface",
   "语言": "Langue",
-  "重试": "Réessayer"
+  "重试": "Réessayer",
+  "上一页": "Précédent",
+  "下一页": "Suivant",
+  "条/页": "/ page",
+  "共 {0} 条": "{0} éléments",
+  "正在加载游戏数据…": "Chargement des données du jeu…",
+  "游戏数据加载失败，请检查网络连接后重试": "Échec du chargement des données du jeu. Vérifiez votre connexion et réessayez.",
+  "暂时无法加载游戏数据": "Les données du jeu sont temporairement indisponibles.",
 }

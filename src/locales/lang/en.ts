@@ -370,5 +370,12 @@ export default {
   "货币": "Currency",
   "跟随界面语言": "Follows interface language",
   "语言": "Language",
-  "重试": "Retry"
+  "重试": "Retry",
+  "上一页": "Previous",
+  "下一页": "Next",
+  "条/页": "/ page",
+  "共 {0} 条": "{0} items",
+  "正在加载游戏数据…": "Loading game data…",
+  "游戏数据加载失败，请检查网络连接后重试": "Failed to load game data. Check your connection and try again.",
+  "暂时无法加载游戏数据": "Game data is temporarily unavailable.",
 }

@@ -10,8 +10,12 @@ import "@fontsource/audiowide/latin-400.css"
 // 全局样式
 import "@/styles/tokens.css"
 import "@/styles/base.css"
+import "@/styles/tools.css"
 
 import App from "@/App.vue"
 import locales from "@/locales"
+import { pinia } from "@/tools/pinia"
+import { startDataSync } from "@/tools/boot"
 
-createApp(App).use(locales).mount("#app")
+createApp(App).use(pinia).use(locales).mount("#app")
+startDataSync()

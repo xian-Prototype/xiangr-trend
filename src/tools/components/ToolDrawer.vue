@@ -1,0 +1,122 @@
+<script setup lang="ts">
+import { useTrans } from "@/locales"
+import type { ToolRouteKey } from "@/tools/router"
+import { TOOL_ROUTES, navigateTool } from "@/tools/router"
+
+const props = defineProps<{
+  open: boolean
+  current: ToolRouteKey
+}>()
+
+const emit = defineEmits<{
+  (e: "close"): void
+}>()
+
+const t = useTrans()
+
+const ICONS: Record<string, string> = {
+  trend: "M4 17l5-5 4 3 7-8",
+  dashboard: "M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z",
+  alchemy: "M9 3h6M10 3v5.2L4.8 18a2 2 0 0 0 1.8 3h10.8a2 2 0 0 0 1.8-3L14 8.2V3M7.5 14h9",
+  jungle: "M12 21V9M12 9c0-3 2-5 6-6 0 4-2 6-6 6ZM12 13c0-2.5-1.7-4.3-5-5 0 3.4 1.7 5 5 5Z",
+  pickout: "M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14ZM16.5 16.5 21 21M8.5 11h5M11 8.5v5",
+  junglest: "M13 2 5 13h5l-1 9 8-11h-5l1-9Z",
+  junglerit: "M6 3v6a4 4 0 0 0 4 4h4M6 21v-8M14 9a4 4 0 0 0 4 4M14 13v4M10 17l4 4 4-4",
+  inherit: "M9 15l6-6M8 8a3 3 0 1 1 0 6 3 3 0 0 1 0-6ZM16 10a3 3 0 1 1 0 6 3 3 0 0 1 0-6Z",
+  decompose: "M4 7l8-4 8 4-8 4-8-4ZM4 7v10l8 4 8-4V7M12 11v10",
+  enhancer: "M14.5 4.5l5 5-9.5 9.5H5v-5L14.5 4.5ZM12.5 6.5l5 5M4 20h6",
+  enhancest: "M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9L12 3ZM19 15l.9 2.1L22 18l-2.1.9L19 21l-.9-2.1L16 18l2.1-.9L19 15Z",
+  enhanposer: "M4 6h12M4 12h7M4 18h12M17 4l3 3-3 3M20 16l-3 3 3 3",
+  enhanposest: "M12 2 3 7l9 5 9-5-9-5ZM3 12l9 5 9-5M3 17l9 5 9-5"
+}
+
+const SUBTITLES: Record<string, string> = {
+  trend: "Price Trend",
+  dashboard: "Market Overview",
+  manualchemy: "Manual Alchemy",
+  jungle: "Jungle",
+  pickout: "Pickout",
+  junglest: "Super Jungle",
+  junglerit: "Inherit Jungle",
+  inherit: "Inherit",
+  decompose: "Decompose",
+  enhancer: "Enhancer",
+  enhancest: "Super Enhancer",
+  enhanposer: "Enhancer Decompose",
+  enhanposest: "Super Enhancer Decompose"
+}
+
+function pick(key: ToolRouteKey) {
+  navigateTool(key)
+  emit("close")
+}
+
+function onKeydown(event: KeyboardEvent) {
+  if (event.key === "Escape" && props.open) {
+    emit("close")
+  }
+}
+
+watch(() => props.open, (open) => {
+  if (open) {
+    document.addEventListener("keydown", onKeydown)
+  } else {
+    document.removeEventListener("keydown", onKeydown)
+  }
+})
+
+onBeforeUnmount(() => {
+  document.removeEventListener("keydown", onKeydown)
+})
+</script>
+
+<template>
+  <Teleport to="body">
+    <Transition name="tool-drawer">
+      <div v-if="open" class="tool-drawer-layer">
+        <div class="tool-drawer-backdrop" @click="emit('close')" />
+        <aside class="tool-drawer" role="navigation" aria-label="tools">
+          <header class="tool-drawer-head">
+            <div class="tool-drawer-title">
+              <span>Navigator</span>
+              <strong>{{ t("工具") }}</strong>
+            </div>
+            <button type="button" class="tool-icon-btn" aria-label="close" @click="emit('close')">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+                <path d="M6 6l12 12M18 6 6 18" stroke-linecap="round" />
+              </svg>
+            </button>
+          </header>
+
+          <nav class="tool-drawer-list">
+            <p class="tool-drawer-section">
+              {{ t("工具") }}
+            </p>
+            <button
+              v-for="item in TOOL_ROUTES"
+              :key="item.key"
+              type="button"
+              class="tool-drawer-item"
+              :class="{ 'is-active': item.key === current }"
+              @click="pick(item.key)"
+            >
+              <span class="tool-drawer-icon">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+                  <path :d="ICONS[item.icon]" />
+                </svg>
+              </span>
+              <span class="tool-drawer-copy">
+                <span class="tool-drawer-label">{{ t(item.title) }}</span>
+                <span class="tool-drawer-sub">{{ SUBTITLES[item.key] }}</span>
+              </span>
+            </button>
+          </nav>
+
+          <footer class="tool-drawer-foot">
+            <span>AGPL-3.0 © 2026 Xiangr</span>
+          </footer>
+        </aside>
+      </div>
+    </Transition>
+  </Teleport>
+</template>
