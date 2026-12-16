@@ -127,7 +127,7 @@ const currency = computed(() => LANG_REGION[locale.value]?.currency ?? "$")
 const catalog = ref<Map<string, CatalogItem>>(new Map())
 const marketHrids = ref<string[]>([])
 
-const prefs = readJSON("xiangr-trend:prefs", { item: "", level: "0", days: 7, showValue: true })
+const prefs = readJSON("xiangr-trend:prefs", { item: "", level: "0", days: 7, showValue: true, showAsk: true, showBid: true })
 
 const hrid = ref(prefs.item || "")
 const level = ref(prefs.level || "0")
@@ -136,6 +136,8 @@ const days = ref(prefs.days === 30 ? 30 : 7)
 const points = ref<HistoryPoint[]>([])
 const valuePoints = ref<ValuePoint[]>([])
 const showValue = ref(prefs.showValue !== false)
+const showAsk = ref(prefs.showAsk !== false)
+const showBid = ref(prefs.showBid !== false)
 const aboutOpen = ref(false)
 
 /* 图表全屏：铺满视口，Esc 或按钮退出；带进出场过渡 */
@@ -216,12 +218,15 @@ const placeholderText = computed(() => {
   return chartState.value === "error" ? t("历史数据加载失败") : t("暂无该物品的历史数据")
 })
 
-watch([hrid, level, days], () => {
-  writeJSON("xiangr-trend:prefs", { item: hrid.value, level: level.value, days: days.value, showValue: showValue.value })
-})
-
-watch(showValue, () => {
-  writeJSON("xiangr-trend:prefs", { item: hrid.value, level: level.value, days: days.value, showValue: showValue.value })
+watch([hrid, level, days, showValue, showAsk, showBid], () => {
+  writeJSON("xiangr-trend:prefs", {
+    item: hrid.value,
+    level: level.value,
+    days: days.value,
+    showValue: showValue.value,
+    showAsk: showAsk.value,
+    showBid: showBid.value
+  })
 })
 
 /* --------------------------------- 物品列表 -------------------------------- */
@@ -655,12 +660,28 @@ const rangeThumb = computed(() => ({ transform: days.value === 7 ? "translateX(0
       >
         <header class="panel-head">
           <div class="panel-meta">
-            <span class="legend"><i class="swatch swatch-ask" />{{ t("左价") }}</span>
-            <span class="legend"><i class="swatch swatch-bid" />{{ t("右价") }}</span>
+            <button
+              type="button"
+              class="legend legend-toggle"
+              :class="{ 'is-off': !showAsk }"
+              :aria-pressed="showAsk"
+              @click="showAsk = !showAsk"
+            >
+              <i class="swatch swatch-ask" />{{ t("左价") }}
+            </button>
+            <button
+              type="button"
+              class="legend legend-toggle"
+              :class="{ 'is-off': !showBid }"
+              :aria-pressed="showBid"
+              @click="showBid = !showBid"
+            >
+              <i class="swatch swatch-bid" />{{ t("右价") }}
+            </button>
             <button
               v-if="valueSeries.length > 0"
               type="button"
-              class="legend legend-toggle"
+              class="legend legend-toggle legend-toggle-value"
               :class="{ 'is-off': !showValue }"
               :aria-pressed="showValue"
               @click="showValue = !showValue"
@@ -709,6 +730,8 @@ const rangeThumb = computed(() => ({ transform: days.value === 7 ? "translateX(0
             v-if="chartState === 'ready'"
             :points="chartPoints"
             :values="showValue ? valueSeries : []"
+            :show-ask="showAsk"
+            :show-bid="showBid"
             :ask-label="t('左价')"
             :bid-label="t('右价')"
             :value-label="t('参考值')"
@@ -1243,20 +1266,25 @@ const rangeThumb = computed(() => ({ transform: days.value === 7 ? "translateX(0
   padding: 2px 4px;
   margin: -2px -4px;
   border-radius: 7px;
-  color: var(--brass);
+  color: var(--text-2);
   cursor: pointer;
   transition:
     opacity 0.2s var(--ease-out),
-    background 0.2s var(--ease-out);
+    background 0.2s var(--ease-out),
+    color 0.2s var(--ease-out);
+}
+
+.legend-toggle-value {
+  color: var(--brass);
 }
 
 .legend-toggle:hover {
-  background: color-mix(in srgb, var(--brass) 10%, transparent);
+  background: rgba(255, 255, 255, 0.06);
 }
 
 .legend-toggle.is-off {
   color: var(--text-3);
-  opacity: 0.55;
+  opacity: 0.5;
 }
 
 .swatch-value {
