@@ -90,9 +90,10 @@ const fireworks = FIREWORK_SPECS.map((spec, index) => {
     Array.from({ length: ring.count }, (_, particle) => {
       const angle = (360 / ring.count) * particle + ringIndex * (360 / ring.count / 2)
       const dist = spec.dist * ring.ratio * (0.9 + rng() * 0.2)
+      const fall = 40 + ring.ratio * 26 + rng() * 28
       return {
         id: particleId++,
-        style: `--angle:${angle.toFixed(1)}deg;--dist:${dist.toFixed(1)}px;--delay:${(spec.delay + ring.delay + (particle % 3) * 0.04).toFixed(2)}s;--size:${ring.size}px;--glow:${ring.glow}px;`
+        style: `--angle:${angle.toFixed(1)}deg;--dist:${dist.toFixed(1)}px;--fall:${fall.toFixed(1)}px;--delay:${(spec.delay + ring.delay + (particle % 3) * 0.04).toFixed(2)}s;--size:${ring.size}px;--glow:${ring.glow}px;`
       }
     })
   )
@@ -499,20 +500,27 @@ const sparkles = Array.from({ length: 18 }, (_, index) => {
 @keyframes notice-firework-burst {
   0% {
     opacity: 0;
-    transform: rotate(var(--angle, 0deg)) translateY(-4px) scale(0.3);
+    transform: translateY(0) rotate(var(--angle, 0deg)) translateY(-4px) scale(0.3);
   }
 
-  8% {
+  7% {
     opacity: 1;
+    transform: translateY(0) rotate(var(--angle, 0deg)) translateY(calc(var(--dist, 84px) * -0.74)) scale(1.08);
   }
 
-  58% {
-    opacity: 0.9;
+  38% {
+    opacity: 0.95;
+    transform: translateY(calc(var(--fall, 56px) * 0.12)) rotate(var(--angle, 0deg)) translateY(calc(var(--dist, 84px) * -1)) scale(1);
+  }
+
+  72% {
+    opacity: 0.6;
+    transform: translateY(calc(var(--fall, 56px) * 0.55)) rotate(var(--angle, 0deg)) translateY(calc(var(--dist, 84px) * -0.97)) scale(0.9);
   }
 
   100% {
     opacity: 0;
-    transform: rotate(var(--angle, 0deg)) translateY(calc(var(--dist, 84px) * -1)) scale(1.15);
+    transform: translateY(var(--fall, 56px)) rotate(var(--angle, 0deg)) translateY(calc(var(--dist, 84px) * -0.86)) scale(0.72);
   }
 }
 
