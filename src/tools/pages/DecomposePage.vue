@@ -393,6 +393,10 @@ function closeTip() {
   min-width: 0;
 }
 
+.decompose-layout:has(.manual-card.is-collapsed) {
+  grid-template-columns: minmax(0, 1fr) 56px;
+}
+
 .filter-bar {
   display: flex;
   flex-wrap: wrap;
@@ -571,7 +575,8 @@ function closeTip() {
 }
 
 @media (max-width: 1100px) {
-  .decompose-layout {
+  .decompose-layout,
+  .decompose-layout:has(.manual-card.is-collapsed) {
     grid-template-columns: 1fr;
   }
 }

@@ -5,12 +5,9 @@ import { getLeaderboardDataApi } from "@/tools/apis/manualchemy"
 import { getActionConfigOf } from "@/tools/apis/player"
 import ToolItemIcon from "@/tools/components/ToolItemIcon.vue"
 import ToolPagination from "@/tools/components/ToolPagination.vue"
-import ActionConfig from "@/tools/components/tool/ActionConfig.vue"
 import ActionDetail from "@/tools/components/tool/ActionDetail.vue"
 import ActionPrice from "@/tools/components/tool/ActionPrice.vue"
-import GameInfo from "@/tools/components/tool/GameInfo.vue"
 import ManualPriceCard from "@/tools/components/tool/ManualPriceCard.vue"
-import PriceStatusSelect from "@/tools/components/tool/PriceStatusSelect.vue"
 import { useMemory } from "@/tools/composables/useMemory"
 import { usePagination } from "@/tools/composables/usePagination"
 import { usePriceStatus } from "@/tools/composables/usePriceStatus"
@@ -111,7 +108,7 @@ function setPrice(row: Calculator) {
   currentPriceRow.value = cloneDeep(row)
   priceVisible.value = true
 }
-const onPriceStatusChange = usePriceStatus("manualchemy-price-status")
+usePriceStatus("manualchemy-price-status")
 
 /* 模板中访问工作流计算器的动态字段（等价旧站 el-table 插槽的 any row） */
 function catalystOf(row: Calculator): string | undefined {
@@ -132,12 +129,6 @@ function expListOf(row: Calculator): Array<{ action: string; expPHFormat: string
         </h1>
       </div>
     </header>
-
-    <section class="tool-card tool-stack">
-      <GameInfo />
-      <ActionConfig />
-      <PriceStatusSelect @change="onPriceStatusChange" />
-    </section>
 
     <div class="manual-layout">
       <section class="tool-card">
@@ -377,6 +368,10 @@ function expListOf(row: Calculator): Array<{ action: string; expPHFormat: string
   min-width: 0;
 }
 
+.manual-layout:has(.manual-card.is-collapsed) {
+  grid-template-columns: minmax(0, 1fr) 56px;
+}
+
 .filter-bar {
   display: flex;
   flex-wrap: wrap;
@@ -513,7 +508,8 @@ function expListOf(row: Calculator): Array<{ action: string; expPHFormat: string
 }
 
 @media (max-width: 1100px) {
-  .manual-layout {
+  .manual-layout,
+  .manual-layout:has(.manual-card.is-collapsed) {
     grid-template-columns: 1fr;
   }
 }

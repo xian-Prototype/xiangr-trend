@@ -258,19 +258,21 @@ export function getProcessingProduct(hrid: string) {
 }
 
 // #region enhancelate
-let enhancelateCache = {} as Record<string, EnhancelateResult>
+export interface EnhancelateMatrixCache {
+  getResult: (originLevel: number) => EnhancelateResult
+}
+let enhancelateCache = {} as Record<string, EnhancelateMatrixCache>
 export interface EnhancelateCacheParams {
   enhanceLevel: number
   protectLevel: number
   itemLevel: number
-  originLevel: number
   escapeLevel: number
 }
 export function getEnhancelateCache(params: EnhancelateCacheParams) {
-  return enhancelateCache[`${params.originLevel}-${params.enhanceLevel}-${params.protectLevel}-${params.itemLevel}-${params.escapeLevel}`]
+  return enhancelateCache[`${params.enhanceLevel}-${params.protectLevel}-${params.itemLevel}-${params.escapeLevel}`]
 }
-export function setEnhancelateCache(params: EnhancelateCacheParams, result: EnhancelateResult) {
-  enhancelateCache[`${params.originLevel}-${params.enhanceLevel}-${params.protectLevel}-${params.itemLevel}-${params.escapeLevel}`] = result
+export function setEnhancelateCache(params: EnhancelateCacheParams, result: EnhancelateMatrixCache) {
+  enhancelateCache[`${params.enhanceLevel}-${params.protectLevel}-${params.itemLevel}-${params.escapeLevel}`] = result
 }
 export function clearEnhancelateCache() {
   enhancelateCache = {}

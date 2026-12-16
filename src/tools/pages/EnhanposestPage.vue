@@ -484,6 +484,10 @@ function closeTip() {
   min-width: 0;
 }
 
+.enhanposest-layout:has(.manual-card.is-collapsed) {
+  grid-template-columns: minmax(0, 1fr) 56px;
+}
+
 .error {
   color: var(--down);
 }
@@ -681,7 +685,8 @@ function closeTip() {
 }
 
 @media (max-width: 1100px) {
-  .enhanposest-layout {
+  .enhanposest-layout,
+  .enhanposest-layout:has(.manual-card.is-collapsed) {
     grid-template-columns: 1fr;
   }
 }

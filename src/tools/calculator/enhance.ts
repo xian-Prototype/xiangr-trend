@@ -1,6 +1,6 @@
 import type { CalculatorConfig, Ingredient, IngredientWithPrice, Product } from "."
 import * as Format from "@/tools/utils/format"
-import * as math from "mathjs"
+import type { ItemDetail } from "@/tools/types/game"
 import { getEnhancelateCache, getEnhancementExp, getEnhanceTimeCost, getEnhancingEssenceDropTable, getEnhancingRareDropTable, getGameDataApi, getPriceOf, setEnhancelateCache } from "@/tools/apis/game"
 import { getBuffOf, getEnhanceSuccessRatio, getTeaIngredientList } from "@/tools/apis/player"
 import { getTrans } from "@/locales"
@@ -20,6 +20,163 @@ export interface EnhanceCalculatorConfig extends CalculatorConfig {
   escapeLevel?: number
   protectLevel: number
 }
+
+/**
+ * 列主元高斯-约当消元，求解 A X = B
+ * A: n×n，B: n×m，返回 X: n×m
+ */
+function solveLinearSystem(A: number[][], B: number[][]): number[][] {
+  const n = A.length
+  const m = B[0].length
+  const width = n + m
+  const mat: number[][] = A.map((row, i) => row.concat(B[i]))
+  for (let col = 0; col < n; col++) {
+    let pivot = col
+    let maxAbs = Math.abs(mat[col][col])
+    for (let r = col + 1; r < n; r++) {
+      const v = Math.abs(mat[r][col])
+      if (v > maxAbs) {
+        maxAbs = v
+        pivot = r
+      }
+    }
+    if (pivot !== col) {
+      const tmp = mat[col]
+      mat[col] = mat[pivot]
+      mat[pivot] = tmp
+    }
+    const pivotVal = mat[col][col]
+    if (pivotVal === 0) continue
+    const invPivot = 1 / pivotVal
+    for (let c = col; c < width; c++) mat[col][c] *= invPivot
+    for (let r = 0; r < n; r++) {
+      if (r === col) continue
+      const factor = mat[r][col]
+      if (factor === 0) continue
+      for (let c = col; c < width; c++) mat[r][c] -= factor * mat[col][c]
+    }
+  }
+  return mat.map(row => row.slice(n))
+}
+
+/**
+ * 计算/读取某个 (itemLevel, enhanceLevel, protectLevel, escapeLevel) 下的强化期望矩阵缓存。
+ * 转移矩阵只与 itemLevel 有关，与 originLevel 无关，因此多个 originLevel 共享同一次求解。
+ */
+export function getEnhancelateResult(
+  item: ItemDetail,
+  enhanceLevel: number,
+  originLevel: number,
+  escapeLevel: number,
+  protectLevel: number
+): EnhancelateResult {
+  const params = {
+    enhanceLevel,
+    protectLevel,
+    itemLevel: item.itemLevel,
+    escapeLevel
+  }
+  let cache = getEnhancelateCache(params)
+  if (!cache) {
+    cache = createEnhancelateMatrixCache(item, enhanceLevel, protectLevel, escapeLevel)
+    setEnhancelateCache(params, cache)
+  }
+  return cache.getResult(originLevel)
+}
+
+function createEnhancelateMatrixCache(
+  item: ItemDetail,
+  enhanceLevel: number,
+  protectLevel: number,
+  escapeLevel: number
+): { getResult: (originLevel: number) => EnhancelateResult } {
+  const targetLevel = enhanceLevel
+  const successRateTable = getGameDataApi().enhancementLevelSuccessRateTable
+  const offset = escapeLevel + 1
+  const size = targetLevel - offset
+  const results: Record<number, EnhancelateResult> = {}
+
+  if (size <= 0) {
+    return {
+      getResult: () => ({ actions: 0, protects: 0, targetRate: 0, leapRate: 0, escapeRate: 0, exp: 0 })
+    }
+  }
+
+  const successRatio = getEnhanceSuccessRatio(item)
+  const blessed = getBuffOf("enhancing", "Blessed")
+  const levelUp = new Array<number>(targetLevel)
+  const levelLeap = new Array<number>(targetLevel)
+  const failRate = new Array<number>(targetLevel)
+  const successEnhance = new Array<number>(targetLevel)
+  for (let i = 0; i < targetLevel; i++) {
+    const rate = successRateTable[i]
+    const sr = rate * (1 + successRatio)
+    successEnhance[i] = sr
+    levelUp[i] = Math.min(1, sr * (1 - blessed))
+    levelLeap[i] = sr * blessed
+    failRate[i] = 1 - sr
+  }
+
+  // 构造 A = I - P_sub（删除 escapeLevel+1 之前的行列）
+  const A: number[][] = Array.from({ length: size }, () => new Array<number>(size).fill(0))
+  for (let i = 0; i < size; i++) A[i][i] = 1
+  for (let i = 0; i < targetLevel; i++) {
+    const row = i - offset
+    if (row < 0) continue
+    if (i < targetLevel - 1) {
+      const col = i + 1 - offset
+      if (col >= 0 && col < size) A[row][col] -= levelUp[i]
+    }
+    if (i < targetLevel - 2) {
+      const col = i + 2 - offset
+      if (col >= 0 && col < size) A[row][col] -= levelLeap[i]
+    }
+    const failTarget = i >= protectLevel ? i - 1 : 0
+    const failCol = failTarget - offset
+    if (failCol >= 0 && failCol < size) A[row][failCol] -= failRate[i]
+  }
+
+  // 5 个右端向量：期望次数、期望经验、垫子期望、以及逆矩阵最后两列
+  const B: number[][] = Array.from({ length: size }, () => new Array<number>(5).fill(0))
+  for (let r = 0; r < size; r++) {
+    const level = r + offset
+    const sr = successEnhance[level]
+    B[r][0] = 1
+    B[r][1] = (sr + 0.1 * (1 - sr)) * getEnhancementExp(item, level)
+    B[r][2] = level >= protectLevel ? failRate[level] : 0
+  }
+  if (size > 1) B[size - 2][3] = 1
+  B[size - 1][4] = 1
+
+  const X = solveLinearSystem(A, B)
+  const leapPrev = targetLevel >= 2 ? levelLeap[targetLevel - 2] : 0
+  const upLast = levelUp[targetLevel - 1]
+  const leapLast = levelLeap[targetLevel - 1]
+
+  return {
+    getResult: (originLevel: number) => {
+      const cached = results[originLevel]
+      if (cached) return cached
+      const row = originLevel - offset
+      if (row < 0 || row >= size) {
+        const fallback = { actions: 0, protects: 0, targetRate: 0, leapRate: 0, escapeRate: 0, exp: 0 }
+        results[originLevel] = fallback
+        return fallback
+      }
+      const actions = X[row][0]
+      const exp = X[row][1]
+      const protects = X[row][2]
+      const targetRate = leapPrev * (size > 1 ? X[row][3] : 0) + upLast * X[row][4]
+      const leapRate = leapLast * X[row][4]
+      let escapeRate = 1 - targetRate - leapRate
+      escapeRate = Math.abs(escapeRate) < 1e-10 ? 0 : escapeRate
+      const result = { actions, protects, targetRate, leapRate, escapeRate, exp }
+      results[originLevel] = result
+      return result
+    }
+  }
+}
+
 /**
  * 强化+分解
  */
@@ -217,11 +374,13 @@ export class EnhanceCalculator extends Calculator {
    * 最大利润小于0时，不可用
    */
   _maxProfitApproximate?: number
+  /** 可选的共享分解计算器，用于批量计算时避免重复构造 */
+  decomposeCalOverride?: DecomposeCalculator
   get maxProfitApproximate() {
     if (this._maxProfitApproximate !== undefined) {
       return this._maxProfitApproximate
     }
-    const decomposeCal = new DecomposeCalculator({
+    const decomposeCal = this.decomposeCalOverride ?? new DecomposeCalculator({
       hrid: this.item.hrid,
       /** 催化剂 1普通 2主要催化剂 */
       catalystRank: 2,
@@ -249,83 +408,7 @@ export class EnhanceCalculator extends Calculator {
    * escapeLevel表示降到几级就逃跑，逃跑后不会再强化
    */
   enhancelate(): EnhancelateResult {
-    let result = getEnhancelateCache({
-      enhanceLevel: this.enhanceLevel,
-      protectLevel: this.protectLevel,
-      itemLevel: this.item.itemLevel,
-      originLevel: this.originLevel,
-      escapeLevel: this.escapeLevel
-    })
-    if (result) {
-      return result
-    }
-
-    const targetLevel = this.enhanceLevel
-    const successRateTable = getGameDataApi().enhancementLevelSuccessRateTable
-
-    const offset = this.escapeLevel + 1
-    const size = targetLevel - offset
-
-    // 构造targetLevel x targetLevel的0矩阵
-    let stMatrix = math.matrix(math.zeros(targetLevel, targetLevel))
-    // 在此基础上构造转移矩阵 P
-    for (let i = 0; i < targetLevel; i++) {
-      if (i < targetLevel - 1) {
-        stMatrix.set([i, i + 1], this.levelUpRate(successRateTable[i]))
-      }
-      if (i < targetLevel - 2) {
-        stMatrix.set([i, i + 2], this.levelLeapRate(successRateTable[i]))
-      }
-      stMatrix.set([i, i >= this.protectLevel ? i - 1 : 0], this.failRate(successRateTable[i]))
-    }
-
-    // 删除 stMatrix 的前 escapeLevel+1 行和列
-    stMatrix = math.subset(stMatrix, math.index(math.range(offset, targetLevel), math.range(offset, targetLevel)))
-
-    // 计算所有level到targetLevel的期望 = (I - P)^-1 * 1
-    const inv = math.inv(math.subtract(math.identity(size), stMatrix)) as math.Matrix
-    const all = math.multiply(inv, math.ones(size, 1)) as math.Matrix
-
-    // console.log("inv", inv)
-    // console.log("all", all)
-
-    // 计算从protectLevel级开始使用垫子的期望
-    let protectVector = math.zeros(targetLevel, 1) as math.Matrix
-    for (let i = this.protectLevel; i < targetLevel; i++) {
-      protectVector.set([i, 0], this.failRate(successRateTable[i]))
-    }
-
-    protectVector = math.subset(protectVector, math.index(math.range(offset, targetLevel), 0))
-
-    let expVector = math.zeros(targetLevel, 1) as math.Matrix
-    for (let i = 0; i < targetLevel; i++) {
-      expVector.set([i, 0], (this.successRateEnhance(successRateTable[i]) + 0.1 * (1 - this.successRateEnhance(successRateTable[i]))) * getEnhancementExp(this.item, i))
-    }
-
-    expVector = math.subset(expVector, math.index(math.range(offset, targetLevel), 0))
-
-    const allExp = math.multiply(inv, expVector) as math.Matrix
-    const exp = allExp.get([this.originLevel - offset, 0])
-
-    const allMat = math.multiply(inv, protectVector) as math.Matrix
-    const actions = all.get([this.originLevel - offset, 0])
-    const protects = allMat.get([this.originLevel - offset, 0])
-    const targetRate = this.levelLeapRate(successRateTable[targetLevel - 2]) * (size > 1 ? inv.get([this.originLevel - offset, size - 2]) : 0)
-      + +this.levelUpRate(successRateTable[targetLevel - 1]) * inv.get([this.originLevel - offset, size - 1])
-    const leapRate = this.levelLeapRate(successRateTable[targetLevel - 1]) * inv.get([this.originLevel - offset, size - 1])
-    let escapeRate = 1 - targetRate - leapRate
-    // 消除浮点数误差
-    escapeRate = Math.abs(escapeRate) < 1e-10 ? 0 : escapeRate
-
-    result = { actions, protects, targetRate, leapRate, escapeRate, exp }
-    setEnhancelateCache({
-      enhanceLevel: this.enhanceLevel,
-      protectLevel: this.protectLevel,
-      itemLevel: this.item.itemLevel,
-      originLevel: this.originLevel,
-      escapeLevel: this.escapeLevel
-    }, result)
-    return result
+    return getEnhancelateResult(this.item, this.enhanceLevel, this.originLevel, this.escapeLevel, this.protectLevel)
   }
 
   successRateEnhance(rate: number): number {
