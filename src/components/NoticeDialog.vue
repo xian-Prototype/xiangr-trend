@@ -78,11 +78,16 @@ const FIREWORK_RINGS = [
   { count: 16, ratio: 1, delay: 0.14, size: 3, glow: 11 }
 ]
 
-const FIREWORK_SPECS = [
-  { x: 15, y: 24, color: "#ffd166", dist: 90, delay: 0.15 },
-  { x: 85, y: 31, color: "#ff8fa3", dist: 100, delay: 1.25 },
-  { x: 50, y: 13, color: "#8ecbff", dist: 94, delay: 2.2 }
-]
+const FIREWORK_COLORS = ["#ffd166", "#ff8fa3", "#8ecbff", "#b388ff", "#7cf5c4", "#ff9f6b", "#ff6bd6", "#fff0a8"]
+
+const FIREWORK_SPECS = Array.from({ length: 5 }, (_, index) => ({
+  x: 8 + rng() * 84,
+  y: 9 + rng() * 27,
+  color: FIREWORK_COLORS[Math.floor(rng() * FIREWORK_COLORS.length)],
+  dist: 78 + rng() * 34,
+  duration: 2.9 + rng() * 1.7,
+  delay: index * 0.9 + rng() * 0.5
+}))
 
 const fireworks = FIREWORK_SPECS.map((spec, index) => {
   let particleId = 0
@@ -99,7 +104,7 @@ const fireworks = FIREWORK_SPECS.map((spec, index) => {
   )
   return {
     id: index,
-    style: `left:${spec.x}%;top:${spec.y}%;--color:${spec.color};--delay:${spec.delay}s;`,
+    style: `left:${spec.x.toFixed(2)}%;top:${spec.y.toFixed(2)}%;--color:${spec.color};--delay:${spec.delay.toFixed(2)}s;--dur:${spec.duration.toFixed(2)}s;`,
     particles
   }
 })
@@ -401,7 +406,7 @@ const sparkles = Array.from({ length: 18 }, (_, index) => {
   opacity: 0;
   transform: scale(0.15);
   mix-blend-mode: screen;
-  animation: notice-firework-flash 3.2s ease-out var(--delay, 0s) infinite;
+  animation: notice-firework-flash var(--dur, 3.2s) ease-out var(--delay, 0s) infinite;
   will-change: transform, opacity;
 }
 
@@ -417,7 +422,7 @@ const sparkles = Array.from({ length: 18 }, (_, index) => {
   box-shadow: 0 0 calc(var(--glow, 10px) * 1.4) var(--glow, 10px) currentColor;
   opacity: 0;
   transform: rotate(var(--angle, 0deg)) translateY(0) scale(0.3);
-  animation: notice-firework-burst 3.2s linear var(--delay, 0s) infinite;
+  animation: notice-firework-burst var(--dur, 3.2s) linear var(--delay, 0s) infinite;
   will-change: transform, opacity;
 }
 
