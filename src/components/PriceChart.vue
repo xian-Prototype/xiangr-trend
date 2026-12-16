@@ -20,10 +20,15 @@ const props = defineProps<{
   askLabel: string
   bidLabel: string
   valueLabel?: string
+  showAsk?: boolean
+  showBid?: boolean
   timeZone: string
   currency: string
   hourUnit?: string
 }>()
+
+const askVisible = computed(() => props.showAsk !== false)
+const bidVisible = computed(() => props.showBid !== false)
 
 const wrap = ref<HTMLDivElement>()
 const width = ref(900)
@@ -86,9 +91,18 @@ const timeRange = computed(() => {
 })
 
 const priceRange = computed(() => {
-  const prices = validPoints.value.flatMap(point => [point.ask, point.bid]).filter(value => value > 0)
+  const prices = validPoints.value
+    .flatMap(point => [
+      ...(askVisible.value ? [point.ask] : []),
+      ...(bidVisible.value ? [point.bid] : [])
+    ])
+    .filter(value => value > 0)
   const references = valuePoints.value.map(point => point.value)
-  const values = [...prices, ...references]
+  let values = [...prices, ...references]
+  if (values.length === 0) {
+    // 全部曲线隐藏时退回全部价格，保证坐标轴仍可用
+    values = validPoints.value.flatMap(point => [point.ask, point.bid]).filter(value => value > 0)
+  }
   if (values.length === 0) {
     return { min: 0, max: 1 }
   }
@@ -143,8 +157,8 @@ function buildSeries(key: "ask" | "bid"): SeriesSegment[] {
   return segments
 }
 
-const askSegments = computed(() => buildSeries("ask"))
-const bidSegments = computed(() => buildSeries("bid"))
+const askSegments = computed(() => (askVisible.value ? buildSeries("ask") : []))
+const bidSegments = computed(() => (bidVisible.value ? buildSeries("bid") : []))
 
 /** 参考市值线：按天取点，用直线连接，不做平滑以免伪造趋势 */
 const valuePath = computed(() => {
@@ -259,7 +273,10 @@ function valueAt(t: number): number | null {
 const activeValue = computed(() => (active.value ? valueAt(active.value.t) : null))
 
 const TOOLTIP_W = 172
-const TOOLTIP_H = computed(() => (activeValue.value === null ? 78 : 96))
+const TOOLTIP_H = computed(() => {
+  const rows = (askVisible.value ? 1 : 0) + (bidVisible.value ? 1 : 0) + (activeValue.value === null ? 0 : 1)
+  return 42 + rows * 18
+})
 const TOOLTIP_GAP = 14
 
 /** 浮层横向避开竖线；纵向跟随鼠标，只在绘图区内做夹取 */
@@ -397,7 +414,7 @@ function axisTagY(value: number) {
           :y2="plotB"
           class="crosshair"
         />
-        <g v-if="active.ask > 0">
+        <g v-if="askVisible && active.ask > 0">
           <circle :cx="scaleX(active.t)" :cy="scaleY(active.ask)" r="10" class="halo halo-ask" />
           <circle :cx="scaleX(active.t)" :cy="scaleY(active.ask)" r="3.6" class="dot dot-ask" />
           <g class="axis-tag">
@@ -407,7 +424,7 @@ function axisTagY(value: number) {
             </text>
           </g>
         </g>
-        <g v-if="active.bid > 0">
+        <g v-if="bidVisible && active.bid > 0">
           <circle :cx="scaleX(active.t)" :cy="scaleY(active.bid)" r="10" class="halo halo-bid" />
           <circle :cx="scaleX(active.t)" :cy="scaleY(active.bid)" r="3.6" class="dot dot-bid" />
           <g class="axis-tag">
@@ -432,14 +449,14 @@ function axisTagY(value: number) {
         <p class="tooltip-time num">
           {{ formatClock(active.t, timeZone) }}
         </p>
-        <div class="tooltip-row">
+        <div v-if="askVisible" class="tooltip-row">
           <span class="swatch swatch-ask" />
           <span class="tooltip-label">{{ askLabel }}</span>
           <span class="tooltip-value num">
             {{ active.ask > 0 ? `${currency}${formatPrice(active.ask)}` : "—" }}
           </span>
         </div>
-        <div class="tooltip-row">
+        <div v-if="bidVisible" class="tooltip-row">
           <span class="swatch swatch-bid" />
           <span class="tooltip-label">{{ bidLabel }}</span>
           <span class="tooltip-value num">
