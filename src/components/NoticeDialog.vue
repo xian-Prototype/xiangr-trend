@@ -417,7 +417,7 @@ const sparkles = Array.from({ length: 18 }, (_, index) => {
   box-shadow: 0 0 calc(var(--glow, 10px) * 1.4) var(--glow, 10px) currentColor;
   opacity: 0;
   transform: rotate(var(--angle, 0deg)) translateY(0) scale(0.3);
-  animation: notice-firework-burst 3.2s ease-out var(--delay, 0s) infinite;
+  animation: notice-firework-burst 3.2s linear var(--delay, 0s) infinite;
   will-change: transform, opacity;
 }
 
@@ -500,27 +500,47 @@ const sparkles = Array.from({ length: 18 }, (_, index) => {
 @keyframes notice-firework-burst {
   0% {
     opacity: 0;
-    transform: translateY(0) rotate(var(--angle, 0deg)) translateY(-4px) scale(0.3);
+    transform: translateY(0) rotate(var(--angle, 0deg)) translateY(calc(var(--dist, 84px) * -0.05)) scale(0.3);
   }
 
-  7% {
+  6% {
     opacity: 1;
-    transform: translateY(0) rotate(var(--angle, 0deg)) translateY(calc(var(--dist, 84px) * -0.74)) scale(1.08);
+    transform: translateY(0) rotate(var(--angle, 0deg)) translateY(calc(var(--dist, 84px) * -0.27)) scale(1.1);
   }
 
-  38% {
+  12% {
+    opacity: 1;
+    transform: translateY(calc(var(--fall, 56px) * 0.014)) rotate(var(--angle, 0deg)) translateY(calc(var(--dist, 84px) * -0.49)) scale(1.06);
+  }
+
+  20% {
+    opacity: 1;
+    transform: translateY(calc(var(--fall, 56px) * 0.04)) rotate(var(--angle, 0deg)) translateY(calc(var(--dist, 84px) * -0.7)) scale(1.02);
+  }
+
+  30% {
     opacity: 0.95;
-    transform: translateY(calc(var(--fall, 56px) * 0.12)) rotate(var(--angle, 0deg)) translateY(calc(var(--dist, 84px) * -1)) scale(1);
+    transform: translateY(calc(var(--fall, 56px) * 0.09)) rotate(var(--angle, 0deg)) translateY(calc(var(--dist, 84px) * -0.88)) scale(0.98);
   }
 
-  72% {
-    opacity: 0.6;
-    transform: translateY(calc(var(--fall, 56px) * 0.55)) rotate(var(--angle, 0deg)) translateY(calc(var(--dist, 84px) * -0.97)) scale(0.9);
+  42% {
+    opacity: 0.88;
+    transform: translateY(calc(var(--fall, 56px) * 0.176)) rotate(var(--angle, 0deg)) translateY(calc(var(--dist, 84px) * -0.97)) scale(0.94);
+  }
+
+  60% {
+    opacity: 0.7;
+    transform: translateY(calc(var(--fall, 56px) * 0.36)) rotate(var(--angle, 0deg)) translateY(calc(var(--dist, 84px) * -1)) scale(0.87);
+  }
+
+  80% {
+    opacity: 0.35;
+    transform: translateY(calc(var(--fall, 56px) * 0.64)) rotate(var(--angle, 0deg)) translateY(calc(var(--dist, 84px) * -0.99)) scale(0.78);
   }
 
   100% {
     opacity: 0;
-    transform: translateY(var(--fall, 56px)) rotate(var(--angle, 0deg)) translateY(calc(var(--dist, 84px) * -0.86)) scale(0.72);
+    transform: translateY(var(--fall, 56px)) rotate(var(--angle, 0deg)) translateY(calc(var(--dist, 84px) * -0.96)) scale(0.7);
   }
 }
 
