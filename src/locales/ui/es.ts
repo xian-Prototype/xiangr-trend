@@ -235,6 +235,7 @@ export default {
   "点击图例中的": "Haga clic en",
   "可切换该曲线是否显示。": "de la leyenda para mostrar u ocultar esa curva.",
   "知道了": "Entendido",
+  "7天内不再显示": "No mostrar durante 7 días",
   "右价": "Venta",
   "山川铭记着那些不屈的魂灵，他们的传说在牛铃声中回响，诉说着血泪与抗争。": "Las montañas y los ríos recuerdan a esas almas indomables, cuyas leyendas resuenan en el sonido de los cencerros, narrando historias de sangre, lágrimas y resistencia.",
   "这里纪念着因各种原因离开游戏的玩家：": "Aquí se recuerda a los jugadores que abandonaron el juego por diversos motivos:",
