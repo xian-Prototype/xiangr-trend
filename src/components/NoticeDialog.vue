@@ -7,6 +7,9 @@ const emit = defineEmits<{ close: []; snooze: [] }>()
 const t = useTrans()
 
 const closeButton = ref<HTMLButtonElement>()
+const bgmAudio = ref<HTMLAudioElement>()
+const bgmSrc = `${import.meta.env.BASE_URL}audio/happy-birthday.mp3`
+let waitingGesture = false
 
 function onKeydown(event: KeyboardEvent) {
   if (event.key === "Escape") {
@@ -14,11 +17,43 @@ function onKeydown(event: KeyboardEvent) {
   }
 }
 
+function onUserGesture() {
+  stopWaitingGesture()
+  bgmAudio.value?.play().catch(() => {})
+}
+
+function stopWaitingGesture() {
+  window.removeEventListener("pointerdown", onUserGesture, true)
+  window.removeEventListener("keydown", onUserGesture, true)
+  waitingGesture = false
+}
+
+/** 公告打开时播放一次生日音乐；关闭弹窗不暂停，自动播放被拦截时等待首次交互 */
+function playBgm() {
+  const audio = bgmAudio.value
+  if (!audio || !audio.paused) {
+    return
+  }
+  audio.currentTime = 0
+  audio.volume = 0.65
+  audio.play().catch(() => {
+    if (waitingGesture) {
+      return
+    }
+    waitingGesture = true
+    window.addEventListener("pointerdown", onUserGesture, true)
+    window.addEventListener("keydown", onUserGesture, true)
+  })
+}
+
 watch(() => props.open, (open) => {
   if (open) {
     document.addEventListener("keydown", onKeydown)
     document.body.style.overflow = "hidden"
-    nextTick(() => closeButton.value?.focus())
+    nextTick(() => {
+      closeButton.value?.focus()
+      playBgm()
+    })
   }
   else {
     document.removeEventListener("keydown", onKeydown)
@@ -29,6 +64,7 @@ watch(() => props.open, (open) => {
 onBeforeUnmount(() => {
   document.removeEventListener("keydown", onKeydown)
   document.body.style.overflow = ""
+  stopWaitingGesture()
 })
 
 /* 生日动效：固定种子生成稳定的轻量粒子布局，避免每次打开都乱跳 */
@@ -176,6 +212,7 @@ const sparkles = Array.from({ length: 18 }, (_, index) => {
       </div>
     </Transition>
   </Teleport>
+  <audio ref="bgmAudio" :src="bgmSrc" preload="none" />
 </template>
 
 <style scoped>
