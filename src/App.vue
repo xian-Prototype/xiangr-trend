@@ -184,12 +184,26 @@ function setExpanded(value: boolean) {
   }, 300)
 }
 
-/* 首次进入的公告：关掉后写入本地标记，不再打扰 */
-const NOTICE_KEY = "xiangr-trend:notice:ref-value-2026-12-v2"
+/* 公告：每次打开都显示；可选择 7 天内不再显示，公告内容更新（版本号变化）后无视该期限 */
+const NOTICE_KEY = "xiangr-trend:notice-snooze"
+const NOTICE_VERSION = "ref-value-2026-12-v3"
+const NOTICE_SNOOZE_MS = 7 * 24 * 60 * 60 * 1000
 const noticeOpen = ref(false)
 
+function shouldShowNotice() {
+  const record = readJSON<{ version?: string, until?: number }>(NOTICE_KEY, {})
+  if (record.version !== NOTICE_VERSION) {
+    return true
+  }
+  return !(typeof record.until === "number" && Date.now() < record.until)
+}
+
 function dismissNotice() {
-  localStorage.setItem(NOTICE_KEY, "1")
+  noticeOpen.value = false
+}
+
+function snoozeNotice() {
+  writeJSON(NOTICE_KEY, { version: NOTICE_VERSION, until: Date.now() + NOTICE_SNOOZE_MS })
   noticeOpen.value = false
 }
 const chartState = ref<ChartState>(historyEnabled ? "loading" : "empty")
@@ -459,7 +473,7 @@ function onGlobalKeydown(event: KeyboardEvent) {
 
 onMounted(() => {
   document.addEventListener("keydown", onGlobalKeydown)
-  if (!localStorage.getItem(NOTICE_KEY)) {
+  if (shouldShowNotice()) {
     noticeOpen.value = true
   }
 })
@@ -752,7 +766,7 @@ const rangeThumb = computed(() => ({ transform: days.value === 7 ? "translateX(0
     />
 
     <AboutDialog :open="aboutOpen" @close="aboutOpen = false" />
-    <NoticeDialog :open="noticeOpen" @close="dismissNotice" />
+    <NoticeDialog :open="noticeOpen" @close="dismissNotice" @snooze="snoozeNotice" />
   </div>
 </template>
 

@@ -2,7 +2,7 @@
 import { useTrans } from "@/locales"
 
 const props = defineProps<{ open: boolean }>()
-const emit = defineEmits<{ close: [] }>()
+const emit = defineEmits<{ close: []; snooze: [] }>()
 
 const t = useTrans()
 
@@ -61,6 +61,9 @@ onBeforeUnmount(() => {
           </p>
 
           <div class="notice-foot">
+            <button type="button" class="notice-snooze" @click="emit('snooze')">
+              {{ t("7天内不再显示") }}
+            </button>
             <button type="button" class="notice-action" @click="emit('close')">
               {{ t("知道了") }}
             </button>
@@ -177,8 +180,24 @@ onBeforeUnmount(() => {
 
 .notice-foot {
   display: flex;
+  gap: 10px;
   justify-content: flex-end;
   margin-top: 22px;
+}
+
+.notice-snooze {
+  padding: 9px 16px;
+  border: 1px solid transparent;
+  border-radius: 10px;
+  color: var(--text-3);
+  font-size: 12.5px;
+  transition: color 0.2s var(--ease), background 0.2s var(--ease), border-color 0.2s var(--ease);
+}
+
+.notice-snooze:hover {
+  border-color: var(--line);
+  background: var(--panel-2);
+  color: var(--text-2);
 }
 
 .notice-action {

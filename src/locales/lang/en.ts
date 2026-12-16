@@ -269,6 +269,7 @@ export default {
   "点击图例中的": "Click",
   "可切换该曲线是否显示。": "in the legend to hide or show that curve.",
   "知道了": "Got it",
+  "7天内不再显示": "Don't show for 7 days",
   "右价": "Bid",
 
   // 英灵殿
