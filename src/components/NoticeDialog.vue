@@ -72,20 +72,36 @@ const confetti = Array.from({ length: 44 }, (_, index) => {
   }
 })
 
-const FIREWORK_SPECS = [
-  { x: 15, y: 24, color: "#ffd166", dist: 82, delay: 0.15, count: 14 },
-  { x: 85, y: 31, color: "#ff8fa3", dist: 92, delay: 1.25, count: 16 },
-  { x: 50, y: 13, color: "#8ecbff", dist: 86, delay: 2.2, count: 14 }
+const FIREWORK_RINGS = [
+  { count: 8, ratio: 0.42, delay: 0, size: 2.2, glow: 7 },
+  { count: 12, ratio: 0.7, delay: 0.07, size: 2.6, glow: 9 },
+  { count: 16, ratio: 1, delay: 0.14, size: 3, glow: 11 }
 ]
 
-const fireworks = FIREWORK_SPECS.map((spec, index) => ({
-  id: index,
-  style: `left:${spec.x}%;top:${spec.y}%;--color:${spec.color};`,
-  particles: Array.from({ length: spec.count }, (_, particle) => ({
-    id: particle,
-    style: `--angle:${((360 / spec.count) * particle).toFixed(1)}deg;--dist:${spec.dist}px;--delay:${(spec.delay + (particle % 2) * 0.06).toFixed(2)}s;`
-  }))
-}))
+const FIREWORK_SPECS = [
+  { x: 15, y: 24, color: "#ffd166", dist: 90, delay: 0.15 },
+  { x: 85, y: 31, color: "#ff8fa3", dist: 100, delay: 1.25 },
+  { x: 50, y: 13, color: "#8ecbff", dist: 94, delay: 2.2 }
+]
+
+const fireworks = FIREWORK_SPECS.map((spec, index) => {
+  let particleId = 0
+  const particles = FIREWORK_RINGS.flatMap((ring, ringIndex) =>
+    Array.from({ length: ring.count }, (_, particle) => {
+      const angle = (360 / ring.count) * particle + ringIndex * (360 / ring.count / 2)
+      const dist = spec.dist * ring.ratio * (0.9 + rng() * 0.2)
+      return {
+        id: particleId++,
+        style: `--angle:${angle.toFixed(1)}deg;--dist:${dist.toFixed(1)}px;--delay:${(spec.delay + ring.delay + (particle % 3) * 0.04).toFixed(2)}s;--size:${ring.size}px;--glow:${ring.glow}px;`
+      }
+    })
+  )
+  return {
+    id: index,
+    style: `left:${spec.x}%;top:${spec.y}%;--color:${spec.color};--delay:${spec.delay}s;`,
+    particles
+  }
+})
 
 const sparkles = Array.from({ length: 18 }, (_, index) => {
   const duration = 1.8 + rng() * 2.6
@@ -371,20 +387,50 @@ const sparkles = Array.from({ length: 18 }, (_, index) => {
   color: var(--color, #ffd166);
 }
 
+.notice-firework::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 78px;
+  height: 78px;
+  margin: -39px;
+  border-radius: 50%;
+  background: radial-gradient(circle, #fff 0%, currentColor 34%, transparent 70%);
+  opacity: 0;
+  transform: scale(0.15);
+  mix-blend-mode: screen;
+  animation: notice-firework-flash 3.2s ease-out var(--delay, 0s) infinite;
+  will-change: transform, opacity;
+}
+
 .notice-firework i {
   position: absolute;
   top: 0;
   left: 0;
-  width: 3px;
-  height: 3px;
-  margin: -1.5px;
+  width: var(--size, 3px);
+  height: var(--size, 3px);
+  margin: calc(var(--size, 3px) / -2);
   border-radius: 50%;
   background: currentColor;
-  box-shadow: 0 0 10px 1px currentColor;
+  box-shadow: 0 0 calc(var(--glow, 10px) * 1.4) var(--glow, 10px) currentColor;
   opacity: 0;
   transform: rotate(var(--angle, 0deg)) translateY(0) scale(0.3);
-  animation: notice-firework-burst 2.8s ease-out var(--delay, 0s) infinite;
+  animation: notice-firework-burst 3.2s ease-out var(--delay, 0s) infinite;
   will-change: transform, opacity;
+}
+
+.notice-firework i::after {
+  content: "";
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 1.5px;
+  height: 14px;
+  border-radius: 999px;
+  background: linear-gradient(to bottom, currentColor, transparent);
+  transform: translate(-50%, 0);
+  opacity: 0.65;
 }
 
 .notice-sparkle {
@@ -456,17 +502,39 @@ const sparkles = Array.from({ length: 18 }, (_, index) => {
     transform: rotate(var(--angle, 0deg)) translateY(-4px) scale(0.3);
   }
 
-  12% {
+  8% {
     opacity: 1;
   }
 
-  70% {
-    opacity: 0.85;
+  58% {
+    opacity: 0.9;
   }
 
   100% {
     opacity: 0;
-    transform: rotate(var(--angle, 0deg)) translateY(calc(var(--dist, 84px) * -1)) scale(1.1);
+    transform: rotate(var(--angle, 0deg)) translateY(calc(var(--dist, 84px) * -1)) scale(1.15);
+  }
+}
+
+@keyframes notice-firework-flash {
+  0% {
+    opacity: 0;
+    transform: scale(0.15);
+  }
+
+  5% {
+    opacity: 0.95;
+    transform: scale(0.52);
+  }
+
+  20% {
+    opacity: 0;
+    transform: scale(1);
+  }
+
+  100% {
+    opacity: 0;
+    transform: scale(1);
   }
 }
 
