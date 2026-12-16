@@ -20,19 +20,46 @@
         display: grid;
         place-items: center;
       }
-      #boot span {
-        width: 7px;
-        height: 7px;
+      #boot .boot-ring {
+        position: relative;
+        width: 84px;
+        height: 84px;
+      }
+      #boot svg {
+        display: block;
+        width: 100%;
+        height: 100%;
+        animation: boot-spin 1.15s linear infinite;
+      }
+      #boot .boot-track {
+        stroke: rgba(227, 193, 136, 0.16);
+      }
+      #boot .boot-arc {
+        stroke: #e3c188;
+        filter: drop-shadow(0 0 6px rgba(227, 193, 136, 0.55));
+      }
+      #boot .boot-core {
+        position: absolute;
+        top: 50%;
+        left: 50%;
+        width: 10px;
+        height: 10px;
+        margin: -5px 0 0 -5px;
         border-radius: 50%;
         background: #e3c188;
-        box-shadow: 0 0 24px 4px rgba(227, 193, 136, 0.42);
-        animation: boot-pulse 1.4s ease-in-out infinite;
+        box-shadow: 0 0 26px 6px rgba(227, 193, 136, 0.45);
+        animation: boot-breathe 1.6s ease-in-out infinite;
       }
-      @keyframes boot-pulse {
+      @keyframes boot-spin {
+        to {
+          transform: rotate(360deg);
+        }
+      }
+      @keyframes boot-breathe {
         0%,
         100% {
-          opacity: 0.28;
-          transform: scale(0.7);
+          opacity: 0.45;
+          transform: scale(0.72);
         }
         50% {
           opacity: 1;
@@ -42,7 +69,17 @@
     </style>
   </head>
   <body>
-    <div id="app"><div id="boot"><span></span></div></div>
+    <div id="app">
+      <div id="boot" aria-hidden="true">
+        <div class="boot-ring">
+          <svg viewBox="0 0 84 84" fill="none">
+            <circle class="boot-track" cx="42" cy="42" r="34" stroke-width="2.5" />
+            <circle class="boot-arc" cx="42" cy="42" r="34" stroke-width="2.5" stroke-linecap="round" stroke-dasharray="64 150" />
+          </svg>
+          <span class="boot-core"></span>
+        </div>
+      </div>
+    </div>
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>
