@@ -1058,5 +1058,13 @@ export default {
   "Expert Tea Crate": "Caisse de Thé Experte",
   "Basic Coffee Crate": "Caisse de Café Basique",
   "Advanced Coffee Crate": "Caisse de Café Avancée",
-  "Expert Coffee Crate": "Caisse de Café Experte"
+  "Expert Coffee Crate": "Caisse de Café Experte",
+  "上一页": "Précédent",
+  "下一页": "Suivant",
+  "条/页": "/ page",
+  "共 {0} 条": "{0} éléments",
+  "工具": "Outils",
+  "正在加载游戏数据…": "Chargement des données du jeu…",
+  "游戏数据加载失败，请检查网络连接后重试": "Échec du chargement des données du jeu. Vérifiez votre connexion et réessayez.",
+  "暂时无法加载游戏数据": "Les données du jeu sont temporairement indisponibles.",
 }

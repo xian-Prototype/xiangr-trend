@@ -76,3 +76,9 @@ export function getTrans(key: string) {
   const messages = lang[currentLang.value] as Record<string, string>
   return messages[key] || key
 }
+
+/** 带占位符参数的翻译，用于非组件逻辑层 */
+export function translate(key: string, list?: (string | number)[]) {
+  const translateFn = i18n.global.t as unknown as Translate
+  return list && list.length > 0 ? translateFn(key, list) : translateFn(key)
+}

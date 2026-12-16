@@ -15,6 +15,11 @@ import { fetchMarket, loadCatalog, readMarketCache } from "@/lib/catalog"
 import { formatChange, formatClock, formatMoney } from "@/lib/format"
 import { getItemHistory, getItemValues, isHistoryEnabled } from "@/lib/history"
 import { readJSON, writeJSON } from "@/lib/storage"
+import ToolDrawer from "@/tools/components/ToolDrawer.vue"
+import ToastHost from "@/tools/components/ToastHost.vue"
+import { dataReady, dataStatus, retryDataSync } from "@/tools/boot"
+import { TOOL_PAGE_COMPONENTS } from "@/tools/pages"
+import { isTrendRoute, navigateTool, toolRoute } from "@/tools/router"
 
 type ChartState = "loading" | "ready" | "empty" | "error"
 
@@ -499,6 +504,27 @@ const stats = computed(() => [
 ])
 
 const rangeThumb = computed(() => ({ transform: days.value === 7 ? "translateX(0)" : "translateX(100%)" }))
+
+/* --------------------------------- 工具路由与抽屉 --------------------------------- */
+
+const drawerOpen = ref(false)
+const isTrend = computed(() => isTrendRoute(toolRoute.value))
+const activeToolPage = computed(() => TOOL_PAGE_COMPONENTS[toolRoute.value])
+
+watch(toolRoute, (route) => {
+  if (route !== "trend") {
+    pickerOpen.value = false
+    if (expanded.value) {
+      setExpanded(false)
+    }
+  }
+})
+
+watch(isTrend, (trend) => {
+  if (trend) {
+    drawerOpen.value = false
+  }
+})
 </script>
 
 <template>
@@ -517,7 +543,20 @@ const rangeThumb = computed(() => ({ transform: days.value === 7 ? "translateX(0
       </div>
 
       <div class="topbar-actions">
-        <button type="button" class="search-trigger" :aria-label="t('搜索物品')" @click="openPicker">
+        <button
+          type="button"
+          class="tool-menu-trigger"
+          :class="{ 'is-open': drawerOpen }"
+          :aria-label="t('工具')"
+          :title="t('工具')"
+          @click="drawerOpen = true"
+        >
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round">
+            <path d="M4 7h16M4 12h16M4 17h16" />
+          </svg>
+        </button>
+
+        <button v-if="isTrend" type="button" class="search-trigger" :aria-label="t('搜索物品')" @click="openPicker">
           <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
             <circle cx="11" cy="11" r="7" />
             <path d="m20 20-3.6-3.6" stroke-linecap="round" />
@@ -594,7 +633,7 @@ const rangeThumb = computed(() => ({ transform: days.value === 7 ? "translateX(0
       </div>
     </header>
 
-    <main class="stage">
+    <main v-if="isTrend" class="stage">
       <aside class="identity">
         <button type="button" class="item-card" @click="openPicker">
           <span class="item-halo" aria-hidden="true" />
@@ -775,6 +814,35 @@ const rangeThumb = computed(() => ({ transform: days.value === 7 ? "translateX(0
       </section>
     </main>
 
+    <main v-else class="tool-stage">
+      <template v-if="dataReady">
+        <component :is="activeToolPage" v-if="activeToolPage" :key="toolRoute" />
+        <div v-else class="tool-empty">
+          <p>{{ t("工具") }}</p>
+          <button type="button" class="tool-btn" @click="navigateTool('trend')">
+            {{ t("价格走势") }}
+          </button>
+        </div>
+      </template>
+      <div v-else-if="dataStatus === 'error'" class="tool-boot">
+        <div class="tool-boot-title">
+          {{ t("游戏数据加载失败，请检查网络连接后重试") }}
+        </div>
+        <p class="tool-boot-msg">
+          {{ t("暂时无法加载游戏数据") }}
+        </p>
+        <button type="button" class="tool-btn is-primary" @click="retryDataSync">
+          {{ t("重试") }}
+        </button>
+      </div>
+      <div v-else class="tool-boot">
+        <span class="tool-spinner" aria-hidden="true" />
+        <p class="tool-boot-msg">
+          {{ t("正在加载游戏数据…") }}
+        </p>
+      </div>
+    </main>
+
     <footer class="site-foot">
       AGPL-3.0 © 2026
       <a href="https://github.com/xian-Prototype/xiangr-trend" target="_blank" rel="noopener noreferrer">Xiangr</a>
@@ -790,6 +858,8 @@ const rangeThumb = computed(() => ({ transform: days.value === 7 ? "translateX(0
 
     <AboutDialog :open="aboutOpen" @close="aboutOpen = false" />
     <NoticeDialog :open="noticeOpen" @close="dismissNotice" @snooze="snoozeNotice" />
+    <ToolDrawer :open="drawerOpen" :current="toolRoute" @close="drawerOpen = false" />
+    <ToastHost />
   </div>
 </template>
 
