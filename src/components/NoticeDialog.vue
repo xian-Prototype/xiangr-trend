@@ -30,13 +30,87 @@ onBeforeUnmount(() => {
   document.removeEventListener("keydown", onKeydown)
   document.body.style.overflow = ""
 })
+
+/* 生日动效：固定种子生成稳定的轻量粒子布局，避免每次打开都乱跳 */
+function makeRng(seed: number) {
+  let state = seed
+  return () => {
+    state = (state * 16807) % 2147483647
+    return (state - 1) / 2147483646
+  }
+}
+
+const rng = makeRng(20261216)
+
+const CONFETTI_COLORS = ["#ffd166", "#ff8fa3", "#7bdff2", "#b8f2a0", "#c3a6ff", "#ffb37a", "#fff3c4"]
+const BALLOON_COLORS = ["#ff8fa3", "#ffd166", "#c3a6ff", "#7bdff2", "#b8f2a0", "#ffb37a"]
+
+const balloons = Array.from({ length: 6 }, (_, index) => {
+  const duration = 11 + rng() * 7
+  const delay = -(rng() * 12)
+  const scale = 0.72 + rng() * 0.5
+  const x = 4 + rng() * 92
+  const size = 28 + rng() * 14
+  return {
+    id: index,
+    style: `left:${x.toFixed(2)}%;--dur:${duration.toFixed(2)}s;--delay:${delay.toFixed(2)}s;--scale:${scale.toFixed(2)};--size:${size.toFixed(1)}px;--color:${BALLOON_COLORS[index % BALLOON_COLORS.length]};`
+  }
+})
+
+const confetti = Array.from({ length: 44 }, (_, index) => {
+  const duration = 3.8 + rng() * 3.4
+  const delay = rng() * 2.4
+  const drift = (rng() * 2 - 1) * 120
+  const width = 6 + rng() * 5
+  const height = width * (1.6 + rng() * 1)
+  const spin = rng() > 0.5 ? 1 : -1
+  const rounded = rng() > 0.68 ? "999px" : "2px"
+  const x = rng() * 100
+  return {
+    id: index,
+    style: `left:${x.toFixed(2)}%;width:${width.toFixed(1)}px;height:${height.toFixed(1)}px;background:${CONFETTI_COLORS[index % CONFETTI_COLORS.length]};border-radius:${rounded};--dur:${duration.toFixed(2)}s;--delay:${delay.toFixed(2)}s;--drift:${drift.toFixed(0)}px;--spin:${spin};`
+  }
+})
+
+const FIREWORK_SPECS = [
+  { x: 15, y: 24, color: "#ffd166", dist: 82, delay: 0.15, count: 14 },
+  { x: 85, y: 31, color: "#ff8fa3", dist: 92, delay: 1.25, count: 16 },
+  { x: 50, y: 13, color: "#8ecbff", dist: 86, delay: 2.2, count: 14 }
+]
+
+const fireworks = FIREWORK_SPECS.map((spec, index) => ({
+  id: index,
+  style: `left:${spec.x}%;top:${spec.y}%;--color:${spec.color};`,
+  particles: Array.from({ length: spec.count }, (_, particle) => ({
+    id: particle,
+    style: `--angle:${((360 / spec.count) * particle).toFixed(1)}deg;--dist:${spec.dist}px;--delay:${(spec.delay + (particle % 2) * 0.06).toFixed(2)}s;`
+  }))
+}))
+
+const sparkles = Array.from({ length: 18 }, (_, index) => {
+  const duration = 1.8 + rng() * 2.6
+  const delay = -(rng() * 4)
+  const size = 2 + rng() * 2.4
+  return {
+    id: index,
+    style: `left:${(rng() * 100).toFixed(2)}%;top:${(rng() * 100).toFixed(2)}%;width:${size.toFixed(1)}px;height:${size.toFixed(1)}px;--dur:${duration.toFixed(2)}s;--delay:${delay.toFixed(2)}s;`
+  }
+})
 </script>
 
 <template>
   <Teleport to="body">
     <Transition name="notice">
       <div v-if="open" class="notice-backdrop" @click.self="emit('close')">
-        <section class="notice" role="dialog" aria-modal="true" :aria-label="t('公告')">
+        <div class="notice-fx" aria-hidden="true">
+          <span v-for="balloon in balloons" :key="`balloon-${balloon.id}`" class="notice-balloon" :style="balloon.style" />
+          <span v-for="firework in fireworks" :key="`firework-${firework.id}`" class="notice-firework" :style="firework.style">
+            <i v-for="particle in firework.particles" :key="`particle-${firework.id}-${particle.id}`" :style="particle.style" />
+          </span>
+          <span v-for="sparkle in sparkles" :key="`sparkle-${sparkle.id}`" class="notice-sparkle" :style="sparkle.style" />
+        </div>
+
+        <section class="notice notice--birthday" role="dialog" aria-modal="true" :aria-label="t('公告')">
           <button ref="closeButton" type="button" class="notice-close" :aria-label="t('关闭')" @click="emit('close')">
             <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
               <path d="M6 6l12 12M18 6L6 18" stroke-linecap="round" />
@@ -48,16 +122,9 @@ onBeforeUnmount(() => {
             {{ t("公告") }}
           </p>
 
-          <p class="notice-text">
-            {{ t("公告正文") }}
-          </p>
-
-          <p class="notice-text notice-text-tail">
-            {{ t("点击图例中的") }}
-            <span class="notice-chip">
-              <i class="notice-chip-dot" />{{ t("参考值") }}
-            </span>
-            {{ t("可切换该曲线是否显示。") }}
+          <p class="notice-text notice-greeting">
+            <span class="notice-greeting-emoji" aria-hidden="true">🎂</span>
+            <span class="notice-greeting-text">{{ t("公告正文") }}</span>
           </p>
 
           <div class="notice-foot">
@@ -69,6 +136,10 @@ onBeforeUnmount(() => {
             </button>
           </div>
         </section>
+
+        <div class="notice-confetti-layer" aria-hidden="true">
+          <span v-for="piece in confetti" :key="`confetti-${piece.id}`" class="notice-confetti" :style="piece.style" />
+        </div>
       </div>
     </Transition>
   </Teleport>
@@ -82,12 +153,30 @@ onBeforeUnmount(() => {
   display: grid;
   place-items: center;
   padding: 24px;
+  overflow: hidden;
   background: rgba(4, 5, 9, 0.62);
   backdrop-filter: blur(8px) saturate(1.1);
 }
 
+.notice-fx,
+.notice-confetti-layer {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.notice-fx {
+  z-index: 0;
+}
+
+.notice-confetti-layer {
+  z-index: 2;
+}
+
 .notice {
   position: relative;
+  z-index: 1;
   width: min(470px, 100%);
   padding: 28px 30px 22px;
   border: 1px solid var(--line-strong);
@@ -98,6 +187,18 @@ onBeforeUnmount(() => {
   box-shadow:
     0 40px 90px rgba(0, 0, 0, 0.66),
     inset 0 1px 0 rgba(255, 255, 255, 0.04);
+}
+
+.notice--birthday {
+  border-color: color-mix(in srgb, var(--brass) 44%, transparent);
+  background:
+    radial-gradient(120% 90% at 12% -10%, color-mix(in srgb, #ffb35c 20%, transparent), transparent 58%),
+    radial-gradient(90% 80% at 105% 115%, color-mix(in srgb, #ff7aa8 14%, transparent), transparent 62%),
+    #0c0e14;
+  box-shadow:
+    0 40px 90px rgba(0, 0, 0, 0.66),
+    0 0 72px color-mix(in srgb, #ffb35c 14%, transparent),
+    inset 0 1px 0 rgba(255, 255, 255, 0.06);
 }
 
 .notice-close {
@@ -148,34 +249,31 @@ onBeforeUnmount(() => {
   line-height: 1.78;
 }
 
-.notice-text-tail {
-  margin-bottom: 0;
+.notice-greeting {
   display: flex;
-  flex-wrap: wrap;
-  gap: 4px;
+  gap: 12px;
   align-items: center;
+  margin: 2px 0 0;
+  font-size: 17px;
+  font-weight: 600;
+  line-height: 1.65;
 }
 
-.notice-chip {
-  display: inline-flex;
-  gap: 7px;
-  align-items: center;
-  padding: 2px 9px;
-  border: 1px solid color-mix(in srgb, var(--brass) 32%, transparent);
-  border-radius: 999px;
-  background: color-mix(in srgb, var(--brass) 9%, transparent);
-  color: var(--brass);
-  font-size: 12.5px;
-  line-height: 1.5;
-  white-space: nowrap;
+.notice-greeting-emoji {
+  flex: none;
+  font-size: 26px;
+  line-height: 1;
+  filter: drop-shadow(0 0 10px color-mix(in srgb, #ffc46b 55%, transparent));
+  animation: notice-cake-bounce 1.8s ease-in-out infinite;
 }
 
-.notice-chip-dot {
-  width: 5px;
-  height: 5px;
-  border-radius: 50%;
-  background: var(--brass);
-  box-shadow: 0 0 8px color-mix(in srgb, var(--brass) 70%, transparent);
+.notice-greeting-text {
+  background: linear-gradient(100deg, #ffe9bd, #ffc46b 32%, #ff9bc4 58%, #ffe9bd 82%);
+  background-size: 220% auto;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  animation: notice-greeting-shine 4.5s linear infinite;
 }
 
 .notice-foot {
@@ -218,6 +316,190 @@ onBeforeUnmount(() => {
   color: #fff8e6;
 }
 
+/* ------------------------------ 生日动效层 ------------------------------ */
+
+.notice-balloon {
+  position: absolute;
+  bottom: -150px;
+  left: var(--x, 50%);
+  width: var(--size, 34px);
+  height: calc(var(--size, 34px) * 1.22);
+  border-radius: 50% 50% 46% 46% / 58% 58% 42% 42%;
+  background:
+    radial-gradient(circle at 32% 26%, rgba(255, 255, 255, 0.62), transparent 38%),
+    var(--color, #ff8fa3);
+  opacity: 0;
+  filter: drop-shadow(0 8px 16px rgba(0, 0, 0, 0.35));
+  animation: notice-balloon-rise var(--dur, 12s) linear var(--delay, 0s) infinite;
+  will-change: transform, opacity;
+}
+
+.notice-balloon::before {
+  content: "";
+  position: absolute;
+  bottom: -4px;
+  left: 50%;
+  width: 6px;
+  height: 7px;
+  border-radius: 50% 50% 50% 50% / 60% 60% 40% 40%;
+  background: var(--color, #ff8fa3);
+  transform: translateX(-50%);
+}
+
+.notice-balloon::after {
+  content: "";
+  position: absolute;
+  top: 100%;
+  left: 50%;
+  width: 1px;
+  height: 46px;
+  background: linear-gradient(to bottom, rgba(255, 255, 255, 0.45), rgba(255, 255, 255, 0));
+}
+
+.notice-confetti {
+  position: absolute;
+  top: -16vh;
+  opacity: 0;
+  animation: notice-confetti-fall var(--dur, 4.5s) linear var(--delay, 0s) 2 both;
+  will-change: transform, opacity;
+}
+
+.notice-firework {
+  position: absolute;
+  width: 0;
+  height: 0;
+  color: var(--color, #ffd166);
+}
+
+.notice-firework i {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 3px;
+  height: 3px;
+  margin: -1.5px;
+  border-radius: 50%;
+  background: currentColor;
+  box-shadow: 0 0 10px 1px currentColor;
+  opacity: 0;
+  transform: rotate(var(--angle, 0deg)) translateY(0) scale(0.3);
+  animation: notice-firework-burst 2.8s ease-out var(--delay, 0s) infinite;
+  will-change: transform, opacity;
+}
+
+.notice-sparkle {
+  position: absolute;
+  border-radius: 50%;
+  background: #fff3c4;
+  box-shadow: 0 0 8px 1px color-mix(in srgb, #ffd166 70%, transparent);
+  opacity: 0;
+  animation: notice-sparkle-twinkle var(--dur, 2.6s) ease-in-out var(--delay, 0s) infinite;
+  will-change: transform, opacity;
+}
+
+@keyframes notice-balloon-rise {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 0, 0) scale(var(--scale, 1));
+  }
+
+  10% {
+    opacity: 0.82;
+  }
+
+  50% {
+    opacity: 0.78;
+    transform: translate3d(18px, -64vh, 0) scale(var(--scale, 1));
+  }
+
+  85% {
+    opacity: 0.7;
+  }
+
+  100% {
+    opacity: 0;
+    transform: translate3d(-12px, -126vh, 0) scale(var(--scale, 1));
+  }
+}
+
+@keyframes notice-confetti-fall {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, -16vh, 0) rotate(0deg);
+  }
+
+  6% {
+    opacity: 1;
+  }
+
+  35% {
+    transform: translate3d(calc(var(--drift, 60px) * 0.55), 34vh, 0) rotate(calc(var(--spin, 1) * 200deg));
+  }
+
+  70% {
+    transform: translate3d(calc(var(--drift, 60px) * -0.35), 78vh, 0) rotate(calc(var(--spin, 1) * 420deg));
+  }
+
+  90% {
+    opacity: 1;
+  }
+
+  100% {
+    opacity: 0;
+    transform: translate3d(calc(var(--drift, 60px) * 0.25), 114vh, 0) rotate(calc(var(--spin, 1) * 620deg));
+  }
+}
+
+@keyframes notice-firework-burst {
+  0% {
+    opacity: 0;
+    transform: rotate(var(--angle, 0deg)) translateY(-4px) scale(0.3);
+  }
+
+  12% {
+    opacity: 1;
+  }
+
+  70% {
+    opacity: 0.85;
+  }
+
+  100% {
+    opacity: 0;
+    transform: rotate(var(--angle, 0deg)) translateY(calc(var(--dist, 84px) * -1)) scale(1.1);
+  }
+}
+
+@keyframes notice-sparkle-twinkle {
+  0%,
+  100% {
+    opacity: 0;
+    transform: scale(0.5);
+  }
+
+  50% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes notice-cake-bounce {
+  0%,
+  100% {
+    transform: translateY(0) rotate(-4deg);
+  }
+
+  50% {
+    transform: translateY(-4px) rotate(4deg);
+  }
+}
+
+@keyframes notice-greeting-shine {
+  to {
+    background-position: -220% center;
+  }
+}
+
 .notice-enter-active {
   transition: opacity 0.2s var(--ease-out);
 }
@@ -252,6 +534,26 @@ onBeforeUnmount(() => {
 
   .notice-text {
     font-size: 13px;
+  }
+
+  .notice-greeting {
+    font-size: 15.5px;
+  }
+
+  .notice-greeting-emoji {
+    font-size: 23px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .notice-fx,
+  .notice-confetti-layer {
+    display: none;
+  }
+
+  .notice-greeting-emoji,
+  .notice-greeting-text {
+    animation: none;
   }
 }
 </style>
