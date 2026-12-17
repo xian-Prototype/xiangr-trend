@@ -143,7 +143,6 @@ function expTooltip(row: any) {
   <div class="tool-page">
     <header class="tool-head">
       <div class="tool-head-main">
-        <span class="tool-eyebrow">{{ t("强化") }} · {{ t("利润排行") }}</span>
         <h1 class="tool-title">{{ t("继承打野工具") }}</h1>
       </div>
     </header>

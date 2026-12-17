@@ -375,7 +375,6 @@ watch(menuVisible, (value) => {
 
     <header class="tool-head">
       <div class="tool-head-main">
-        <span class="tool-eyebrow">{{ t("工具") }} · {{ t("强化计算") }}</span>
         <h1 class="tool-title">
           {{ t("强化计算") }}
         </h1>

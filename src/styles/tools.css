@@ -34,15 +34,6 @@
   min-width: 0;
 }
 
-.tool-eyebrow {
-  font-family: var(--font-mono);
-  font-size: 10px;
-  font-weight: 600;
-  letter-spacing: 0.22em;
-  text-transform: uppercase;
-  color: var(--brass);
-}
-
 .tool-title {
   font-family: var(--font-display);
   font-size: clamp(26px, 3.2vw, 38px);
@@ -51,13 +42,6 @@
   line-height: 1.1;
   letter-spacing: -0.01em;
   color: var(--text);
-}
-
-.tool-desc {
-  max-width: 72ch;
-  font-size: 13px;
-  line-height: 1.65;
-  color: var(--text-2);
 }
 
 .tool-head-actions,

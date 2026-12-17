@@ -159,7 +159,6 @@ function closeTip() {
   <div class="tool-page">
     <header class="tool-head">
       <div class="tool-head-main">
-        <span class="tool-eyebrow">DECOMPOSE</span>
         <h1 class="tool-title">
           {{ t('分解') }}
         </h1>

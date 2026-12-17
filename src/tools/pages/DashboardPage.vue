@@ -224,9 +224,7 @@ function isSorted(prop: string) {
   <div class="tool-page">
     <header class="tool-head">
       <div>
-        <div class="tool-eyebrow">MILKONOMY · DASHBOARD</div>
         <h1 class="tool-title">{{ t("利润排行") }}</h1>
-        <p class="tool-desc">{{ t("市场概览") }} · {{ t("收藏夹") }}</p>
       </div>
       <div class="tool-head-actions dash-head-actions">
         <GameInfo />

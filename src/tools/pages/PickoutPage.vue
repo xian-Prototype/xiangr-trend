@@ -163,7 +163,6 @@ function sellPriceFormat(row: Calculator): string {
   <div class="tool-page">
     <header class="tool-head">
       <div class="tool-head-main">
-        <span class="tool-eyebrow">PICKOUT</span>
         <h1 class="tool-title">
           {{ t('捡漏工具') }}
         </h1>
