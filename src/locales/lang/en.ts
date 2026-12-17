@@ -271,6 +271,9 @@ export default {
   "知道了": "Got it",
   "7天内不再显示": "Don't show for 7 days",
   "右价": "Bid",
+  "被恶意抬价": "Suspicious spike",
+  "被恶意压价": "Suspicious drop",
+  "预估": "Estimated",
 
   // 英灵殿
   "山川铭记着那些不屈的魂灵，他们的传说在牛铃声中回响，诉说着血泪与抗争。": "Mountains and rivers remember those unyielding souls, whose legends echo in the sound of cowbells, telling tales of blood, tears, and resistance.",

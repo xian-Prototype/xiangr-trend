@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { monotonePath } from "@/lib/chart"
+import { useTrans } from "@/locales"
 import { formatAxisTime, formatClock, formatCompact, formatPrice } from "@/lib/format"
 
 export interface ChartPoint {
@@ -27,8 +28,13 @@ const props = defineProps<{
   hourUnit?: string
 }>()
 
+const t = useTrans()
+
 const askVisible = computed(() => props.showAsk !== false)
 const bidVisible = computed(() => props.showBid !== false)
+
+/** 每个图表实例独立的裁剪区域，防止异常报价的线段画到坐标轴外 */
+const clipId = `chart-plot-${Math.random().toString(36).slice(2, 8)}`
 
 const wrap = ref<HTMLDivElement>()
 const width = ref(900)
@@ -70,6 +76,136 @@ const plotB = computed(() => pad.value.top + plotH.value)
 
 const validPoints = computed(() => props.points.filter(point => point.ask > 0 || point.bid > 0))
 
+type SeriesKey = "ask" | "bid"
+
+interface SeriesSample {
+  t: number
+  /** 原始报价，0 表示该时刻没有报价 */
+  raw: number
+  /** 绘图取值：正常点等于原始报价，异常点替换为插值估计 */
+  value: number
+  /** 异常点的估计值，正常点为 null */
+  estimate: number | null
+  /** 异常方向：up 抬价、down 压价、空字符串为正常 */
+  spike: "" | "up" | "down"
+}
+
+/** 与邻居中位数偏离 2.4 倍以上才视为可疑报价 */
+const SPIKE_LOG_RATIO = Math.log(2.4)
+/** 取样窗口：前后各 4 个点，连续异常时也不会互相抬高基准 */
+const SPIKE_WINDOW = 4
+
+function median(list: number[]) {
+  if (list.length === 0) {
+    return 0
+  }
+  const sorted = [...list].sort((a, b) => a - b)
+  const mid = sorted.length >> 1
+  return sorted.length % 2 ? sorted[mid]! : (sorted[mid - 1]! + sorted[mid]!) / 2
+}
+
+/**
+ * 识别被人为抬价或压价的孤立报价：先取前后邻居的中位数作为基准，
+ * 偏离超过 2.4 倍、且超出该序列自身波动（MAD）6 倍时判定为脏数据。
+ */
+function detectSpikes(samples: SeriesSample[], indexes: number[]) {
+  const spikes = new Set<number>()
+  if (indexes.length < 5) {
+    return spikes
+  }
+  const logs = new Map<number, number>()
+  indexes.forEach((index, position) => {
+    if (position === 0 || position === indexes.length - 1) {
+      return
+    }
+    const neighbors: number[] = []
+    for (let offset = 1; offset <= SPIKE_WINDOW; offset++) {
+      const before = indexes[position - offset]
+      const after = indexes[position + offset]
+      if (before !== undefined) {
+        neighbors.push(samples[before]!.raw)
+      }
+      if (after !== undefined) {
+        neighbors.push(samples[after]!.raw)
+      }
+    }
+    const reference = median(neighbors)
+    if (reference <= 0) {
+      return
+    }
+    logs.set(index, Math.log(samples[index]!.raw / reference))
+  })
+  const deviations = [...logs.values()]
+  if (deviations.length < 3) {
+    return spikes
+  }
+  const center = median(deviations)
+  const noise = median(deviations.map(value => Math.abs(value - center)))
+  const threshold = Math.max(SPIKE_LOG_RATIO, noise * 6)
+  logs.forEach((value, index) => {
+    if (Math.abs(value - center) >= threshold) {
+      spikes.add(index)
+    }
+  })
+  return spikes
+}
+
+/** 异常点用前后最近的可信点做时间加权线性插值，连续异常一并修正 */
+function analyzeSeries(key: SeriesKey): SeriesSample[] {
+  const samples: SeriesSample[] = validPoints.value.map((point) => {
+    const raw = point[key] > 0 ? point[key] : 0
+    return { t: point.t, raw, value: raw, estimate: null, spike: "" }
+  })
+  const indexes: number[] = []
+  samples.forEach((sample, index) => {
+    if (sample.raw > 0) {
+      indexes.push(index)
+    }
+  })
+  const spikes = detectSpikes(samples, indexes)
+  spikes.forEach((index) => {
+    const position = indexes.indexOf(index)
+    let prev: number | undefined
+    for (let cursor = position - 1; cursor >= 0; cursor--) {
+      if (!spikes.has(indexes[cursor]!)) {
+        prev = indexes[cursor]
+        break
+      }
+    }
+    let next: number | undefined
+    for (let cursor = position + 1; cursor < indexes.length; cursor++) {
+      if (!spikes.has(indexes[cursor]!)) {
+        next = indexes[cursor]
+        break
+      }
+    }
+    // 首尾没有两侧参照，无法估计，保留原始报价
+    if (prev === undefined || next === undefined) {
+      return
+    }
+    const left = samples[prev]!
+    const right = samples[next]!
+    const span = right.t - left.t
+    const ratio = span > 0 ? (samples[index]!.t - left.t) / span : 0.5
+    const estimate = left.raw + (right.raw - left.raw) * Math.min(Math.max(ratio, 0), 1)
+    const sample = samples[index]!
+    if (Math.abs(sample.raw - estimate) < 1e-6) {
+      return
+    }
+    sample.estimate = estimate
+    sample.value = estimate
+    sample.spike = sample.raw > estimate ? "up" : "down"
+  })
+  return samples
+}
+
+const askSamples = computed(() => analyzeSeries("ask"))
+const bidSamples = computed(() => analyzeSeries("bid"))
+
+function seriesSamples(key: SeriesKey) {
+  return key === "ask" ? askSamples.value : bidSamples.value
+}
+
 const valuePoints = computed(() =>
   (props.values ?? [])
     .filter(point => point.value > 0)
@@ -91,17 +227,16 @@ const timeRange = computed(() => {
 })
 
 const priceRange = computed(() => {
-  const prices = validPoints.value
-    .flatMap(point => [
-      ...(askVisible.value ? [point.ask] : []),
-      ...(bidVisible.value ? [point.bid] : [])
-    ])
+  // 用修正后的取值参与缩放，避免个别异常报价把真实波动压成一条直线
+  const prices = (askVisible.value ? askSamples.value : [])
+    .concat(bidVisible.value ? bidSamples.value : [])
+    .map(sample => sample.value)
     .filter(value => value > 0)
   const references = valuePoints.value.map(point => point.value)
   let values = [...prices, ...references]
   if (values.length === 0) {
     // 全部曲线隐藏时退回全部价格，保证坐标轴仍可用
-    values = validPoints.value.flatMap(point => [point.ask, point.bid]).filter(value => value > 0)
+    values = [...askSamples.value, ...bidSamples.value].map(sample => sample.value).filter(value => value > 0)
   }
   if (values.length === 0) {
     return { min: 0, max: 1 }
@@ -127,8 +262,8 @@ interface SeriesSegment {
   area: string
 }
 
-/** 断点（无报价）处断开，每段单独平滑 */
-function buildSeries(key: "ask" | "bid"): SeriesSegment[] {
+/** 断点（无报价）处断开，每段单独平滑；异常点使用插值后的估计值 */
+function buildSeries(key: SeriesKey): SeriesSegment[] {
   const segments: SeriesSegment[] = []
   let run: { x: number, y: number }[] = []
 
@@ -145,10 +280,9 @@ function buildSeries(key: "ask" | "bid"): SeriesSegment[] {
     run = []
   }
 
-  for (const point of validPoints.value) {
-    const value = point[key]
-    if (value > 0) {
-      run.push({ x: scaleX(point.t), y: scaleY(value) })
+  for (const sample of seriesSamples(key)) {
+    if (sample.raw > 0) {
+      run.push({ x: scaleX(sample.t), y: scaleY(sample.value) })
     } else {
       flush()
     }
@@ -157,8 +291,49 @@ function buildSeries(key: "ask" | "bid"): SeriesSegment[] {
   return segments
 }
 
+/** 异常点的原始走向：前后各连一段虚线，只留淡痕提示真实报价曾偏离 */
+function buildSpikes(key: SeriesKey): string[] {
+  const samples = seriesSamples(key)
+  const paths: string[] = []
+  let index = 0
+  while (index < samples.length) {
+    if (samples[index]!.spike === "") {
+      index++
+      continue
+    }
+    let end = index
+    while (end + 1 < samples.length && samples[end + 1]!.spike !== "") {
+      end++
+    }
+    const points: { x: number, y: number }[] = []
+    const left = samples[index - 1]
+    if (left && left.raw > 0) {
+      points.push({ x: scaleX(left.t), y: scaleY(left.raw) })
+    }
+    for (let cursor = index; cursor <= end; cursor++) {
+      const sample = samples[cursor]!
+      if (sample.raw > 0) {
+        points.push({ x: scaleX(sample.t), y: scaleY(sample.raw) })
+      }
+    }
+    const right = samples[end + 1]
+    if (right && right.raw > 0) {
+      points.push({ x: scaleX(right.t), y: scaleY(right.raw) })
+    }
+    if (points.length > 1) {
+      paths.push(points
+        .map((point, position) => `${position === 0 ? "M" : "L"}${point.x.toFixed(2)} ${point.y.toFixed(2)}`)
+        .join(""))
+    }
+    index = end + 1
+  }
+  return paths
+}
+
 const askSegments = computed(() => (askVisible.value ? buildSeries("ask") : []))
 const bidSegments = computed(() => (bidVisible.value ? buildSeries("bid") : []))
+const askSpikes = computed(() => (askVisible.value ? buildSpikes("ask") : []))
+const bidSpikes = computed(() => (bidVisible.value ? buildSpikes("bid") : []))
 
 /** 参考市值线：按天取点，用直线连接，不做平滑以免伪造趋势 */
 const valuePath = computed(() => {
@@ -272,11 +447,69 @@ function valueAt(t: number): number | null {
 
 const activeValue = computed(() => (active.value ? valueAt(active.value.t) : null))
 
-const TOOLTIP_W = 172
-const TOOLTIP_H = computed(() => {
-  const rows = (askVisible.value ? 1 : 0) + (bidVisible.value ? 1 : 0) + (activeValue.value === null ? 0 : 1)
-  return 42 + rows * 18
+/** 当前时刻的两条报价（含异常点的修正信息），索引与 validPoints 对齐 */
+const activeAsk = computed(() => (askVisible.value ? askSamples.value[activeIndex.value] : undefined))
+const activeBid = computed(() => (bidVisible.value ? bidSamples.value[activeIndex.value] : undefined))
+
+interface TooltipRow {
+  id: string
+  label: string
+  value: string
+  tone: "ask" | "bid" | "value"
+  suspect: boolean
+}
+
+/** 被抬价/压价的时刻同时给出原始报价与预估报价 */
+const tooltipRows = computed<TooltipRow[]>(() => {
+  const rows: TooltipRow[] = []
+  const push = (key: SeriesKey, label: string, tone: "ask" | "bid") => {
+    const sample = seriesSamples(key)[activeIndex.value]
+    if (!sample) {
+      return
+    }
+    if (sample.raw <= 0) {
+      rows.push({ id: `${tone}-empty`, label, value: "—", tone, suspect: false })
+      return
+    }
+    if (sample.spike !== "") {
+      rows.push({
+        id: `${tone}-raw`,
+        label: `${label}（${t(sample.spike === "up" ? "被恶意抬价" : "被恶意压价")}）`,
+        value: `${props.currency}${formatPrice(sample.raw)}`,
+        tone,
+        suspect: true
+      })
+      rows.push({
+        id: `${tone}-estimate`,
+        label: `${label}（${t("预估")}）`,
+        value: `${props.currency}${formatPrice(sample.value)}`,
+        tone,
+        suspect: false
+      })
+      return
+    }
+    rows.push({ id: `${tone}-value`, label, value: `${props.currency}${formatPrice(sample.raw)}`, tone, suspect: false })
+  }
+  if (askVisible.value) {
+    push("ask", props.askLabel, "ask")
+  }
+  if (bidVisible.value) {
+    push("bid", props.bidLabel, "bid")
+  }
+  if (activeValue.value !== null) {
+    rows.push({
+      id: "reference",
+      label: props.valueLabel ?? t("参考值"),
+      value: `${props.currency}${formatPrice(activeValue.value)}`,
+      tone: "value",
+      suspect: false
+    })
+  }
+  return rows
 })
+
+const TOOLTIP_W = computed(() => (tooltipRows.value.some(row => row.suspect) ? 216 : 172))
+const TOOLTIP_H = computed(() => 42 + tooltipRows.value.length * 18)
 const TOOLTIP_GAP = 14
 
 /** 浮层横向避开竖线；纵向跟随鼠标，只在绘图区内做夹取 */
@@ -285,16 +518,19 @@ const tooltipStyle = computed(() => {
   if (!point) {
     return {}
   }
+  const tipWidth = TOOLTIP_W.value
   const x = scaleX(point.t)
-  const ys = [point.ask, point.bid, activeValue.value ?? 0].filter(value => value > 0).map(value => scaleY(value))
+  const ys = [activeAsk.value?.value ?? 0, activeBid.value?.value ?? 0, activeValue.value ?? 0]
+    .filter(value => value > 0)
+    .map(value => scaleY(value))
   const centerY = ys.length
     ? ys.reduce((sum, value) => sum + value, 0) / ys.length
     : (plotT.value + plotB.value) / 2
   const anchorY = pointerY.value >= 0 ? pointerY.value : centerY
   const top = anchorY - TOOLTIP_H.value / 2
 
-  const fitsRight = x + TOOLTIP_GAP + TOOLTIP_W <= plotR.value
-  const fitsLeft = x - TOOLTIP_GAP - TOOLTIP_W >= plotL.value
+  const fitsRight = x + TOOLTIP_GAP + tipWidth <= plotR.value
+  const fitsLeft = x - TOOLTIP_GAP - tipWidth >= plotL.value
   const placeLeft = fitsRight ? false : (fitsLeft || x - plotL.value > plotR.value - x)
   const left = placeLeft ? x - TOOLTIP_GAP : x + TOOLTIP_GAP
 
@@ -303,7 +539,8 @@ const tooltipStyle = computed(() => {
 
   return {
     top: `${Math.round(Math.min(Math.max(top, minTop), maxTop))}px`,
-    left: `${Math.round(Math.min(Math.max(left, 0), width.value - TOOLTIP_W))}px`,
+    left: `${Math.round(Math.min(Math.max(left, 0), width.value - tipWidth))}px`,
+    width: `${tipWidth}px`,
     transform: placeLeft ? "translateX(-100%) scale(1)" : "scale(1)"
   }
 })
@@ -333,6 +570,9 @@ function axisTagY(value: number) {
           <stop offset="0%" class="stop-bid" stop-opacity="0.16" />
           <stop offset="100%" class="stop-bid" stop-opacity="0" />
         </linearGradient>
+        <clipPath :id="clipId">
+          <rect :x="plotL" :y="plotT" :width="plotW" :height="plotH" />
+        </clipPath>
       </defs>
 
       <!-- 横向网格与价格刻度 -->
@@ -356,7 +596,7 @@ function axisTagY(value: number) {
       </g>
 
       <!-- 面积 -->
-      <g :key="`area-${seriesKey}`" class="areas">
+      <g :key="`area-${seriesKey}`" class="areas" :clip-path="`url(#${clipId})`">
         <path
           v-for="(segment, index) in askSegments"
           :key="`ask-area-${index}`"
@@ -376,7 +616,7 @@ function axisTagY(value: number) {
       </g>
 
       <!-- 折线 -->
-      <g :key="`line-${seriesKey}`" class="lines">
+      <g :key="`line-${seriesKey}`" class="lines" :clip-path="`url(#${clipId})`">
         <path
           v-for="(segment, index) in askSegments"
           :key="`ask-${index}`"
@@ -392,6 +632,22 @@ function axisTagY(value: number) {
           pathLength="1"
           class="line line-bid"
           :style="{ animationDelay: `${120 + index * 60}ms` }"
+        />
+      </g>
+
+      <!-- 被抬价/压价的原始走向：淡色虚线，超出部分被裁掉 -->
+      <g class="spikes" :clip-path="`url(#${clipId})`">
+        <path
+          v-for="(segment, index) in askSpikes"
+          :key="`ask-spike-${index}`"
+          :d="segment"
+          class="spike-line spike-line-ask"
+        />
+        <path
+          v-for="(segment, index) in bidSpikes"
+          :key="`bid-spike-${index}`"
+          :d="segment"
+          class="spike-line spike-line-bid"
         />
       </g>
 
@@ -414,23 +670,23 @@ function axisTagY(value: number) {
           :y2="plotB"
           class="crosshair"
         />
-        <g v-if="askVisible && active.ask > 0">
-          <circle :cx="scaleX(active.t)" :cy="scaleY(active.ask)" r="10" class="halo halo-ask" />
-          <circle :cx="scaleX(active.t)" :cy="scaleY(active.ask)" r="3.6" class="dot dot-ask" />
+        <g v-if="activeAsk && activeAsk.raw > 0">
+          <circle :cx="scaleX(active.t)" :cy="scaleY(activeAsk.value)" r="10" class="halo halo-ask" />
+          <circle :cx="scaleX(active.t)" :cy="scaleY(activeAsk.value)" r="3.6" class="dot dot-ask" />
           <g class="axis-tag">
-            <rect :x="plotR + 6" :y="axisTagY(active.ask) - 9" :width="narrow ? 36 : 52" height="18" rx="9" class="tag-bg tag-ask" />
-            <text :x="plotR + 6 + (narrow ? 18 : 26)" :y="axisTagY(active.ask) + 3.5" text-anchor="middle" class="tag-text">
-              {{ formatCompact(active.ask) }}
+            <rect :x="plotR + 6" :y="axisTagY(activeAsk.value) - 9" :width="narrow ? 36 : 52" height="18" rx="9" class="tag-bg tag-ask" />
+            <text :x="plotR + 6 + (narrow ? 18 : 26)" :y="axisTagY(activeAsk.value) + 3.5" text-anchor="middle" class="tag-text">
+              {{ formatCompact(activeAsk.value) }}
             </text>
           </g>
         </g>
-        <g v-if="bidVisible && active.bid > 0">
-          <circle :cx="scaleX(active.t)" :cy="scaleY(active.bid)" r="10" class="halo halo-bid" />
-          <circle :cx="scaleX(active.t)" :cy="scaleY(active.bid)" r="3.6" class="dot dot-bid" />
+        <g v-if="activeBid && activeBid.raw > 0">
+          <circle :cx="scaleX(active.t)" :cy="scaleY(activeBid.value)" r="10" class="halo halo-bid" />
+          <circle :cx="scaleX(active.t)" :cy="scaleY(activeBid.value)" r="3.6" class="dot dot-bid" />
           <g class="axis-tag">
-            <rect :x="plotR + 6" :y="axisTagY(active.bid) - 9" :width="narrow ? 36 : 52" height="18" rx="9" class="tag-bg tag-bid" />
-            <text :x="plotR + 6 + (narrow ? 18 : 26)" :y="axisTagY(active.bid) + 3.5" text-anchor="middle" class="tag-text">
-              {{ formatCompact(active.bid) }}
+            <rect :x="plotR + 6" :y="axisTagY(activeBid.value) - 9" :width="narrow ? 36 : 52" height="18" rx="9" class="tag-bg tag-bid" />
+            <text :x="plotR + 6 + (narrow ? 18 : 26)" :y="axisTagY(activeBid.value) + 3.5" text-anchor="middle" class="tag-text">
+              {{ formatCompact(activeBid.value) }}
             </text>
           </g>
         </g>
@@ -449,26 +705,10 @@ function axisTagY(value: number) {
         <p class="tooltip-time num">
           {{ formatClock(active.t, timeZone) }}
         </p>
-        <div v-if="askVisible" class="tooltip-row">
-          <span class="swatch swatch-ask" />
-          <span class="tooltip-label">{{ askLabel }}</span>
-          <span class="tooltip-value num">
-            {{ active.ask > 0 ? `${currency}${formatPrice(active.ask)}` : "—" }}
-          </span>
-        </div>
-        <div v-if="bidVisible" class="tooltip-row">
-          <span class="swatch swatch-bid" />
-          <span class="tooltip-label">{{ bidLabel }}</span>
-          <span class="tooltip-value num">
-            {{ active.bid > 0 ? `${currency}${formatPrice(active.bid)}` : "—" }}
-          </span>
-        </div>
-        <div v-if="activeValue !== null" class="tooltip-row">
-          <span class="swatch swatch-value" />
-          <span class="tooltip-label">{{ valueLabel ?? "参考值" }}</span>
-          <span class="tooltip-value num">
-            {{ `${currency}${formatPrice(activeValue)}` }}
-          </span>
+        <div v-for="row in tooltipRows" :key="row.id" class="tooltip-row" :class="{ 'is-suspect': row.suspect }">
+          <span class="swatch" :class="[`swatch-${row.tone}`, { 'is-suspect': row.suspect }]" />
+          <span class="tooltip-label">{{ row.label }}</span>
+          <span class="tooltip-value num">{{ row.value }}</span>
         </div>
       </div>
     </Transition>
@@ -558,6 +798,23 @@ function axisTagY(value: number) {
 }
 
 .line-bid {
+  stroke: var(--bid);
+}
+
+.spike-line {
+  fill: none;
+  stroke-width: 1.2;
+  stroke-dasharray: 3 3;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  opacity: 0.34;
+}
+
+.spike-line-ask {
+  stroke: var(--ask);
+}
+
+.spike-line-bid {
   stroke: var(--bid);
 }
 
@@ -686,6 +943,27 @@ function axisTagY(value: number) {
 .swatch-value {
   background: var(--brass);
   box-shadow: 0 0 8px color-mix(in srgb, var(--brass) 60%, transparent);
+}
+
+/* 存疑报价：空心虚线圆点，数值淡化 */
+.swatch.is-suspect {
+  background: transparent;
+  box-shadow: none;
+  border: 1px dashed currentColor;
+  opacity: 0.8;
+}
+
+.swatch-ask.is-suspect {
+  border-color: var(--ask);
+}
+
+.swatch-bid.is-suspect {
+  border-color: var(--bid);
+}
+
+.tooltip-row.is-suspect .tooltip-label,
+.tooltip-row.is-suspect .tooltip-value {
+  color: var(--text-3);
 }
 
 .tooltip-label {
