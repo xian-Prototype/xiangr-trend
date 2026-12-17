@@ -43,7 +43,7 @@ const h = computed(() => props.size ?? props.height ?? 28)
   display: inline-block;
   flex: none;
   border-radius: 50%;
-  background: rgba(255, 255, 255, 0.12);
+  background: color-mix(in srgb, var(--text) 12%, transparent);
   vertical-align: middle;
 }
 </style>

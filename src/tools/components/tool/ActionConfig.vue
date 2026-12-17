@@ -564,8 +564,8 @@ function formatEquipmentType(type: string) {
   padding: 5px 0;
   border: 1px solid var(--line-strong);
   border-radius: 9px;
-  background: #12151c;
-  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.55);
+  background: var(--surface-3);
+  box-shadow: var(--shadow-2);
   list-style: none;
   font-size: 12px;
   color: var(--text-2);
@@ -600,10 +600,10 @@ function formatEquipmentType(type: string) {
   left: 1px;
   text-align: right;
   text-shadow:
-    -1px 0 #131419,
-    0 1px #131419,
-    1px 0 #131419,
-    0 -1px #131419;
+    -1px 0 var(--surface-3),
+    0 1px var(--surface-3),
+    1px 0 var(--surface-3),
+    0 -1px var(--surface-3);
 }
 
 .config-layout {
@@ -698,7 +698,7 @@ function formatEquipmentType(type: string) {
   padding: 0;
   border: 1px solid var(--line);
   border-radius: 9px;
-  background: rgba(0, 0, 0, 0.24);
+  background: var(--sunken);
   opacity: 0.62;
   transition: border-color 0.18s ease, background 0.18s ease, opacity 0.18s ease;
 }

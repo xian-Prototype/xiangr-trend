@@ -600,12 +600,12 @@ const onPriceStatusChange = usePriceStatus("junglest-price-status")
   display: grid;
   place-items: center;
   border-radius: var(--radius-md);
-  background: rgba(10, 12, 17, 0.55);
+  background: var(--veil);
   backdrop-filter: blur(1px);
 }
 
 .rank-overlay.is-empty {
-  background: rgba(10, 12, 17, 0.86);
+  background: var(--veil-strong);
   color: var(--text-2);
   font-size: 13px;
 }

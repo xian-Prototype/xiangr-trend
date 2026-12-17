@@ -778,7 +778,7 @@ function axisTagY(value: number) {
 }
 
 .grid-x line {
-  stroke: rgba(255, 255, 255, 0.035);
+  stroke: color-mix(in srgb, var(--text) 3.5%, transparent);
   stroke-width: 1;
 }
 
@@ -879,12 +879,12 @@ function axisTagY(value: number) {
 
 .dot-value {
   fill: var(--brass);
-  stroke: color-mix(in srgb, var(--brass) 30%, #0b0d12);
+  stroke: color-mix(in srgb, var(--brass) 30%, var(--bg));
   stroke-width: 1;
 }
 
 .crosshair {
-  stroke: rgba(255, 255, 255, 0.24);
+  stroke: color-mix(in srgb, var(--text) 24%, transparent);
   stroke-width: 1;
   stroke-dasharray: 3 4;
 }
@@ -914,12 +914,12 @@ function axisTagY(value: number) {
 }
 
 .tag-ask {
-  fill: color-mix(in srgb, var(--ask) 14%, #0b0d12);
+  fill: color-mix(in srgb, var(--ask) 14%, var(--bg));
   stroke: color-mix(in srgb, var(--ask) 38%, transparent);
 }
 
 .tag-bid {
-  fill: color-mix(in srgb, var(--bid) 12%, #0b0d12);
+  fill: color-mix(in srgb, var(--bid) 12%, var(--bg));
   stroke: color-mix(in srgb, var(--bid) 34%, transparent);
 }
 
@@ -936,8 +936,8 @@ function axisTagY(value: number) {
   padding: 10px 12px 11px;
   border: 1px solid var(--line-strong);
   border-radius: 12px;
-  background: color-mix(in srgb, #0b0d12 88%, transparent);
-  box-shadow: 0 18px 44px rgba(0, 0, 0, 0.55);
+  background: color-mix(in srgb, var(--surface) 92%, transparent);
+  box-shadow: var(--shadow-2);
   backdrop-filter: blur(14px) saturate(1.2);
   pointer-events: none;
   white-space: nowrap;

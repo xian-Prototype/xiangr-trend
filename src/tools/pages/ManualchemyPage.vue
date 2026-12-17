@@ -414,7 +414,7 @@ function expListOf(row: Calculator): Array<{ action: string; expPHFormat: string
   display: grid;
   place-items: center;
   border-radius: var(--radius-md);
-  background: rgba(8, 10, 14, 0.62);
+  background: var(--veil);
   backdrop-filter: blur(2px);
 }
 
@@ -474,8 +474,8 @@ function expListOf(row: Calculator): Array<{ action: string; expPHFormat: string
   padding: 9px 11px;
   border: 1px solid var(--line-strong);
   border-radius: 10px;
-  background: #10131a;
-  box-shadow: 0 14px 40px rgba(0, 0, 0, 0.5);
+  background: var(--surface-2);
+  box-shadow: var(--shadow-2);
   color: var(--text-2);
   font-family: var(--font-ui);
   font-size: 12px;

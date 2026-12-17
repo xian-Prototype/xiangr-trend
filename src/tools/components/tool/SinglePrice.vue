@@ -185,10 +185,10 @@ const { t } = useI18n()
   padding: 14px;
   border: 1px solid var(--line-strong);
   border-radius: var(--radius-md);
-  background: #12151c;
+  background: var(--surface-3);
   box-shadow:
-    0 22px 48px rgba(0, 0, 0, 0.55),
-    0 0 0 1px rgba(255, 255, 255, 0.02) inset;
+    var(--shadow-2),
+    0 0 0 1px color-mix(in srgb, var(--text) 2%, transparent) inset;
   color: var(--text);
 }
 
@@ -230,7 +230,7 @@ const { t } = useI18n()
   height: 18px;
   border: 1px solid var(--line-strong);
   border-radius: 999px;
-  background: rgba(0, 0, 0, 0.32);
+  background: var(--sunken);
   transition: background 0.18s ease, border-color 0.18s ease;
 }
 

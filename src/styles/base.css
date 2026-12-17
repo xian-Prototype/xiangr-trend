@@ -26,6 +26,7 @@ body {
   -moz-osx-font-smoothing: grayscale;
   text-rendering: optimizeLegibility;
   overflow-x: hidden;
+  transition: background-color 0.28s var(--ease), color 0.28s var(--ease);
 }
 
 #app {
@@ -80,7 +81,7 @@ svg {
 
 ::selection {
   background: color-mix(in srgb, var(--brass) 32%, transparent);
-  color: #fff;
+  color: var(--text);
 }
 
 :focus-visible {
@@ -91,7 +92,7 @@ svg {
 /* 细滚动条 */
 * {
   scrollbar-width: thin;
-  scrollbar-color: rgba(255, 255, 255, 0.16) transparent;
+  scrollbar-color: color-mix(in srgb, var(--text) 16%, transparent) transparent;
 }
 
 *::-webkit-scrollbar {
@@ -102,7 +103,7 @@ svg {
 *::-webkit-scrollbar-thumb {
   border: 2px solid transparent;
   border-radius: 8px;
-  background: rgba(255, 255, 255, 0.16);
+  background: color-mix(in srgb, var(--text) 16%, transparent);
   background-clip: content-box;
 }
 

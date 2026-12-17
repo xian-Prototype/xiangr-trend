@@ -15,6 +15,7 @@ import { fetchMarket, loadCatalog, readMarketCache } from "@/lib/catalog"
 import { formatChange, formatClock, formatMoney } from "@/lib/format"
 import { getItemHistory, getItemValues, isHistoryEnabled } from "@/lib/history"
 import { readJSON, writeJSON } from "@/lib/storage"
+import { setTheme, themeMode } from "@/lib/theme"
 import ToolDrawer from "@/tools/components/ToolDrawer.vue"
 import ToastHost from "@/tools/components/ToastHost.vue"
 import { dataReady, dataStatus, retryDataSync } from "@/tools/boot"
@@ -62,6 +63,14 @@ function changeLang(value: string) {
   }
   setLang(value)
 }
+
+/* ---------------------------------- 主题 ---------------------------------- */
+
+const THEME_OPTIONS = [
+  { value: "light", label: "浅色" },
+  { value: "dark", label: "深色" },
+  { value: "system", label: "跟随系统" }
+] as const
 
 /* ---------------------------------- 时区 ---------------------------------- */
 
@@ -602,6 +611,33 @@ watch(isTrend, (trend) => {
           <template #default="{ close }">
             <div class="settings">
               <p class="micro settings-title">
+                {{ t("主题") }}
+              </p>
+              <div class="theme-seg" role="group" :aria-label="t('主题')">
+                <button
+                  v-for="option in THEME_OPTIONS"
+                  :key="option.value"
+                  type="button"
+                  class="theme-opt"
+                  :class="{ 'is-active': themeMode === option.value }"
+                  @click="setTheme(option.value)"
+                >
+                  <svg v-if="option.value === 'light'" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7">
+                    <circle cx="12" cy="12" r="4.2" />
+                    <path d="M12 3v2.2M12 18.8V21M3 12h2.2M18.8 12H21M5.6 5.6l1.6 1.6M16.8 16.8l1.6 1.6M18.4 5.6l-1.6 1.6M7.2 16.8l-1.6 1.6" stroke-linecap="round" />
+                  </svg>
+                  <svg v-else-if="option.value === 'dark'" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7">
+                    <path d="M20 14.2A8.2 8.2 0 1 1 9.8 4a6.6 6.6 0 0 0 10.2 10.2Z" stroke-linecap="round" stroke-linejoin="round" />
+                  </svg>
+                  <svg v-else width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7">
+                    <rect x="3" y="4.5" width="18" height="12" rx="2" />
+                    <path d="M9 20h6M12 16.5V20" stroke-linecap="round" />
+                  </svg>
+                  <span>{{ t(option.label) }}</span>
+                </button>
+              </div>
+
+              <p class="micro settings-title">
                 {{ t("时区") }}
               </p>
               <ul class="menu-list settings-zones">
@@ -892,7 +928,7 @@ watch(isTrend, (trend) => {
   left: -14vw;
   width: 68vw;
   height: 68vw;
-  background: radial-gradient(circle, rgba(95, 227, 189, 0.11), transparent 62%);
+  background: radial-gradient(circle, var(--glow-ask), transparent 62%);
 }
 
 .glow-b {
@@ -900,15 +936,15 @@ watch(isTrend, (trend) => {
   bottom: -30vh;
   width: 62vw;
   height: 62vw;
-  background: radial-gradient(circle, rgba(227, 193, 136, 0.1), transparent 64%);
+  background: radial-gradient(circle, var(--glow-brass), transparent 64%);
 }
 
 .mesh {
   position: absolute;
   inset: 0;
   background-image:
-    linear-gradient(to right, rgba(255, 255, 255, 0.026) 1px, transparent 1px),
-    linear-gradient(to bottom, rgba(255, 255, 255, 0.026) 1px, transparent 1px);
+    linear-gradient(to right, var(--mesh-line) 1px, transparent 1px),
+    linear-gradient(to bottom, var(--mesh-line) 1px, transparent 1px);
   background-size: 88px 88px;
   mask-image: radial-gradient(ellipse 80% 55% at 50% 0%, #000 25%, transparent 76%);
 }
@@ -916,7 +952,7 @@ watch(isTrend, (trend) => {
 .grain {
   position: absolute;
   inset: 0;
-  opacity: 0.28;
+  opacity: var(--grain);
   mix-blend-mode: overlay;
   background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='160' height='160'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='0.82' numOctaves='3' stitchTiles='stitch'/></filter><rect width='160' height='160' filter='url(%23n)' opacity='0.55'/></svg>");
 }
@@ -934,7 +970,7 @@ watch(isTrend, (trend) => {
   height: 62px;
   padding: 0 var(--pad);
   border-bottom: 1px solid var(--line);
-  background: color-mix(in srgb, #07080b 76%, transparent);
+  background: color-mix(in srgb, var(--bg) 76%, transparent);
   backdrop-filter: blur(16px) saturate(1.15);
 }
 
@@ -1036,7 +1072,7 @@ watch(isTrend, (trend) => {
   overflow: hidden;
   border: 1px solid var(--line);
   border-radius: 18px;
-  background: linear-gradient(150deg, rgba(255, 255, 255, 0.052), rgba(255, 255, 255, 0.012));
+  background: linear-gradient(150deg, color-mix(in srgb, var(--text) 5.2%, transparent), color-mix(in srgb, var(--text) 1.2%, transparent));
   text-align: left;
   transition: border-color 0.25s var(--ease), transform 0.25s var(--ease);
 }
@@ -1061,7 +1097,7 @@ watch(isTrend, (trend) => {
 
 .item-icon {
   position: relative;
-  filter: drop-shadow(0 8px 18px rgba(0, 0, 0, 0.6));
+  filter: drop-shadow(var(--shadow-1));
 }
 
 .item-copy {
@@ -1195,9 +1231,9 @@ watch(isTrend, (trend) => {
   border: 1px solid var(--line);
   border-radius: 22px;
   background:
-    linear-gradient(180deg, rgba(255, 255, 255, 0.038), rgba(255, 255, 255, 0.008)),
-    #0a0c11;
-  box-shadow: 0 40px 90px rgba(0, 0, 0, 0.35);
+    linear-gradient(180deg, color-mix(in srgb, var(--text) 3.8%, transparent), color-mix(in srgb, var(--text) 0.8%, transparent)),
+    var(--bg-soft);
+  box-shadow: var(--shadow-3);
   animation: rise 0.8s 0.06s var(--ease-out) both;
 }
 
@@ -1349,7 +1385,7 @@ watch(isTrend, (trend) => {
 }
 
 .legend-toggle:hover {
-  background: rgba(255, 255, 255, 0.06);
+  background: color-mix(in srgb, var(--text) 6%, transparent);
 }
 
 .legend-toggle.is-off {
@@ -1374,7 +1410,7 @@ watch(isTrend, (trend) => {
   padding: 3px;
   border: 1px solid var(--line);
   border-radius: 999px;
-  background: rgba(255, 255, 255, 0.028);
+  background: var(--sunken);
 }
 
 .range-thumb {
@@ -1384,7 +1420,7 @@ watch(isTrend, (trend) => {
   left: 3px;
   width: calc(50% - 3px);
   border-radius: 999px;
-  background: rgba(255, 255, 255, 0.1);
+  background: color-mix(in srgb, var(--text) 10%, transparent);
   transition: transform 0.4s var(--ease-spring);
 }
 
@@ -1468,9 +1504,9 @@ watch(isTrend, (trend) => {
   border-radius: 2px;
   background: linear-gradient(
     90deg,
-    rgba(255, 255, 255, 0.04) 0%,
-    rgba(255, 255, 255, 0.13) 40%,
-    rgba(255, 255, 255, 0.04) 80%
+    color-mix(in srgb, var(--text) 4%, transparent) 0%,
+    color-mix(in srgb, var(--text) 13%, transparent) 40%,
+    color-mix(in srgb, var(--text) 4%, transparent) 80%
   );
   background-size: 220% 100%;
   animation: shimmer 1.5s ease-in-out infinite;
@@ -1505,7 +1541,7 @@ watch(isTrend, (trend) => {
   gap: 10px;
   padding: 15px 20px 17px;
   border-top: 1px solid var(--line);
-  background: rgba(255, 255, 255, 0.012);
+  background: color-mix(in srgb, var(--text) 1.2%, transparent);
 }
 
 .stat {
@@ -1556,7 +1592,7 @@ watch(isTrend, (trend) => {
 }
 
 .menu-item:hover {
-  background: rgba(255, 255, 255, 0.05);
+  background: color-mix(in srgb, var(--text) 5%, transparent);
   color: var(--text);
 }
 
@@ -1570,12 +1606,47 @@ watch(isTrend, (trend) => {
   gap: 8px;
 }
 
+/* 主题三态切换 */
+.theme-seg {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 3px;
+  margin: 0 4px 6px;
+  padding: 4px;
+  border: 1px solid var(--line);
+  border-radius: 11px;
+  background: var(--sunken);
+}
+
+.theme-opt {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  align-items: center;
+  justify-content: center;
+  padding: 8px 2px 7px;
+  border-radius: 8px;
+  color: var(--text-3);
+  font-size: 11px;
+  transition: color 0.18s var(--ease), background 0.18s var(--ease), box-shadow 0.18s var(--ease);
+}
+
+.theme-opt:hover {
+  color: var(--text);
+}
+
+.theme-opt.is-active {
+  background: color-mix(in srgb, var(--brass) 16%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--brass) 38%, transparent);
+  color: var(--brass);
+}
+
 .settings-title {
   padding: 4px 10px 0;
 }
 
 .settings-zones {
-  max-height: 300px;
+  max-height: 236px;
   overflow-y: auto;
 }
 
