@@ -311,7 +311,7 @@ const { t } = useI18n()
   padding: 0;
   border: 1px solid var(--line);
   border-radius: 8px;
-  background: rgba(255, 255, 255, 0.03);
+  background: color-mix(in srgb, var(--text) 3%, transparent);
   color: var(--text-2);
   cursor: pointer;
   transition: color 0.18s var(--ease), background 0.18s var(--ease), border-color 0.18s var(--ease);
@@ -362,7 +362,7 @@ const { t } = useI18n()
   height: 18px;
   border: 1px solid var(--line-strong);
   border-radius: 999px;
-  background: rgba(0, 0, 0, 0.32);
+  background: var(--sunken);
   transition: background 0.18s ease, border-color 0.18s ease;
 }
 
@@ -560,7 +560,7 @@ const { t } = useI18n()
   gap: 8px;
   align-items: center;
   justify-content: center;
-  background: rgba(10, 12, 16, 0.55);
+  background: var(--veil);
   color: var(--text-2);
   font-size: 12px;
   backdrop-filter: blur(1.5px);

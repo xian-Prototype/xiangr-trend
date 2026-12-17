@@ -171,7 +171,7 @@ onBeforeUnmount(() => {
   justify-content: center;
   align-items: flex-start;
   padding: min(12vh, 110px) 16px 24px;
-  background: color-mix(in srgb, #040508 74%, transparent);
+  background: var(--scrim);
   backdrop-filter: blur(10px);
   animation: layer-in 0.22s var(--ease-out);
 }
@@ -193,8 +193,8 @@ onBeforeUnmount(() => {
   overflow: hidden;
   border: 1px solid var(--line-strong);
   border-radius: 18px;
-  background: color-mix(in srgb, #0a0c12 96%, transparent);
-  box-shadow: 0 40px 100px rgba(0, 0, 0, 0.7);
+  background: color-mix(in srgb, var(--surface) 96%, transparent);
+  box-shadow: var(--shadow-3);
   animation: picker-in 0.28s var(--ease-spring);
 }
 
@@ -241,7 +241,7 @@ kbd {
   padding: 2px 6px;
   border: 1px solid var(--line);
   border-radius: 5px;
-  background: rgba(255, 255, 255, 0.04);
+  background: color-mix(in srgb, var(--text) 4%, transparent);
   color: var(--text-3);
   font-family: var(--font-mono);
   font-size: 10px;
@@ -270,7 +270,7 @@ kbd {
 }
 
 .picker-row.is-active {
-  background: rgba(255, 255, 255, 0.066);
+  background: color-mix(in srgb, var(--text) 6.6%, transparent);
 }
 
 .picker-row.is-current .picker-name {
@@ -278,7 +278,7 @@ kbd {
 }
 
 .picker-sprite {
-  filter: drop-shadow(0 2px 6px rgba(0, 0, 0, 0.5));
+  filter: drop-shadow(var(--shadow-1));
 }
 
 .picker-name {

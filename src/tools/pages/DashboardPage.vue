@@ -710,7 +710,7 @@ function isSorted(prop: string) {
   max-width: 100%;
   border: 1px solid var(--line);
   border-radius: var(--radius-md);
-  background: rgba(0, 0, 0, 0.14);
+  background: var(--sunken);
 }
 
 .board-table {
@@ -730,7 +730,7 @@ function isSorted(prop: string) {
   position: sticky;
   left: 0;
   z-index: 1;
-  background: #12151c;
+  background: var(--surface-3);
 }
 
 .board-table thead .sticky-col {
@@ -906,7 +906,7 @@ function isSorted(prop: string) {
   align-items: center;
   justify-content: center;
   border-radius: var(--radius-md);
-  background: rgba(10, 12, 16, 0.55);
+  background: var(--veil);
   color: var(--text-2);
   font-size: 12px;
   backdrop-filter: blur(1.5px);

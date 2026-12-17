@@ -14,8 +14,10 @@ import "@/styles/tools.css"
 
 import App from "@/App.vue"
 import locales from "@/locales"
+import { initTheme } from "@/lib/theme"
 import { pinia } from "@/tools/pinia"
 import { startDataSync } from "@/tools/boot"
 
+initTheme()
 createApp(App).use(pinia).use(locales).mount("#app")
 startDataSync()

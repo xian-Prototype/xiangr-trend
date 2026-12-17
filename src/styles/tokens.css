@@ -11,6 +11,32 @@
   --line: rgba(255, 255, 255, 0.072);
   --line-strong: rgba(255, 255, 255, 0.14);
 
+  /* 实底表面：弹层、抽屉、悬浮面板 */
+  --surface: #0c0e14;
+  --surface-2: #10131a;
+  --surface-3: #12151c;
+
+  /* 内凹：输入框、滑槽、分段底座 */
+  --sunken: rgba(0, 0, 0, 0.28);
+  --sunken-2: rgba(0, 0, 0, 0.42);
+
+  /* 遮罩 */
+  --scrim: color-mix(in srgb, #040508 74%, transparent);
+  /* 覆盖层：加载/空状态盖住表格，颜色取自底色 */
+  --veil: color-mix(in srgb, var(--bg) 64%, transparent);
+  --veil-strong: color-mix(in srgb, var(--bg) 86%, transparent);
+
+  /* 阴影 */
+  --shadow-1: 0 8px 18px rgba(0, 0, 0, 0.4);
+  --shadow-2: 0 18px 44px rgba(0, 0, 0, 0.5);
+  --shadow-3: 0 40px 90px rgba(0, 0, 0, 0.55);
+
+  /* 氛围层 */
+  --glow-ask: rgba(95, 227, 189, 0.11);
+  --glow-brass: rgba(227, 193, 136, 0.1);
+  --mesh-line: rgba(255, 255, 255, 0.026);
+  --grain: 0.28;
+
   /* 文字 */
   --text: #eeebe1;
   --text-2: #9ba1af;
@@ -28,6 +54,11 @@
   --mark-top: #8ce81f;
   --mark-bottom: #5fe3bd;
   --mark-glow: #72e101;
+
+  /* 生日公告的庆贺渐变文字 */
+  --party-1: #ffe9bd;
+  --party-2: #ffc46b;
+  --party-3: #ff9bc4;
 
   /* 字体 */
   --font-display: "Fraunces Variable", "Songti SC", "Noto Serif SC", "Source Han Serif SC", "SimSun", serif;
@@ -49,4 +80,65 @@
   --z-sheet: 60;
   --z-popover: 40;
   --z-toast: 80;
+}
+
+/* 浅色主题：暖白纸质感，保留黄铜与薄荷品牌色 */
+:root[data-theme="light"] {
+  color-scheme: light;
+
+  /* 表面 */
+  --bg: #f7f2e7;
+  --bg-soft: #f2ecdf;
+  --panel: rgba(66, 52, 32, 0.035);
+  --panel-2: rgba(66, 52, 32, 0.062);
+  --line: rgba(66, 52, 32, 0.15);
+  --line-strong: rgba(66, 52, 32, 0.28);
+
+  /* 实底表面 */
+  --surface: #fffdf6;
+  --surface-2: #fdf8ee;
+  --surface-3: #f9f3e6;
+
+  /* 内凹 */
+  --sunken: rgba(66, 52, 32, 0.055);
+  --sunken-2: rgba(66, 52, 32, 0.085);
+
+  /* 遮罩 */
+  --scrim: color-mix(in srgb, #4b3a22 44%, transparent);
+  --veil: color-mix(in srgb, var(--bg) 74%, transparent);
+  --veil-strong: color-mix(in srgb, var(--bg) 90%, transparent);
+
+  /* 阴影 */
+  --shadow-1: 0 8px 18px rgba(96, 74, 40, 0.1);
+  --shadow-2: 0 18px 44px rgba(96, 74, 40, 0.13);
+  --shadow-3: 0 40px 90px rgba(96, 74, 40, 0.16);
+
+  /* 氛围层 */
+  --glow-ask: rgba(42, 168, 138, 0.12);
+  --glow-brass: rgba(142, 106, 38, 0.1);
+  --mesh-line: rgba(66, 52, 32, 0.05);
+  --grain: 0.1;
+
+  /* 文字 */
+  --text: #221d15;
+  --text-2: #52493a;
+  --text-3: #6b6453;
+  --text-4: #79715f;
+
+  /* 语义色：在浅底上加深，保证对比度 */
+  --ask: #0b8f74;
+  --bid: #b96c1c;
+  --up: #0b8f74;
+  --down: #c92c53;
+  --brass: #8e6a26;
+
+  /* 标志：浅底上略降饱和，避免荧光感 */
+  --mark-top: #67bd10;
+  --mark-bottom: #2aa88a;
+  --mark-glow: #57a800;
+
+  /* 庆贺渐变文字：浅底上换成深金与玫红，保证可读 */
+  --party-1: #b5720a;
+  --party-2: #cf6a12;
+  --party-3: #c0397a;
 }

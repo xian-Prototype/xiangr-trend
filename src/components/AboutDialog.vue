@@ -83,7 +83,7 @@ onBeforeUnmount(() => {
   display: grid;
   place-items: center;
   padding: 24px;
-  background: rgba(4, 5, 9, 0.62);
+  background: var(--scrim);
   backdrop-filter: blur(8px) saturate(1.1);
 }
 
@@ -95,10 +95,10 @@ onBeforeUnmount(() => {
   border-radius: 20px;
   background:
     radial-gradient(120% 90% at 15% -10%, color-mix(in srgb, var(--brass) 12%, transparent), transparent 60%),
-    #0c0e14;
+    var(--surface);
   box-shadow:
-    0 40px 90px rgba(0, 0, 0, 0.66),
-    inset 0 1px 0 rgba(255, 255, 255, 0.04);
+    var(--shadow-3),
+    inset 0 1px 0 color-mix(in srgb, var(--text) 4%, transparent);
 }
 
 .about-close {
@@ -172,7 +172,7 @@ onBeforeUnmount(() => {
 }
 
 .about-mail:hover {
-  color: color-mix(in srgb, var(--brass) 78%, #fff);
+  color: color-mix(in srgb, var(--brass) 78%, var(--text));
   text-decoration: underline;
   text-underline-offset: 3px;
 }

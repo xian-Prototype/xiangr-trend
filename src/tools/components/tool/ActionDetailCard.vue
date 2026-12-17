@@ -85,7 +85,7 @@ function getCounterCountPH(row: unknown) {
   padding: 10px 12px;
   border: 1px solid var(--line);
   border-radius: var(--radius-md);
-  background: linear-gradient(158deg, rgba(255, 255, 255, 0.044), rgba(255, 255, 255, 0.012));
+  background: linear-gradient(158deg, color-mix(in srgb, var(--text) 4.4%, transparent), color-mix(in srgb, var(--text) 1.2%, transparent));
 }
 
 .detail-table-wrap {

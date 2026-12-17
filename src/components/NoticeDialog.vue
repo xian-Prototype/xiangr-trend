@@ -224,7 +224,7 @@ const sparkles = Array.from({ length: 18 }, (_, index) => {
   place-items: center;
   padding: 24px;
   overflow: hidden;
-  background: rgba(4, 5, 9, 0.62);
+  background: var(--scrim);
   backdrop-filter: blur(8px) saturate(1.1);
 }
 
@@ -253,10 +253,10 @@ const sparkles = Array.from({ length: 18 }, (_, index) => {
   border-radius: 20px;
   background:
     radial-gradient(120% 90% at 12% -10%, color-mix(in srgb, var(--brass) 14%, transparent), transparent 58%),
-    #0c0e14;
+    var(--surface);
   box-shadow:
-    0 40px 90px rgba(0, 0, 0, 0.66),
-    inset 0 1px 0 rgba(255, 255, 255, 0.04);
+    var(--shadow-3),
+    inset 0 1px 0 color-mix(in srgb, var(--text) 4%, transparent);
 }
 
 .notice--birthday {
@@ -264,11 +264,11 @@ const sparkles = Array.from({ length: 18 }, (_, index) => {
   background:
     radial-gradient(120% 90% at 12% -10%, color-mix(in srgb, #ffb35c 20%, transparent), transparent 58%),
     radial-gradient(90% 80% at 105% 115%, color-mix(in srgb, #ff7aa8 14%, transparent), transparent 62%),
-    #0c0e14;
+    var(--surface);
   box-shadow:
-    0 40px 90px rgba(0, 0, 0, 0.66),
+    var(--shadow-3),
     0 0 72px color-mix(in srgb, #ffb35c 14%, transparent),
-    inset 0 1px 0 rgba(255, 255, 255, 0.06);
+    inset 0 1px 0 color-mix(in srgb, var(--text) 6%, transparent);
 }
 
 .notice-close {
@@ -338,7 +338,7 @@ const sparkles = Array.from({ length: 18 }, (_, index) => {
 }
 
 .notice-greeting-text {
-  background: linear-gradient(100deg, #ffe9bd, #ffc46b 32%, #ff9bc4 58%, #ffe9bd 82%);
+  background: linear-gradient(100deg, var(--party-1), var(--party-2) 32%, var(--party-3) 58%, var(--party-1) 82%);
   background-size: 220% auto;
   -webkit-background-clip: text;
   background-clip: text;
@@ -383,7 +383,7 @@ const sparkles = Array.from({ length: 18 }, (_, index) => {
 .notice-action:hover {
   border-color: color-mix(in srgb, var(--brass) 62%, transparent);
   background: color-mix(in srgb, var(--brass) 20%, transparent);
-  color: #fff8e6;
+  color: var(--text);
 }
 
 /* ------------------------------ 生日动效层 ------------------------------ */
@@ -399,7 +399,7 @@ const sparkles = Array.from({ length: 18 }, (_, index) => {
     radial-gradient(circle at 32% 26%, rgba(255, 255, 255, 0.62), transparent 38%),
     var(--color, #ff8fa3);
   opacity: 0;
-  filter: drop-shadow(0 8px 16px rgba(0, 0, 0, 0.35));
+  filter: drop-shadow(var(--shadow-1));
   animation: notice-balloon-rise var(--dur, 12s) linear var(--delay, 0s) infinite;
   will-change: transform, opacity;
 }
@@ -423,7 +423,7 @@ const sparkles = Array.from({ length: 18 }, (_, index) => {
   left: 50%;
   width: 1px;
   height: 46px;
-  background: linear-gradient(to bottom, rgba(255, 255, 255, 0.45), rgba(255, 255, 255, 0));
+  background: linear-gradient(to bottom, color-mix(in srgb, var(--text) 45%, transparent), transparent);
 }
 
 .notice-confetti {

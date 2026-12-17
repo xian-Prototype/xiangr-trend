@@ -3,16 +3,33 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="color-scheme" content="dark" />
+    <meta name="color-scheme" content="dark light" />
     <meta name="theme-color" content="#07080b" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <title>%VITE_APP_TITLE%</title>
+    <script>
+      // 首帧前确定主题，避免浅色用户看到深色闪屏
+      (function () {
+        try {
+          var saved = localStorage.getItem("xiangr-trend:theme")
+          var mode = saved === "light" || saved === "dark" ? saved : null
+          var resolved = mode || (window.matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark")
+          document.documentElement.dataset.theme = resolved
+        } catch (error) {
+          document.documentElement.dataset.theme = "dark"
+        }
+      })()
+    </script>
     <style>
       html,
       body {
         margin: 0;
         height: 100%;
         background: #07080b;
+      }
+      html[data-theme="light"],
+      html[data-theme="light"] body {
+        background: #f7f2e7;
       }
       #boot {
         position: fixed;
@@ -49,6 +66,17 @@
         background: #e3c188;
         box-shadow: 0 0 26px 6px rgba(227, 193, 136, 0.45);
         animation: boot-breathe 1.6s ease-in-out infinite;
+      }
+      html[data-theme="light"] #boot .boot-track {
+        stroke: rgba(142, 106, 38, 0.22);
+      }
+      html[data-theme="light"] #boot .boot-arc {
+        stroke: #8e6a26;
+        filter: drop-shadow(0 0 6px rgba(142, 106, 38, 0.4));
+      }
+      html[data-theme="light"] #boot .boot-core {
+        background: #8e6a26;
+        box-shadow: 0 0 26px 6px rgba(142, 106, 38, 0.32);
       }
       @keyframes boot-spin {
         to {

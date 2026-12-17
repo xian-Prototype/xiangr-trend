@@ -837,7 +837,7 @@ watch(menuVisible, (value) => {
   height: 168px;
   border: 1px dashed var(--line-strong);
   border-radius: 22px;
-  background: radial-gradient(circle at 50% 42%, rgba(227, 193, 136, 0.1), rgba(0, 0, 0, 0.18) 70%);
+  background: radial-gradient(circle at 50% 42%, color-mix(in srgb, var(--brass) 10%, transparent), var(--sunken) 70%);
   color: var(--text-2);
   transition: border-color 0.22s var(--ease), background 0.22s var(--ease), transform 0.22s var(--ease);
 }
@@ -848,7 +848,7 @@ watch(menuVisible, (value) => {
 }
 
 .item-picker-btn :deep(.tool-item-svg) {
-  filter: drop-shadow(0 14px 24px rgba(0, 0, 0, 0.55));
+  filter: drop-shadow(var(--shadow-2));
 }
 
 .item-placeholder {
@@ -960,7 +960,7 @@ watch(menuVisible, (value) => {
   height: 46px;
   border: 1px solid var(--line);
   border-radius: 10px;
-  background: rgba(0, 0, 0, 0.2);
+  background: var(--sunken);
   transition: border-color 0.18s var(--ease), background 0.18s var(--ease), box-shadow 0.18s var(--ease);
 }
 
@@ -1038,8 +1038,8 @@ watch(menuVisible, (value) => {
   padding: 5px 0;
   border: 1px solid var(--line-strong);
   border-radius: 9px;
-  background: #101319;
-  box-shadow: 0 18px 40px rgba(0, 0, 0, 0.5);
+  background: var(--surface-2);
+  box-shadow: var(--shadow-2);
   list-style: none;
   font-size: 12px;
   color: var(--text-2);
