@@ -162,7 +162,6 @@ function closeTip() {
   <div class="tool-page">
     <header class="tool-head">
       <div class="tool-head-main">
-        <span class="tool-eyebrow">ENHANPOSEST</span>
         <h1 class="tool-title">
           {{ t('超级强化分解') }}
         </h1>

@@ -166,7 +166,6 @@ function closeTip() {
   <div class="tool-page">
     <header class="tool-head">
       <div class="tool-head-main">
-        <span class="tool-eyebrow">INHERIT</span>
         <h1 class="tool-title">
           {{ t('继承') }}
         </h1>

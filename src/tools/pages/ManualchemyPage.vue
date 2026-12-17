@@ -123,7 +123,6 @@ function expListOf(row: Calculator): Array<{ action: string; expPHFormat: string
   <div class="tool-page">
     <header class="tool-head">
       <div class="tool-head-main">
-        <span class="tool-eyebrow">MANUALCHEMY</span>
         <h1 class="tool-title">
           {{ t('制作炼金') }}
         </h1>
