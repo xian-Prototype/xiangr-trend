@@ -508,7 +508,45 @@ const tooltipRows = computed<TooltipRow[]>(() => {
   return rows
 })
 
-const TOOLTIP_W = computed(() => (tooltipRows.value.some(row => row.suspect) ? 216 : 172))
+/** 用 canvas 量文字宽度，按实际内容撑开浮层，避免长数字溢到卡片外 */
+let measureCtx: CanvasRenderingContext2D | null = null
+
+function cssFont(name: string, fallback: string) {
+  const value = getComputedStyle(document.documentElement).getPropertyValue(name).trim()
+  return value || fallback
+}
+
+function measureText(text: string, font: string) {
+  if (!measureCtx) {
+    measureCtx = document.createElement("canvas").getContext("2d")
+  }
+  if (!measureCtx) {
+    return text.length * 7
+  }
+  measureCtx.font = font
+  return measureCtx.measureText(text).width
+}
+
+const TOOLTIP_MIN_W = 172
+const TOOLTIP_PADDING = 24
+
+const tooltipWidth = computed(() => {
+  const rows = tooltipRows.value
+  if (rows.length === 0) {
+    return TOOLTIP_MIN_W
+  }
+  const ui = cssFont("--font-ui", "sans-serif")
+  const mono = cssFont("--font-mono", "monospace")
+  let widest = TOOLTIP_MIN_W - TOOLTIP_PADDING
+  for (const row of rows) {
+    // 圆点 6 + 间距 8 + 标签 + 间距 8 + 数值
+    const width = 6 + 8 + measureText(row.label, `12px ${ui}`) + 8 + measureText(row.value, `12px ${mono}`) + 2
+    widest = Math.max(widest, width)
+  }
+  // 不让浮层撑出图表区域
+  return Math.ceil(Math.min(widest + TOOLTIP_PADDING, Math.max(width.value - 12, 140)))
+})
+
 const TOOLTIP_H = computed(() => 42 + tooltipRows.value.length * 18)
 const TOOLTIP_GAP = 14
 
@@ -518,7 +556,7 @@ const tooltipStyle = computed(() => {
   if (!point) {
     return {}
   }
-  const tipWidth = TOOLTIP_W.value
+  const tipWidth = tooltipWidth.value
   const x = scaleX(point.t)
   const ys = [activeAsk.value?.value ?? 0, activeBid.value?.value ?? 0, activeValue.value ?? 0]
     .filter(value => value > 0)
@@ -967,11 +1005,15 @@ function axisTagY(value: number) {
 }
 
 .tooltip-label {
+  min-width: 0;
+  overflow: hidden;
   color: var(--text-2);
+  text-overflow: ellipsis;
 }
 
 .tooltip-value {
   margin-left: auto;
+  flex-shrink: 0;
   color: var(--text);
   font-size: 12px;
 }
