@@ -60,9 +60,6 @@ onBeforeUnmount(() => observer?.disconnect())
 
 const narrow = computed(() => width.value < 560)
 
-/** 斜切标记的半长（像素） */
-const markLength = computed(() => (narrow.value ? 6 : 7.5))
-
 const pad = computed(() => ({
   top: 20,
   right: narrow.value ? 44 : 62,
@@ -265,11 +262,6 @@ interface SeriesSegment {
   area: string
 }
 
-interface SpikeMark {
-  x: number
-  y: number
-}
-
 /** 断点（无报价）处断开，每段单独平滑；异常点使用插值后的估计值 */
 function buildSeries(key: SeriesKey): SeriesSegment[] {
   const segments: SeriesSegment[] = []
@@ -299,17 +291,51 @@ function buildSeries(key: SeriesKey): SeriesSegment[] {
   return segments
 }
 
-/** 异常点改用一小段斜切标记：真实报价可能远在图外，连线必然会变成近乎竖直的双线，斜切更易识别 */
-function buildSpikeMarks(key: SeriesKey): SpikeMark[] {
-  return seriesSamples(key)
-    .filter(sample => sample.spike !== "")
-    .map(sample => ({ x: scaleX(sample.t), y: scaleY(sample.value) }))
+/** 异常点仍画在图外，但顶点固定在图外一小段，两条连线会向顶点收拢，而不是两根平行竖线 */
+function buildSpikePaths(key: SeriesKey): string[] {
+  const samples = seriesSamples(key)
+  const offset = Math.min(Math.max(plotH.value * 0.05, 8), 18)
+  const paths: string[] = []
+  let index = 0
+  while (index < samples.length) {
+    if (samples[index]!.spike === "") {
+      index++
+      continue
+    }
+    let end = index
+    while (end + 1 < samples.length && samples[end + 1]!.spike !== "") {
+      end++
+    }
+    const first = samples[index]!
+    const last = samples[end]!
+    const apexY = first.spike === "up" ? plotT.value - offset : plotB.value + offset
+    const points: { x: number, y: number }[] = []
+    const left = samples[index - 1]
+    if (left && left.raw > 0) {
+      points.push({ x: scaleX(left.t), y: scaleY(left.value) })
+    }
+    points.push({ x: scaleX(first.t), y: apexY })
+    if (last.t !== first.t) {
+      points.push({ x: scaleX(last.t), y: apexY })
+    }
+    const right = samples[end + 1]
+    if (right && right.raw > 0) {
+      points.push({ x: scaleX(right.t), y: scaleY(right.value) })
+    }
+    if (points.length > 1) {
+      paths.push(points
+        .map((point, position) => `${position === 0 ? "M" : "L"}${point.x.toFixed(2)} ${point.y.toFixed(2)}`)
+        .join(""))
+    }
+    index = end + 1
+  }
+  return paths
 }
 
 const askSegments = computed(() => (askVisible.value ? buildSeries("ask") : []))
 const bidSegments = computed(() => (bidVisible.value ? buildSeries("bid") : []))
-const askSpikeMarks = computed(() => (askVisible.value ? buildSpikeMarks("ask") : []))
-const bidSpikeMarks = computed(() => (bidVisible.value ? buildSpikeMarks("bid") : []))
+const askSpikePaths = computed(() => (askVisible.value ? buildSpikePaths("ask") : []))
+const bidSpikePaths = computed(() => (bidVisible.value ? buildSpikePaths("bid") : []))
 
 /** 参考市值线：按天取点，用直线连接，不做平滑以免伪造趋势 */
 const valuePath = computed(() => {
@@ -649,25 +675,19 @@ function axisTagY(value: number) {
         />
       </g>
 
-      <!-- 异常报价：用一小段斜切虚线标记，避免近竖直的双线被误读成走势 -->
-      <g class="spike-marks" :clip-path="`url(#${clipId})`">
-        <line
-          v-for="(mark, index) in askSpikeMarks"
-          :key="`ask-mark-${index}`"
-          :x1="mark.x - markLength"
-          :y1="mark.y + markLength"
-          :x2="mark.x + markLength"
-          :y2="mark.y - markLength"
-          class="spike-mark spike-mark-ask"
+      <!-- 异常报价：顶点固定在图外一小段，两端连线向顶点收拢 -->
+      <g class="spike-legs" :clip-path="`url(#${clipId})`">
+        <path
+          v-for="(segment, index) in askSpikePaths"
+          :key="`ask-spike-${index}`"
+          :d="segment"
+          class="spike-leg spike-leg-ask"
         />
-        <line
-          v-for="(mark, index) in bidSpikeMarks"
-          :key="`bid-mark-${index}`"
-          :x1="mark.x - markLength"
-          :y1="mark.y + markLength"
-          :x2="mark.x + markLength"
-          :y2="mark.y - markLength"
-          class="spike-mark spike-mark-bid"
+        <path
+          v-for="(segment, index) in bidSpikePaths"
+          :key="`bid-spike-${index}`"
+          :d="segment"
+          class="spike-leg spike-leg-bid"
         />
       </g>
 
@@ -821,18 +841,20 @@ function axisTagY(value: number) {
   stroke: var(--bid);
 }
 
-.spike-mark {
-  stroke-width: 1.5;
+.spike-leg {
+  fill: none;
+  stroke-width: 1.3;
   stroke-linecap: round;
-  stroke-dasharray: 2 2;
-  opacity: 0.55;
+  stroke-linejoin: round;
+  stroke-dasharray: 3 3;
+  opacity: 0.4;
 }
 
-.spike-mark-ask {
+.spike-leg-ask {
   stroke: var(--ask);
 }
 
-.spike-mark-bid {
+.spike-leg-bid {
   stroke: var(--bid);
 }
 
