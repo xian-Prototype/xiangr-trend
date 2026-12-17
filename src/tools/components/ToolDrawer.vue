@@ -102,9 +102,6 @@ onBeforeUnmount(() => {
           </header>
 
           <nav class="tool-drawer-list">
-            <p class="tool-drawer-section">
-              {{ t("工具") }}
-            </p>
             <button
               v-for="item in topRoutes"
               :key="item.key"
