@@ -48,11 +48,19 @@
   }
   .tag-bottom {
     position: absolute; left: 96px; bottom: 72px;
-    font-family: "Segoe UI", "Microsoft YaHei", sans-serif;
-    font-size: 14px; letter-spacing: 0.36em;
-    color: rgba(226, 206, 165, 0.56);
+    white-space: nowrap;
+    font-family: "Segoe UI", "Microsoft YaHei", "PingFang SC", sans-serif;
+    font-size: 15px; letter-spacing: 0.16em;
+    color: rgba(255, 236, 196, 0.94);
+    text-shadow: 0 2px 14px rgba(0, 0, 0, 0.88), 0 0 22px rgba(255, 206, 110, 0.28);
     opacity: 0;
   }
+  .tag-bottom .tag-sign {
+    letter-spacing: 0.46em;
+  }
+  /* 拉丁字母文案比中文长，单独收一点字号与字距，避免溢出左半屏 */
+  html[data-script="latin"] .headline-line { font-size: 66px; letter-spacing: 0.05em; }
+  html[data-script="latin"] .sub { font-size: 22px; letter-spacing: 0.26em; }
 </style>
 </head>
 <body>
@@ -65,8 +73,36 @@
     <div class="rule" id="elRule"></div>
     <div class="sub" id="elSub">MERRY CHRISTMAS</div>
   </div>
-  <div class="tag-bottom" id="elTag">CRYSTAL GOLD · 3D PARTICLE EDITION</div>
+  <div class="tag-bottom" id="elTag">XiangR <span class="tag-sign">项目组敬上</span></div>
 </div>
+<script>
+/* 文案跟随站点语言（由父页通过 ?lang= 传入），缺省用英文 */
+(function () {
+  var TEXT = {
+    en: { script: "latin", line1: "Gilded Galaxy", line2: "Starlit Noel", sub: "MERRY CHRISTMAS", tag: "From the XiangR Team" },
+    zhCn: { script: "cjk", line1: "鎏金星河", line2: "圣夜织梦", sub: "MERRY CHRISTMAS", tag: 'XiangR <span class="tag-sign">项目组敬上</span>' },
+    zhTw: { script: "cjk", line1: "鎏金星河", line2: "聖夜織夢", sub: "MERRY CHRISTMAS", tag: 'XiangR <span class="tag-sign">專案組敬上</span>' },
+    ja: { script: "cjk", line1: "鎏金銀河", line2: "聖夜の夢", sub: "メリークリスマス", tag: 'XiangR <span class="tag-sign">プロジェクトチームより</span>' },
+    ko: { script: "cjk", line1: "황금 은하", line2: "성야의 꿈", sub: "메리 크리스마스", tag: 'XiangR <span class="tag-sign">프로젝트 팀 드림</span>' },
+    fr: { script: "latin", line1: "Galaxie dorée", line2: "Nuit de Noël", sub: "JOYEUX NOËL", tag: "L'équipe XiangR" },
+    es: { script: "latin", line1: "Galaxia dorada", line2: "Nochebuena", sub: "FELIZ NAVIDAD", tag: "El equipo de XiangR" },
+    pt: { script: "latin", line1: "Galáxia dourada", line2: "Noite de Natal", sub: "FELIZ NATAL", tag: "Equipe XiangR" },
+    ru: { script: "latin", line1: "Звёздный свет", line2: "Ночь Рождества", sub: "С РОЖДЕСТВОМ", tag: "Команда XiangR" }
+  };
+
+  var lang = "en";
+  try {
+    lang = new URLSearchParams(location.search).get("lang") || "en";
+  } catch (e) {}
+  var dict = TEXT[lang] || TEXT.en;
+
+  document.documentElement.setAttribute("data-script", dict.script);
+  document.getElementById("elLine1").textContent = dict.line1;
+  document.getElementById("elLine2").textContent = dict.line2;
+  document.getElementById("elSub").textContent = dict.sub;
+  document.getElementById("elTag").innerHTML = dict.tag;
+})();
+</script>
 <script>
 window.ready = false;
 
@@ -371,7 +407,10 @@ window.ready = false;
         float barLocal = mod(uTime - 8.0, 2.048);
         float waveU = barLocal * 0.85;
         float uNorm = clamp((pos.y - baseY) / treeH, 0.0, 1.0);
-        waveGlow = exp(-pow((uNorm - waveU) * 7.2, 2.0)) * (1.0 - sstep(1.25, 1.9, barLocal));
+        // 起势同样淡入：流光带从树底升起时不再瞬间爆亮，与顶部淡出对称
+        float waveIn = sstep(0.0, 0.62, barLocal);
+        float waveOut = 1.0 - sstep(1.28, 1.98, barLocal);
+        waveGlow = exp(-pow((uNorm - waveU) * 7.2, 2.0)) * waveIn * waveOut;
       }
 
       // -------------------------------------------------------------------
@@ -1839,13 +1878,8 @@ window.ready = false;
     const cam = getCamera(t);
     const vp = mulMat(perspective(cam.fov * Math.PI / 180, W / H, 0.1, 140), lookAt(cam.eye, cam.center, cam.up));
 
-    // Exact 117.2 BPM beat pulse matching Snigellin - Sakura Tears (0.512s/beat, silent breath 6.3-7.98s, huge Drop @ 8.0s!)
-    const beatFrac = (t / 0.512) % 1.0;
-    const beatRaw = Math.exp(-beatFrac * 5.2);
-    const beatWeight = t < 1.0 ? 0.25 : (t < 6.2 ? 0.58 : (t < 7.98 ? 0.12 : (t < 16.5 ? 1.0 : 0.42)));
-    // 收尾后把节拍脉动淡出，驻留阶段不再整场明暗闪动
-    const beatCalm = 1.0 - smoothstep(18.0, 19.5, t);
-    const beatPulse = beatRaw * beatWeight * beatCalm;
+    // 全程关闭节拍脉动：整场不再随节拍明暗起伏（仅保留一次性转场与流动动效）
+    const beatPulse = 0.0;
 
     const energy = smoothstep(0.95, 2.5, t) * 0.45 + smoothstep(2.5, 8.0, t) * 0.55;
     let flash = 0.0;
@@ -1931,9 +1965,11 @@ window.ready = false;
     .title-block { left: 6vw; top: 18vh; }
     .eyebrow { font-size: 11px; letter-spacing: 0.3em; margin-bottom: 14px; }
     .headline-line { font-size: 44px; }
+    html[data-script="latin"] .headline-line { font-size: 32px; letter-spacing: 0.03em; }
     .rule { width: 120px; margin: 16px 0 14px; }
     .sub { font-size: 15px; letter-spacing: 0.24em; }
-    .tag-bottom { left: 6vw; bottom: 6vh; font-size: 10px; letter-spacing: 0.24em; }
+    .tag-bottom { left: 6vw; bottom: 6vh; font-size: 12px; letter-spacing: 0.12em; }
+    .tag-bottom .tag-sign { letter-spacing: 0.34em; }
   }
   @media (max-height: 680px) {
     .title-block { top: 12vh; }

@@ -1,12 +1,13 @@
 <script setup lang="ts">
-import { useTrans } from "@/locales"
+import { currentLang, useTrans } from "@/locales"
 
 const props = defineProps<{ open: boolean }>()
 const emit = defineEmits<{ done: [] }>()
 
 const t = useTrans()
 
-const frameSrc = `${import.meta.env.BASE_URL}xmas/xmas-tree.html`
+/** 动画里的标题/落款跟随站点语言，由 iframe 页面读取 ?lang= 自行切换文案 */
+const frameSrc = computed(() => `${import.meta.env.BASE_URL}xmas/xmas-tree.html?lang=${currentLang.value}`)
 
 function close() {
   emit("done")
