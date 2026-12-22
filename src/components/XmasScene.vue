@@ -76,7 +76,7 @@ onBeforeUnmount(cleanup)
 .xmas-skip {
   position: absolute;
   right: 22px;
-  bottom: 20px;
+  top: 20px;
   display: inline-flex;
   gap: 6px;
   align-items: center;

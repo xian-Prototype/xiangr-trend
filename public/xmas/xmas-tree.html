@@ -1974,12 +1974,30 @@ window.ready = false;
   @media (max-height: 680px) {
     .title-block { top: 12vh; }
   }
+  #sound-hint {
+    position: fixed; left: 50%; bottom: 26px; transform: translateX(-50%) translateY(6px);
+    padding: 7px 16px; border: 1px solid rgba(255, 224, 140, 0.32); border-radius: 999px;
+    background: rgba(10, 12, 18, 0.55); backdrop-filter: blur(8px);
+    color: rgba(255, 224, 140, 0.9);
+    font-family: "Segoe UI", "Microsoft YaHei", sans-serif;
+    font-size: 12px; letter-spacing: 0.14em;
+    opacity: 0; pointer-events: none;
+    transition: opacity 0.4s ease, transform 0.4s ease;
+  }
+  #sound-hint.is-on { opacity: 0.92; transform: translateX(-50%) translateY(0); }
 </style>
+<audio id="bgm" src="/audio/xmas-bgm.mp3" preload="auto"></audio>
+<div id="sound-hint">点击画面开启声音</div>
 <script>
 (function () {
   var DURATION = 18;      // 正片时长（标题完整出现）
   var IDLE_SPEED = 0.6;   // 正片结束后的稳定时间流速
   var RAMP = 4;           // 从 1x 平滑降到 IDLE_SPEED 的过渡时长（秒）
+
+  var audio = document.getElementById("bgm");
+  var hint = document.getElementById("sound-hint");
+  var audioStarted = false;
+  var currentT = 0;
 
   function smoothstep01(x) { return x * x * (3 - 2 * x); }
 
@@ -1987,6 +2005,36 @@ window.ready = false;
     if (elapsed <= DURATION) return 1;
     var p = Math.min((elapsed - DURATION) / RAMP, 1);
     return 1 + (IDLE_SPEED - 1) * smoothstep01(p);
+  }
+
+  /* 自动播放被拦时，等用户第一次点击/按键再开声，并把音乐对齐到当前画面进度 */
+  function tryAudio(fromGesture) {
+    if (!audio || audioStarted) return;
+    if (fromGesture) {
+      audio.volume = 0.8;
+      audio.currentTime = Math.min(currentT, DURATION - 0.4);
+    }
+    else {
+      audio.volume = 0.8;
+    }
+    var p = audio.play();
+    if (p && p.then) {
+      p.then(function () {
+        audioStarted = true;
+        if (hint) hint.classList.remove("is-on");
+      }).catch(function () {
+        if (hint) hint.classList.add("is-on");
+      });
+    }
+    else {
+      audioStarted = true;
+    }
+  }
+
+  function onFirstGesture() {
+    document.removeEventListener("pointerdown", onFirstGesture, true);
+    document.removeEventListener("keydown", onFirstGesture, true);
+    tryAudio(true);
   }
 
   function play() {
@@ -1999,6 +2047,7 @@ window.ready = false;
       last = now;
       elapsed += dt;
       t += dt * speedAt(elapsed);
+      currentT = t;
       if (window.render) window.render(t);
       requestAnimationFrame(loop);
     }
@@ -2009,6 +2058,9 @@ window.ready = false;
   function boot() {
     if (!window.ready) { setTimeout(boot, 50); return; }
     play();
+    tryAudio(false);
+    document.addEventListener("pointerdown", onFirstGesture, true);
+    document.addEventListener("keydown", onFirstGesture, true);
   }
 
   boot();
