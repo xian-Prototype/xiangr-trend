@@ -231,7 +231,7 @@ export default {
   "左价": "Ask",
   "参考值": "Référence",
   "公告": "Valeurs de référence",
-  "公告正文": "Joyeux anniversaire, mon bébé ! 🎉",
+  "公告正文": "Joyeux Noël et de belles fêtes à toutes et à tous ! 🎄",
   "点击图例中的": "Cliquez sur",
   "可切换该曲线是否显示。": "dans la légende pour masquer ou afficher cette courbe.",
   "知道了": "Compris",

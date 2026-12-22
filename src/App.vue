@@ -10,6 +10,7 @@ import BrandWordmark from "@/components/BrandWordmark.vue"
 import ItemSprite from "@/components/ItemSprite.vue"
 import MenuPopover from "@/components/MenuPopover.vue"
 import PriceChart from "@/components/PriceChart.vue"
+import XmasScene from "@/components/XmasScene.vue"
 import { currentLang, setLang, useTrans } from "@/locales"
 import { fetchMarket, loadCatalog, readMarketCache } from "@/lib/catalog"
 import { formatChange, formatClock, formatMoney } from "@/lib/format"
@@ -202,9 +203,11 @@ function setExpanded(value: boolean) {
 
 /* 公告：每次打开都显示；可选择 7 天内不再显示，公告内容更新（版本号变化）后无视该期限 */
 const NOTICE_KEY = "xiangr-trend:notice-snooze"
-const NOTICE_VERSION = "birthday-2026-12-v4"
+const NOTICE_VERSION = "xmas-2026-12-v1"
 const NOTICE_SNOOZE_MS = 7 * 24 * 60 * 60 * 1000
 const noticeOpen = ref(false)
+/** 公告关闭后全屏播放一遍圣诞树粒子动画，播完自动收起 */
+const xmasOpen = ref(false)
 
 function shouldShowNotice() {
   const record = readJSON<{ version?: string, until?: number }>(NOTICE_KEY, {})
@@ -216,11 +219,13 @@ function shouldShowNotice() {
 
 function dismissNotice() {
   noticeOpen.value = false
+  xmasOpen.value = true
 }
 
 function snoozeNotice() {
   writeJSON(NOTICE_KEY, { version: NOTICE_VERSION, until: Date.now() + NOTICE_SNOOZE_MS })
   noticeOpen.value = false
+  xmasOpen.value = true
 }
 const chartState = ref<ChartState>(historyEnabled ? "loading" : "empty")
 const pickerOpen = ref(false)
@@ -894,6 +899,7 @@ watch(isTrend, (trend) => {
 
     <AboutDialog :open="aboutOpen" @close="aboutOpen = false" />
     <NoticeDialog :open="noticeOpen" @close="dismissNotice" @snooze="snoozeNotice" />
+    <XmasScene :open="xmasOpen" @done="xmasOpen = false" />
     <ToolDrawer :open="drawerOpen" :current="toolRoute" @close="drawerOpen = false" />
     <ToastHost />
   </div>
