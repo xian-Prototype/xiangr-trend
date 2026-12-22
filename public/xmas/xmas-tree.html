@@ -2075,28 +2075,12 @@ window.ready = false;
   }
 
   function boot() {
-    if (!window.ready) { setTimeout(boot, 50); return; }
+    // window.render 在造型脚本里已提前挂好，fonts.ready 不稳定的环境下也能起播
+    if (!window.render) { setTimeout(boot, 50); return; }
     waitAudioReady(0);
   }
 
-  /* 父页会在公告展示期间先把本页预热（不播放），收到 xmas-start 才真正开始 */
-  var standalone = window.self === window.top;
-  window.addEventListener("message", function (event) {
-    var data = event.data;
-    if (data && data.type === "xmas-start" && !started) {
-      started = true;
-      boot();
-    }
-  });
-
-  try {
-    if (window.parent !== window) parent.postMessage({ type: "xmas-ready" }, "*");
-  } catch (e) {}
-
-  if (standalone) {
-    started = true;
-    boot();
-  }
+  boot();
 })();
 </script>
 </body>
