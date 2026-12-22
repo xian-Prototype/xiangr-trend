@@ -495,7 +495,7 @@ window.ready = false;
         float beatGlow = 1.0 + uBeatPulse * 0.58 + waveGlow * 1.15;
         // Blazing high-contrast Swarovski diamond flash rhythm!
         float tw = 0.58 + 0.65 * pow(0.5 + 0.5 * sin(uTime * (3.8 + phase * 4.5) + phase * 55.0), 2.0);
-        col = pow(col, vec3(1.14)) * 2.05 * beatGlow;
+        col = pow(col, vec3(1.28)) * 1.55 * beatGlow;
         alpha = min(1.0, age * 6.0) * tw;
         sz *= pop * (0.92 + 0.36 * tw + uBeatPulse * 0.18);
       }
@@ -936,7 +936,7 @@ window.ready = false;
         vec2 rp = mat2(0.7071, -0.7071, 0.7071, 0.7071) * p;
         float r3 = exp(-abs(rp.x) * 44.0) * exp(-abs(rp.y) * 1.65) * 0.85;
         float r4 = exp(-abs(rp.y) * 44.0) * exp(-abs(rp.x) * 1.65) * 0.85;
-        shape = clamp((core * 2.95 + innerGlow + (r1 + r2 + r3 + r4) * 1.95) * edgeFade, 0.0, 4.2);
+        shape = clamp((core * 2.15 + innerGlow + (r1 + r2 + r3 + r4) * 1.75) * edgeFade, 0.0, 3.2);
       } else if (vKind > 2.5 && vKind < 3.5) {
         // Plump, crystal-clear luminous sapphire-blue & molten-gold floor pearl beads (zero blurry smear!)
         float core = exp(-r2 * 7.8);
@@ -1269,12 +1269,13 @@ window.ready = false;
     const rad = treeProfileR(u) * (0.95 + rng() * 0.13);
     const pal = i % 10;
     let r, g, b;
-    if (pal === 0 || pal === 3) { r = 1.00; g = 0.56; b = 0.82; }       // 星河玫瑰 Diamond Flare
-    else if (pal === 5 || pal === 8) { r = 1.00; g = 0.70; b = 0.90; }  // Pale Rose-Blush Flare
-    else if (pal === 1 || pal === 6) { r = 1.00; g = 0.99; b = 1.00; }  // Blazing Pure Diamond White
-    else if (pal === 2 || pal === 7) { r = 1.00; g = 0.80; b = 0.44; }  // 星河金 Gold
-    else if (pal === 4) { r = 0.34; g = 0.84; b = 1.00; }               // 星河青 Ice Sapphire
-    else { r = 0.72; g = 0.74; b = 1.00; }                              // Periwinkle Lavender
+    if (pal === 0 || pal === 3) { r = 1.00; g = 0.40; b = 0.74; }       // 星河玫瑰（保留饱和，避免叠加发白）
+    else if (pal === 5 || pal === 8) { r = 1.00; g = 0.58; b = 0.86; }  // Blush Rose Flare
+    else if (pal === 1) { r = 1.00; g = 0.99; b = 1.00; }               // Pure Diamond White（减少纯白占比）
+    else if (pal === 6) { r = 0.30; g = 0.82; b = 1.00; }               // 星河冰蓝（原纯白改为冰蓝）
+    else if (pal === 2 || pal === 7) { r = 1.00; g = 0.78; b = 0.30; }  // 星河金（饱和版）
+    else if (pal === 4) { r = 0.26; g = 0.78; b = 1.00; }               // 星河冰蓝 Ice Sapphire
+    else { r = 0.74; g = 0.52; b = 1.00; }                              // Periwinkle Lavender
     const sz = isHero
       ? (0.44 + Math.pow(rng(), 1.38) * 0.34)   // BIG blazing hero optical diamond starbursts!
       : (0.17 + Math.pow(rng(), 1.75) * 0.25);  // Crisp bright jewel accent starbursts!
