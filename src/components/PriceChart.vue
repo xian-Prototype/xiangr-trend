@@ -104,49 +104,71 @@ function median(list: number[]) {
   return sorted.length % 2 ? sorted[mid]! : (sorted[mid - 1]! + sorted[mid]!) / 2
 }
 
+/** 判定轮次上限：异常集合不再变化就提前结束 */
+const SPIKE_PASSES = 3
+
 /**
  * 识别被人为抬价或压价的孤立报价：先取前后邻居的中位数作为基准，
  * 偏离超过 2.4 倍、且超出该序列自身波动（MAD）6 倍时判定为脏数据。
+ * 每轮的邻居池会剔除上一轮判出的异常点：大额挂单若在窗口内占比过半，
+ * 中位数会被抬到异常一侧、把正常报价反判成异常，剔除后基准回正即可自动撤销。
  */
 function detectSpikes(samples: SeriesSample[], indexes: number[]) {
-  const spikes = new Set<number>()
+  let spikes = new Set<number>()
   if (indexes.length < 5) {
     return spikes
   }
-  const logs = new Map<number, number>()
-  indexes.forEach((index, position) => {
-    if (position === 0 || position === indexes.length - 1) {
-      return
-    }
-    const neighbors: number[] = []
-    for (let offset = 1; offset <= SPIKE_WINDOW; offset++) {
-      const before = indexes[position - offset]
-      const after = indexes[position + offset]
-      if (before !== undefined) {
-        neighbors.push(samples[before]!.raw)
+  for (let pass = 0; pass < SPIKE_PASSES; pass++) {
+    const logs = new Map<number, number>()
+    indexes.forEach((index, position) => {
+      if (position === 0 || position === indexes.length - 1) {
+        return
       }
-      if (after !== undefined) {
-        neighbors.push(samples[after]!.raw)
+      const neighbors: number[] = []
+      for (let offset = 1; offset <= SPIKE_WINDOW; offset++) {
+        const before = indexes[position - offset]
+        const after = indexes[position + offset]
+        if (before !== undefined && !spikes.has(before)) {
+          neighbors.push(samples[before]!.raw)
+        }
+        if (after !== undefined && !spikes.has(after)) {
+          neighbors.push(samples[after]!.raw)
+        }
       }
+      // 邻居太少说明附近异常过于密集，此时基准不可信，保持上一轮的结论
+      if (neighbors.length < 2) {
+        return
+      }
+      const reference = median(neighbors)
+      if (reference <= 0) {
+        return
+      }
+      logs.set(index, Math.log(samples[index]!.raw / reference))
+    })
+    const deviations = [...logs.values()]
+    if (deviations.length < 3) {
+      break
     }
-    const reference = median(neighbors)
-    if (reference <= 0) {
-      return
+    const center = median(deviations)
+    const noise = median(deviations.map(value => Math.abs(value - center)))
+    const threshold = Math.max(SPIKE_LOG_RATIO, noise * 6)
+    const next = new Set<number>()
+    logs.forEach((value, index) => {
+      if (Math.abs(value - center) >= threshold) {
+        next.add(index)
+      }
+    })
+    // 本轮未参与判定的点沿用上一轮结论，避免因跳过而被误撤销
+    spikes.forEach((index) => {
+      if (!logs.has(index)) {
+        next.add(index)
+      }
+    })
+    if (next.size === spikes.size && [...next].every(index => spikes.has(index))) {
+      break
     }
-    logs.set(index, Math.log(samples[index]!.raw / reference))
-  })
-  const deviations = [...logs.values()]
-  if (deviations.length < 3) {
-    return spikes
+    spikes = next
   }
-  const center = median(deviations)
-  const noise = median(deviations.map(value => Math.abs(value - center)))
-  const threshold = Math.max(SPIKE_LOG_RATIO, noise * 6)
-  logs.forEach((value, index) => {
-    if (Math.abs(value - center) >= threshold) {
-      spikes.add(index)
-    }
-  })
   return spikes
 }
 
