@@ -1140,17 +1140,19 @@ window.ready = false;
           const spRoll = rng();
           if (s > 0.42 && spRoll < 0.50) {
             const lav = rng() < 0.48;
-            cr = lav ? 0.90 : 1.00;
-            cg = lav ? 0.80 : 0.98;
+            cr = lav ? 0.82 : 0.96;
+            cg = lav ? 0.90 : 0.99;
             cb = 1.00;
-          } else if (spRoll < 0.70) {
-            cr = 1.00; cg = 0.95; cb = 0.88; // Pearl-champagne spine highlight
-          } else if (spRoll < 0.82) {
-            cr = 1.00; cg = 0.78; cb = 0.26; // Molten gold crest accent
-          } else if (spRoll < 0.93) {
-            cr = 1.00; cg = 0.42; cb = 0.78; // Sakura rose-pink jewel highlight!
+          } else if (spRoll < 0.64) {
+            cr = 1.00; cg = 0.93; cb = 0.80; // Pale champagne spine highlight (星河金的白)
+          } else if (spRoll < 0.78) {
+            cr = 0.14 + rng() * 0.06; cg = 0.72 + rng() * 0.16; cb = 0.36 + rng() * 0.10; // 亮松绿枝脊 Pine crest
+          } else if (spRoll < 0.86) {
+            cr = 0.98; cg = 0.80; cb = 0.45; // 星河金 #f2cb72 crest accent
+          } else if (spRoll < 0.95) {
+            cr = 1.00; cg = 0.58; cb = 0.82; // 星河玫瑰 #ff94d2 jewel highlight
           } else {
-            cr = 0.30; cg = 0.78; cb = 1.00; // Sapphire-cyan crystal spark
+            cr = 0.32; cg = 0.85; cb = 1.00; // 星河青 #56d6ff crystal spark
           }
           const tipBoost = 1.16 + 0.42 * Math.pow(s, 1.4);
           cr *= tipBoost; cg *= tipBoost; cb *= tipBoost;
@@ -1171,21 +1173,23 @@ window.ready = false;
           const shade = 0.60 + 0.40 * (1.0 - nFrac * 0.42);
           const cRoll = rng();
           if (nFrac > 0.74 && cRoll < 0.40) {
-            cr = 0.94; cg = 0.84; cb = 1.00; // Frosted diamond-lavender needle tips
+            cr = 0.86; cg = 0.93; cb = 1.00; // Cool ice-diamond needle tips（星河冷白）
           } else if (cRoll < 0.40) {
-            cr = 1.00; cg = 0.72 + rng() * 0.16; cb = 0.18 + rng() * 0.16; // Warm molten gold core
-          } else if (cRoll < 0.60) {
-            cr = 1.00; cg = 0.94; cb = 0.82; // Champagne diamond ivory
+            cr = 1.00; cg = 0.80 + rng() * 0.12; cb = 0.40 + rng() * 0.16; // 星河金 core #f2cb72
+          } else if (cRoll < 0.52) {
+            cr = 1.00; cg = 0.94; cb = 0.84; // Pale champagne ivory
+          } else if (cRoll < 0.68) {
+            cr = 0.10 + rng() * 0.08; cg = 0.52 + rng() * 0.20; cb = 0.26 + rng() * 0.12; // 松绿针叶 Deep pine green
           } else if (cRoll < 0.76) {
-            cr = 1.00; cg = 0.38 + rng() * 0.18; cb = 0.74 + rng() * 0.14; // Lush Sakura & Rose-Pink crystals!
+            cr = 1.00; cg = 0.54 + rng() * 0.16; cb = 0.80 + rng() * 0.12; // 星河玫瑰 crystals #ff94d2
           } else if (cRoll < 0.84) {
-            cr = 0.84; cg = 0.46; cb = 1.00; // Amethyst-orchid violet jewel
+            cr = 0.68; cg = 0.54; cb = 1.00; // Blue-violet periwinkle jewel
           } else if (cRoll < 0.92) {
-            cr = 0.24; cg = 0.72; cb = 1.00; // Sapphire ice-blue crystal
+            cr = 0.28; cg = 0.76; cb = 1.00; // 星河冰蓝 #56d6ff crystal
           } else if (cRoll < 0.97) {
-            cr = 0.24; cg = 0.96; cb = 0.78; // Emerald-aqua mint crystal
+            cr = 0.26; cg = 0.88; cb = 0.94; // 星河青 #48d2d8 aqua crystal
           } else {
-            cr = 1.00; cg = 0.48; cb = 0.28; // Ruby-coral warm fire facet
+            cr = 1.00; cg = 0.66; cb = 0.52; // Soft rose-gold warm facet
           }
           cr *= shade; cg *= shade; cb *= shade;
           szP = 0.015 + rng() * 0.030;
@@ -1216,11 +1220,12 @@ window.ready = false;
     const depthShade = 0.52 + 0.32 * rFrac; // Subtle depth shading so outer white-lavender boughs pop crisply in front!
     const cp = rng();
     let cr, cg, cb;
-    if (cp < 0.44) { cr = 1.00; cg = 0.70 + rng() * 0.14; cb = 0.18 + rng() * 0.12; }       // Rich Warm Molten Gold
-    else if (cp < 0.64) { cr = 1.00; cg = 0.40 + rng() * 0.16; cb = 0.76 + rng() * 0.12; }  // Lush Sakura Rose-Pink
-    else if (cp < 0.80) { cr = 0.24; cg = 0.72; cb = 1.00; }                                // Deep Sapphire Ice-Blue
-    else if (cp < 0.92) { cr = 1.00; cg = 0.92; cb = 0.82; }                                // Soft Champagne Pearl
-    else { cr = 0.84; cg = 0.48; cb = 1.00; }                                               // Amethyst Violet Jewel
+    if (cp < 0.36) { cr = 1.00; cg = 0.78 + rng() * 0.12; cb = 0.38 + rng() * 0.14; }  // 星河金 Rich Gold
+    else if (cp < 0.52) { cr = 0.10 + rng() * 0.08; cg = 0.50 + rng() * 0.20; cb = 0.25 + rng() * 0.12; }  // 深松绿 Pine
+    else if (cp < 0.66) { cr = 1.00; cg = 0.52 + rng() * 0.16; cb = 0.80 + rng() * 0.10; }  // 星河玫瑰 Rose
+    else if (cp < 0.80) { cr = 0.28; cg = 0.76; cb = 1.00; }                                // 星河冰蓝 Sapphire
+    else if (cp < 0.92) { cr = 1.00; cg = 0.94; cb = 0.86; }                                // Pale Champagne Pearl
+    else { cr = 0.66; cg = 0.54; cb = 1.00; }                                               // Blue-violet Periwinkle
     pushP(px, py, pz, cr * depthShade, cg * depthShade, cb * depthShade, 0.017 + rng() * 0.029, 0.0, clamp(u, 0.01, 0.96));
   }
 
@@ -1241,14 +1246,14 @@ window.ready = false;
       const jewelSpark = rng();
       if (jewelSpark < 0.14) {
         const j = Math.floor(rng() * 4);
-        if (j === 0) colors.push(0.32, 0.80, 1.0);       // Sapphire jewel spark
-        else if (j === 1) colors.push(1.0, 0.40, 0.76);  // Rose-magenta spark
-        else if (j === 2) colors.push(0.84, 0.48, 1.0);  // Amethyst spark
-        else colors.push(0.28, 0.96, 0.80);              // Aqua-emerald spark
+        if (j === 0) colors.push(0.34, 0.84, 1.00);      // 星河冰蓝 jewel spark
+        else if (j === 1) colors.push(1.0, 0.54, 0.80);  // 星河玫瑰 spark
+        else if (j === 2) colors.push(0.66, 0.54, 1.0);  // Blue-violet spark
+        else colors.push(0.30, 0.88, 0.94);              // 星河青 aqua spark
       } else if (strand === 0) colors.push(1.0, 0.98, 1.0);
-      else if (strand === 1) colors.push(0.86, 0.76, 1.0);
-      else if (strand === 2) colors.push(1.0, 0.78 + rng() * 0.16, 0.24);
-      else colors.push(0.76, 0.90, 1.0);
+      else if (strand === 1) colors.push(0.80, 0.88, 1.0);
+      else if (strand === 2) colors.push(1.0, 0.80 + rng() * 0.12, 0.42);
+      else colors.push(0.72, 0.88, 1.0);
       metas.push(0.018 + rng() * 0.034, ph, 1.0, u);
     }
   }
@@ -1264,12 +1269,12 @@ window.ready = false;
     const rad = treeProfileR(u) * (0.95 + rng() * 0.13);
     const pal = i % 10;
     let r, g, b;
-    if (pal === 0 || pal === 3) { r = 1.00; g = 0.38; b = 0.76; }       // Vivid Rose-Pink Diamond Flare!
-    else if (pal === 5 || pal === 8) { r = 1.00; g = 0.58; b = 0.86; }  // Dreamy Sakura-Blush Pink Flare!
+    if (pal === 0 || pal === 3) { r = 1.00; g = 0.56; b = 0.82; }       // 星河玫瑰 Diamond Flare
+    else if (pal === 5 || pal === 8) { r = 1.00; g = 0.70; b = 0.90; }  // Pale Rose-Blush Flare
     else if (pal === 1 || pal === 6) { r = 1.00; g = 0.99; b = 1.00; }  // Blazing Pure Diamond White
-    else if (pal === 2 || pal === 7) { r = 1.00; g = 0.82; b = 0.28; }  // Radiant Molten Gold
-    else if (pal === 4) { r = 0.30; g = 0.80; b = 1.00; }               // Electric Ice Sapphire Blue
-    else { r = 0.88; g = 0.64; b = 1.00; }                              // Luminous Amethyst Lavender
+    else if (pal === 2 || pal === 7) { r = 1.00; g = 0.80; b = 0.44; }  // 星河金 Gold
+    else if (pal === 4) { r = 0.34; g = 0.84; b = 1.00; }               // 星河青 Ice Sapphire
+    else { r = 0.72; g = 0.74; b = 1.00; }                              // Periwinkle Lavender
     const sz = isHero
       ? (0.44 + Math.pow(rng(), 1.38) * 0.34)   // BIG blazing hero optical diamond starbursts!
       : (0.17 + Math.pow(rng(), 1.75) * 0.25);  // Crisp bright jewel accent starbursts!
