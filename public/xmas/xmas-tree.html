@@ -1937,23 +1937,28 @@ window.ready = false;
 </style>
 <script>
 (function () {
-  var DURATION = 18;    // 正片时长（标题完整出现）
-  var IDLE_RATE = 0.1;  // 正片结束后的时间流速，保持飘雪与微光但不再推进剧情
+  var DURATION = 18;      // 正片时长（标题完整出现）
+  var IDLE_SPEED = 0.6;   // 正片结束后的稳定时间流速
+  var RAMP = 4;           // 从 1x 平滑降到 IDLE_SPEED 的过渡时长（秒）
+
+  function smoothstep01(x) { return x * x * (3 - 2 * x); }
+
+  function speedAt(elapsed) {
+    if (elapsed <= DURATION) return 1;
+    var p = Math.min((elapsed - DURATION) / RAMP, 1);
+    return 1 + (IDLE_SPEED - 1) * smoothstep01(p);
+  }
 
   function play() {
-    var origin = performance.now();
-    var idleStart = 0;
+    var last = performance.now();
+    var elapsed = 0;
+    var t = 0;
 
     function loop(now) {
-      var elapsed = (now - origin) / 1000;
-      var t;
-      if (elapsed < DURATION) {
-        t = elapsed;
-      }
-      else {
-        if (!idleStart) idleStart = now;
-        t = DURATION + ((now - idleStart) / 1000) * IDLE_RATE;
-      }
+      var dt = Math.min((now - last) / 1000, 0.1); // 切后台回来时不要一下跳帧
+      last = now;
+      elapsed += dt;
+      t += dt * speedAt(elapsed);
       if (window.render) window.render(t);
       requestAnimationFrame(loop);
     }
