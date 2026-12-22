@@ -17,3 +17,6 @@
 
 /xmas/*
   Cache-Control: public, max-age=0, must-revalidate
+
+/audio/*
+  Cache-Control: public, max-age=604800

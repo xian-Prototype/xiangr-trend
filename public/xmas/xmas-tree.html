@@ -1997,30 +1997,32 @@ window.ready = false;
   var audio = document.getElementById("bgm");
   var hint = document.getElementById("sound-hint");
   var audioStarted = false;
-  var currentT = 0;
+  var audioMaster = false;   // 音频真正开始播放后，画面时间以音频为准
+  var started = false;
+  var t = 0;
+  var elapsed = 0;
+  var last = 0;
 
   function smoothstep01(x) { return x * x * (3 - 2 * x); }
 
-  function speedAt(elapsed) {
-    if (elapsed <= DURATION) return 1;
-    var p = Math.min((elapsed - DURATION) / RAMP, 1);
+  function speedAt(value) {
+    if (value <= DURATION) return 1;
+    var p = Math.min((value - DURATION) / RAMP, 1);
     return 1 + (IDLE_SPEED - 1) * smoothstep01(p);
   }
 
   /* 自动播放被拦时，等用户第一次点击/按键再开声，并把音乐对齐到当前画面进度 */
   function tryAudio(fromGesture) {
     if (!audio || audioStarted) return;
+    audio.volume = 0.8;
     if (fromGesture) {
-      audio.volume = 0.8;
-      audio.currentTime = Math.min(currentT, DURATION - 0.4);
-    }
-    else {
-      audio.volume = 0.8;
+      audio.currentTime = Math.min(t, DURATION - 0.4);
     }
     var p = audio.play();
     if (p && p.then) {
       p.then(function () {
         audioStarted = true;
+        audioMaster = true;
         if (hint) hint.classList.remove("is-on");
       }).catch(function () {
         if (hint) hint.classList.add("is-on");
@@ -2028,6 +2030,7 @@ window.ready = false;
     }
     else {
       audioStarted = true;
+      audioMaster = true;
     }
   }
 
@@ -2037,33 +2040,63 @@ window.ready = false;
     tryAudio(true);
   }
 
-  function play() {
-    var last = performance.now();
-    var elapsed = 0;
-    var t = 0;
+  /* 音频在播时直接以 audio.currentTime 作为画面时间，缓冲/掉帧都不会造成音画漂移；
+     音频结束（18s）或未播放时退回真实时钟，并按 speedAt 缓降到驻留速度 */
+  function loop(now) {
+    var dt = Math.min((now - last) / 1000, 0.1); // 切后台回来时不要一下跳帧
+    last = now;
 
-    function loop(now) {
-      var dt = Math.min((now - last) / 1000, 0.1); // 切后台回来时不要一下跳帧
-      last = now;
+    if (audioMaster && audio && !audio.ended && audio.readyState >= 3 && audio.currentTime > 0) {
+      t = Math.min(audio.currentTime, DURATION);
+      elapsed = t;
+    }
+    else {
       elapsed += dt;
       t += dt * speedAt(elapsed);
-      currentT = t;
-      if (window.render) window.render(t);
-      requestAnimationFrame(loop);
     }
 
+    if (window.render) window.render(t);
     requestAnimationFrame(loop);
   }
 
-  function boot() {
-    if (!window.ready) { setTimeout(boot, 50); return; }
-    play();
+  function begin() {
+    last = performance.now();
+    requestAnimationFrame(loop);
     tryAudio(false);
     document.addEventListener("pointerdown", onFirstGesture, true);
     document.addEventListener("keydown", onFirstGesture, true);
   }
 
-  boot();
+  /* 先等 WebGL 就绪，再等音频缓冲到可播（最多 1.2s），最后才开表，避免起步就错位 */
+  function waitAudioReady(waited) {
+    var ready = !audio || audio.error || audio.readyState >= 3;
+    if (ready || waited >= 1200) { begin(); return; }
+    setTimeout(function () { waitAudioReady(waited + 60); }, 60);
+  }
+
+  function boot() {
+    if (!window.ready) { setTimeout(boot, 50); return; }
+    waitAudioReady(0);
+  }
+
+  /* 父页会在公告展示期间先把本页预热（不播放），收到 xmas-start 才真正开始 */
+  var standalone = window.self === window.top;
+  window.addEventListener("message", function (event) {
+    var data = event.data;
+    if (data && data.type === "xmas-start" && !started) {
+      started = true;
+      boot();
+    }
+  });
+
+  try {
+    if (window.parent !== window) parent.postMessage({ type: "xmas-ready" }, "*");
+  } catch (e) {}
+
+  if (standalone) {
+    started = true;
+    boot();
+  }
 })();
 </script>
 </body>

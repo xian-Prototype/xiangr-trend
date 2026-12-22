@@ -899,7 +899,7 @@ watch(isTrend, (trend) => {
 
     <AboutDialog :open="aboutOpen" @close="aboutOpen = false" />
     <NoticeDialog :open="noticeOpen" @close="dismissNotice" @snooze="snoozeNotice" />
-    <XmasScene :open="xmasOpen" @done="xmasOpen = false" />
+    <XmasScene :open="xmasOpen" :preload="noticeOpen" @done="xmasOpen = false" />
     <ToolDrawer :open="drawerOpen" :current="toolRoute" @close="drawerOpen = false" />
     <ToastHost />
   </div>
