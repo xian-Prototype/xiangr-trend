@@ -8,18 +8,8 @@ const t = useTrans()
 
 const frameSrc = `${import.meta.env.BASE_URL}xmas/xmas-tree.html`
 
-let fallbackTimer: number | undefined
-
 function close() {
   emit("done")
-}
-
-/** 动画页播放结束时由 iframe 内部 postMessage 通知，父页立即收起 */
-function onMessage(event: MessageEvent) {
-  const data = event.data as { type?: string } | null
-  if (data && data.type === "xmas-done") {
-    close()
-  }
 }
 
 function onKeydown(event: KeyboardEvent) {
@@ -29,22 +19,17 @@ function onKeydown(event: KeyboardEvent) {
 }
 
 function cleanup() {
-  window.removeEventListener("message", onMessage)
   document.removeEventListener("keydown", onKeydown)
-  window.clearTimeout(fallbackTimer)
   document.body.style.overflow = ""
 }
 
 watch(() => props.open, (open) => {
   if (open) {
-    window.addEventListener("message", onMessage)
     document.addEventListener("keydown", onKeydown)
     // 公告关闭时也会重置 overflow，放到下一拍再锁滚动，保证遮罩期间页面不动
     nextTick(() => {
       document.body.style.overflow = "hidden"
     })
-    // 兜底：iframe 异常（例如不支持 WebGL2）时，到点自动收起
-    fallbackTimer = window.setTimeout(close, 20000)
   }
   else {
     cleanup()

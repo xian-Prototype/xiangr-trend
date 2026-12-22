@@ -1937,27 +1937,27 @@ window.ready = false;
 </style>
 <script>
 (function () {
-  var DURATION = 18;
-  var finished = false;
-
-  function finish() {
-    if (finished) return;
-    finished = true;
-    try { parent.postMessage({ type: 'xmas-done' }, '*'); } catch (e) {}
-  }
+  var DURATION = 18;    // 正片时长（标题完整出现）
+  var IDLE_RATE = 0.1;  // 正片结束后的时间流速，保持飘雪与微光但不再推进剧情
 
   function play() {
     var origin = performance.now();
+    var idleStart = 0;
+
     function loop(now) {
-      var t = (now - origin) / 1000;
-      if (t >= DURATION) {
-        if (window.render) window.render(DURATION - 0.02);
-        finish();
-        return;
+      var elapsed = (now - origin) / 1000;
+      var t;
+      if (elapsed < DURATION) {
+        t = elapsed;
+      }
+      else {
+        if (!idleStart) idleStart = now;
+        t = DURATION + ((now - idleStart) / 1000) * IDLE_RATE;
       }
       if (window.render) window.render(t);
       requestAnimationFrame(loop);
     }
+
     requestAnimationFrame(loop);
   }
 
