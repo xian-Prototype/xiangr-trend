@@ -1665,6 +1665,8 @@ window.ready = false;
   //   13.0-18.0s: Damped golden-ratio finale (tree + reflection right, gold serif title left)
   // =========================================================================
   function getCamera(t) {
+    // 18s 后镜头定格在最终构图，粒子/飘雪等其余动效照常，避免长时间驻留时相机一路推进
+    t = Math.min(t, 18);
     let angle, radius, camY, lookX = 0, lookY = 0, lookZ = 0, bank = 0, fov = 45;
 
     if (t < 2.5) {
@@ -1841,7 +1843,9 @@ window.ready = false;
     const beatFrac = (t / 0.512) % 1.0;
     const beatRaw = Math.exp(-beatFrac * 5.2);
     const beatWeight = t < 1.0 ? 0.25 : (t < 6.2 ? 0.58 : (t < 7.98 ? 0.12 : (t < 16.5 ? 1.0 : 0.42)));
-    const beatPulse = beatRaw * beatWeight;
+    // 收尾后把节拍脉动淡出，驻留阶段不再整场明暗闪动
+    const beatCalm = 1.0 - smoothstep(18.0, 19.5, t);
+    const beatPulse = beatRaw * beatWeight * beatCalm;
 
     const energy = smoothstep(0.95, 2.5, t) * 0.45 + smoothstep(2.5, 8.0, t) * 0.55;
     let flash = 0.0;
