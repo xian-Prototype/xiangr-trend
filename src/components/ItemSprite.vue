@@ -8,7 +8,7 @@ const props = defineProps<{
 
 const symbol = computed(() => props.hrid.split("/").filter(Boolean).pop() ?? "")
 /** 雪碧图内容更新后递增版本号，避免浏览器沿用旧缓存 */
-const SPRITE_VERSION = "2"
+const SPRITE_VERSION = "3"
 
 const href = computed(() => `${import.meta.env.BASE_URL}sprites/items.svg?v=${SPRITE_VERSION}#${symbol.value}`)
 
