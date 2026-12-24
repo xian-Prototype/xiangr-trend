@@ -309,11 +309,14 @@ function isPositive(value: number) {
       <form class="filter-bar" @submit.prevent>
         <label class="tool-field field-dungeon">
           <span class="tool-label">{{ t("地牢") }}</span>
-          <select v-model="params.dungeonHrid" class="tool-select">
-            <option v-for="item in catalog" :key="item.hrid" :value="item.hrid">
-              {{ t(item.name) }}
-            </option>
-          </select>
+          <div class="dungeon-picker">
+            <ToolItemIcon :hrid="params.dungeonHrid" :size="20" />
+            <select v-model="params.dungeonHrid" class="tool-select">
+              <option v-for="item in catalog" :key="item.hrid" :value="item.hrid">
+                {{ t(item.name) }}
+              </option>
+            </select>
+          </div>
         </label>
 
         <div class="tool-field">
@@ -438,6 +441,14 @@ function isPositive(value: number) {
         <div class="kpi">
           <span class="kpi-label">{{ t("全队每日") }}</span>
           <strong class="kpi-value">{{ Format.price(result.teamDaily) }}</strong>
+        </div>
+        <div class="kpi">
+          <span class="kpi-label">{{ t("每日主箱") }}</span>
+          <strong class="kpi-value">{{ Format.number(result.mainChests * result.runsPerDay, 1) }}</strong>
+        </div>
+        <div class="kpi">
+          <span class="kpi-label">{{ t("每日精炼箱") }}</span>
+          <strong class="kpi-value">{{ Format.number(result.refinementChests * result.runsPerDay, 1) }}</strong>
         </div>
         <div class="kpi">
           <span class="kpi-label">{{ t("每轮毛收入") }}</span>
@@ -657,6 +668,17 @@ function isPositive(value: number) {
 
 .field-dungeon {
   grid-column: span 2;
+}
+
+.dungeon-picker {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+
+.dungeon-picker .tool-select {
+  flex: 1;
+  min-width: 0;
 }
 
 /* 两个勾选项合并成一格，挨在一起，不按网格宽度拉开 */

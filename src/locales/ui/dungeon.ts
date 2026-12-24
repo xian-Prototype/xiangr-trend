@@ -36,7 +36,9 @@ const zhCn: Record<string, string> = {
   "代币": "代币",
   "单价": "单价",
   "暂无数据": "暂无数据",
-  "#地牢口径说明": "门票按收到的普通宝箱数消耗，宝箱钥匙按普通箱与精炼箱总数消耗，开箱约回收 2% 的宝箱钥匙；掉落增益取自社区 buff，等级越高每人分到的箱子越多。"
+  "#地牢口径说明": "门票按收到的普通宝箱数消耗，宝箱钥匙按普通箱与精炼箱总数消耗，开箱约回收 2% 的宝箱钥匙；掉落增益取自社区 buff，等级越高每人分到的箱子越多。",
+  "每日主箱": "每日主箱",
+  "每日精炼箱": "每日精炼箱",
 }
 
 const zhTw: Record<string, string> = {
@@ -76,7 +78,9 @@ const zhTw: Record<string, string> = {
   "代币": "代幣",
   "单价": "單價",
   "暂无数据": "暫無資料",
-  "#地牢口径说明": "門票按收到的普通寶箱數消耗，寶箱鑰匙按普通箱與精煉箱總數消耗，開箱約回收 2% 的寶箱鑰匙；掉落增益取自社群 buff，等級越高每人分到的箱子越多。"
+  "#地牢口径说明": "門票按收到的普通寶箱數消耗，寶箱鑰匙按普通箱與精煉箱總數消耗，開箱約回收 2% 的寶箱鑰匙；掉落增益取自社群 buff，等級越高每人分到的箱子越多。",
+  "每日主箱": "每日主箱",
+  "每日精炼箱": "每日精煉箱",
 }
 
 const en: Record<string, string> = {
@@ -116,7 +120,9 @@ const en: Record<string, string> = {
   "代币": "Token",
   "单价": "Unit price",
   "暂无数据": "No data",
-  "#地牢口径说明": "Entry keys are consumed per normal chest received; chest keys per normal and refinement chest together. Opening chests returns about 2% of chest keys. The drop bonus is the community buff — the higher the level, the more chests each member gets."
+  "#地牢口径说明": "Entry keys are consumed per normal chest received; chest keys per normal and refinement chest together. Opening chests returns about 2% of chest keys. The drop bonus is the community buff — the higher the level, the more chests each member gets.",
+  "每日主箱": "Daily main chests",
+  "每日精炼箱": "Daily refinement chests",
 }
 
 const ja: Record<string, string> = {
@@ -156,7 +162,9 @@ const ja: Record<string, string> = {
   "代币": "トークン",
   "单价": "単価",
   "暂无数据": "データなし",
-  "#地牢口径说明": "入場鍵は受け取った通常宝箱の数だけ消費され、宝箱鍵は通常宝箱と精錬宝箱の合計数だけ消費されます。開封で宝箱鍵の約2%が戻ります。ドロップ増加はコミュニティバフで、レベルが高いほど1人あたりの宝箱が増えます。"
+  "#地牢口径说明": "入場鍵は受け取った通常宝箱の数だけ消費され、宝箱鍵は通常宝箱と精錬宝箱の合計数だけ消費されます。開封で宝箱鍵の約2%が戻ります。ドロップ増加はコミュニティバフで、レベルが高いほど1人あたりの宝箱が増えます。",
+  "每日主箱": "1日のメインチェスト",
+  "每日精炼箱": "1日の精錬チェスト",
 }
 
 const ko: Record<string, string> = {
@@ -196,7 +204,9 @@ const ko: Record<string, string> = {
   "代币": "토큰",
   "单价": "단가",
   "暂无数据": "데이터 없음",
-  "#地牢口径说明": "입장 열쇠는 받은 일반 상자 수만큼 소모되고, 상자 열쇠는 일반 상자와 정제 상자의 합계만큼 소모됩니다. 상자 개봉 시 상자 열쇠의 약 2%가 돌아옵니다. 드롭 증가는 커뮤니티 버프로, 레벨이 높을수록 1인당 상자가 늘어납니다."
+  "#地牢口径说明": "입장 열쇠는 받은 일반 상자 수만큼 소모되고, 상자 열쇠는 일반 상자와 정제 상자의 합계만큼 소모됩니다. 상자 개봉 시 상자 열쇠의 약 2%가 돌아옵니다. 드롭 증가는 커뮤니티 버프로, 레벨이 높을수록 1인당 상자가 늘어납니다.",
+  "每日主箱": "일일 일반 상자",
+  "每日精炼箱": "일일 정제 상자",
 }
 
 const fr: Record<string, string> = {
@@ -236,7 +246,9 @@ const fr: Record<string, string> = {
   "代币": "Jeton",
   "单价": "Prix unitaire",
   "暂无数据": "Aucune donnée",
-  "#地牢口径说明": "Les clés d'entrée sont consommées par coffre normal reçu, les clés de coffre par coffre normal et de raffinage confondus. L'ouverture rend environ 2 % des clés de coffre. Le bonus de butin vient du buff de guilde : plus le niveau est élevé, plus chaque membre reçoit de coffres."
+  "#地牢口径说明": "Les clés d'entrée sont consommées par coffre normal reçu, les clés de coffre par coffre normal et de raffinage confondus. L'ouverture rend environ 2 % des clés de coffre. Le bonus de butin vient du buff de guilde : plus le niveau est élevé, plus chaque membre reçoit de coffres.",
+  "每日主箱": "Coffres principaux / jour",
+  "每日精炼箱": "Coffres de raffinage / jour",
 }
 
 const es: Record<string, string> = {
@@ -276,7 +288,9 @@ const es: Record<string, string> = {
   "代币": "Ficha",
   "单价": "Precio unitario",
   "暂无数据": "Sin datos",
-  "#地牢口径说明": "Las llaves de entrada se consumen por cada cofre normal recibido y las llaves de cofre por el total de cofres normales y de refinado. Al abrir cofres se recupera cerca del 2 % de las llaves. El bonus de botín es el buff de comunidad: a mayor nivel, más cofres recibe cada miembro."
+  "#地牢口径说明": "Las llaves de entrada se consumen por cada cofre normal recibido y las llaves de cofre por el total de cofres normales y de refinado. Al abrir cofres se recupera cerca del 2 % de las llaves. El bonus de botín es el buff de comunidad: a mayor nivel, más cofres recibe cada miembro.",
+  "每日主箱": "Cofres principales / día",
+  "每日精炼箱": "Cofres de refinamiento / día",
 }
 
 const pt: Record<string, string> = {
@@ -316,7 +330,9 @@ const pt: Record<string, string> = {
   "代币": "Ficha",
   "单价": "Preço unitário",
   "暂无数据": "Sem dados",
-  "#地牢口径说明": "As chaves de entrada são consumidas por baú normal recebido e as chaves de baú pelo total de baús normais e de refino. Abrir baús devolve cerca de 2% das chaves. O bônus de drop é o buff da comunidade: quanto maior o nível, mais baús cada membro recebe."
+  "#地牢口径说明": "As chaves de entrada são consumidas por baú normal recebido e as chaves de baú pelo total de baús normais e de refino. Abrir baús devolve cerca de 2% das chaves. O bônus de drop é o buff da comunidade: quanto maior o nível, mais baús cada membro recebe.",
+  "每日主箱": "Baús principais / dia",
+  "每日精炼箱": "Baús de refino / dia",
 }
 
 const ru: Record<string, string> = {
@@ -356,7 +372,9 @@ const ru: Record<string, string> = {
   "代币": "Жетон",
   "单价": "Цена за штуку",
   "暂无数据": "Нет данных",
-  "#地牢口径说明": "Входные ключи тратятся по числу полученных обычных сундуков, ключи от сундуков — по сумме обычных и очищенных сундуков. При открытии возвращается около 2% ключей. Бонус добычи — гильдейский бафф: чем выше уровень, тем больше сундуков достаётся каждому."
+  "#地牢口径说明": "Входные ключи тратятся по числу полученных обычных сундуков, ключи от сундуков — по сумме обычных и очищенных сундуков. При открытии возвращается около 2% ключей. Бонус добычи — гильдейский бафф: чем выше уровень, тем больше сундуков достаётся каждому.",
+  "每日主箱": "Основные сундуки / день",
+  "每日精炼箱": "Сундуки очистки / день",
 }
 
 export default { zhCn, zhTw, en, ja, ko, fr, es, pt, ru }
