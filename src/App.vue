@@ -17,6 +17,7 @@ import { formatChange, formatClock, formatMoney } from "@/lib/format"
 import { getItemHistory, getItemValues, isHistoryEnabled } from "@/lib/history"
 import { readJSON, writeJSON } from "@/lib/storage"
 import { setTheme, themeMode } from "@/lib/theme"
+import { analyzePriceSeries } from "@/lib/spike"
 import ToolDrawer from "@/tools/components/ToolDrawer.vue"
 import ToastHost from "@/tools/components/ToastHost.vue"
 import { dataReady, dataStatus, retryDataSync } from "@/tools/boot"
@@ -309,22 +310,25 @@ const valueSeries = computed(() => {
     .filter(point => point.value > 0)
 })
 
+/** 摘要与图表共用同一套异常报价修正，避免最新点被人为抬价时顶部显示天文数字 */
+const askSamples = computed(() => analyzePriceSeries(chartPoints.value, "ask"))
+const bidSamples = computed(() => analyzePriceSeries(chartPoints.value, "bid"))
+
 const summary = computed(() => {
-  const list = chartPoints.value
-  const asks = list.map(point => point.ask).filter(value => value > 0)
-  const first = list[0]
-  const latest = list.at(-1)
-  const latestAsk = latest?.ask && latest.ask > 0 ? latest.ask : undefined
-  const latestBid = latest?.bid && latest.bid > 0 ? latest.bid : undefined
+  const asks = askSamples.value.map(sample => sample.value).filter(value => value > 0)
+  const bids = bidSamples.value.map(sample => sample.value).filter(value => value > 0)
+  const latestAsk = asks.at(-1)
+  const latestBid = bids.at(-1)
+  const firstAsk = asks[0]
   return {
     ask: latestAsk,
     bid: latestBid,
     high: asks.length ? Math.max(...asks) : undefined,
     low: asks.length ? Math.min(...asks) : undefined,
-    change: first?.ask && first.ask > 0 && latestAsk ? (latestAsk - first.ask) / first.ask : undefined,
+    change: firstAsk && latestAsk ? (latestAsk - firstAsk) / firstAsk : undefined,
     spread: latestAsk && latestBid ? latestAsk - latestBid : undefined,
-    count: list.length,
-    updatedAt: latest?.t
+    count: chartPoints.value.length,
+    updatedAt: chartPoints.value.at(-1)?.t
   }
 })
 
