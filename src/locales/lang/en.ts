@@ -265,7 +265,7 @@ export default {
   "左价": "Ask",
   "参考值": "Reference",
   "公告": "Reference value notice",
-  "公告正文": "Merry Christmas and happy holidays to everyone! 🎄",
+  "公告正文": "Merry Christmas to everyone!\nMay the year ahead be full of joy 🎄",
   "点击图例中的": "Click",
   "可切换该曲线是否显示。": "in the legend to hide or show that curve.",
   "知道了": "Got it",

@@ -231,7 +231,7 @@ export default {
   "左价": "Compra",
   "参考值": "Referência",
   "公告": "Valores de referência",
-  "公告正文": "Feliz Natal e boas festas para todos! 🎄",
+  "公告正文": "Feliz Natal a todos!\nQue o próximo ano seja repleto de alegria 🎄",
   "点击图例中的": "Clique em",
   "可切换该曲线是否显示。": "na legenda para ocultar ou exibir essa curva.",
   "知道了": "Entendi",

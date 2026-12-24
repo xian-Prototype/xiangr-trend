@@ -166,6 +166,7 @@ onBeforeUnmount(() => {
 }
 
 .notice-greeting-text {
+  white-space: pre-line;
   background: linear-gradient(100deg, var(--party-1), var(--party-2) 32%, var(--party-3) 58%, var(--party-1) 82%);
   background-size: 220% auto;
   -webkit-background-clip: text;
