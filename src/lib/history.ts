@@ -43,56 +43,15 @@ interface RawItemHistory {
   points: [number, Record<string, [number, number]>][]
 }
 
-/** 小时快照：每小时一份，包含全量物品 */
-interface HourlySnapshot {
-  t: number
-  i: Record<string, Record<string, [number, number]>>
-}
-
-/** 最多补多少个小时的未聚合数据，防止聚合任务长期失败时请求过多 */
-const MAX_EXTRA_HOURS = 30
-
-/** 按会话缓存小时快照，切换物品时不必重复下载 */
-const hourlyCache = new Map<string, Promise<HourlySnapshot | null>>()
-
-/** 与采集脚本一致：用北京时间命名的小时键，如 2026-12-04T22 */
-function hourKey(t: number) {
-  const text = new Date(t * 1000).toLocaleString("sv-SE", { timeZone: "Asia/Shanghai" })
-  return text.slice(0, 13).replace(" ", "T")
-}
-
-function loadHourly(key: string) {
-  const cached = hourlyCache.get(key)
-  if (cached) {
-    return cached
+/** 每种时间窗口对应一个预先拆分好的文件，前端只下载需要的那一个 */
+function windowFolder(days: number) {
+  if (days <= 7) {
+    return "7d"
   }
-  const request = fetchHistoryFile(`/hourly/${key}.json`)
-    .then(response => (response.ok ? response.json() as Promise<HourlySnapshot> : null))
-    .catch(() => null)
-  hourlyCache.set(key, request)
-  return request
-}
-
-/** 补上每日聚合之后尚未合并进序列的小时数据 */
-async function fetchPendingPoints(slug: string, since: number): Promise<HistoryPoint[]> {
-  const now = Math.floor(Date.now() / 1000)
-  const start = Math.max(Math.floor(since / 3600) * 3600, now - MAX_EXTRA_HOURS * 3600)
-  const keys: string[] = []
-  for (let t = start; t <= now; t += 3600) {
-    keys.push(hourKey(t))
+  if (days <= 30) {
+    return "30d"
   }
-  const snapshots = await Promise.all(keys.map(loadHourly))
-  const points: HistoryPoint[] = []
-  for (const snapshot of snapshots) {
-    if (!snapshot?.t || snapshot.t <= since) {
-      continue
-    }
-    const levels = snapshot.i?.[slug]
-    if (levels) {
-      points.push({ t: snapshot.t, levels })
-    }
-  }
-  return points
+  return ""
 }
 
 /** 是否配置了历史数据源 */
@@ -137,6 +96,7 @@ function toSlug(hrid: string) {
 
 /**
  * 获取某个物品的历史序列
+ * 主体来自按窗口预先拆分好的文件，最近一天的小时点来自按物品的增量文件
  * @param hrid 物品 hrid
  * @param days 只保留最近多少天
  */
@@ -145,34 +105,40 @@ export async function getItemHistory(hrid: string, days: number): Promise<ItemHi
     throw new Error("history source is not configured")
   }
   const slug = toSlug(hrid)
-  // latest.json 用于补上当天尚未被每日聚合覆盖的最新一个点
-  const [seriesResponse, latestResponse] = await Promise.all([
-    fetchHistoryFile(`/items/${slug}.json`),
-    fetchHistoryFile(`/latest.json`, { cache: "no-cache" }).catch(() => null)
+  const folder = windowFolder(days)
+  const [seriesResponse, recentResponse] = await Promise.all([
+    fetchHistoryFile(folder ? `/items/${folder}/${slug}.json` : `/items/${slug}.json`),
+    folder ? fetchHistoryFile(`/recent/${slug}.json`, { cache: "no-cache" }).catch(() => null) : null
   ])
-  // 每日聚合任务尚未产出时，用空序列占位，后续仍可由小时快照补点
+  // 聚合任务尚未产出时用空序列占位，不阻塞图表
   if (!seriesResponse.ok && seriesResponse.status !== 404) {
     throw new Error(`history HTTP ${seriesResponse.status}`)
   }
-  const raw = seriesResponse.status === 404
+  const series = seriesResponse.status === 404
     ? { hrid, points: [] as RawItemHistory["points"] }
     : await seriesResponse.json() as RawItemHistory
-  const points: HistoryPoint[] = raw.points.map(([t, levels]) => ({ t, levels }))
+  const points: HistoryPoint[] = series.points.map(([t, levels]) => ({ t, levels }))
 
-  // 聚合是每天一次，中间的小时点从 hourly 快照补齐
-  const lastAggregated = points.length > 0 ? points[points.length - 1].t : 0
-  points.push(...await fetchPendingPoints(slug, lastAggregated))
+  if (recentResponse?.ok) {
+    const recent = await recentResponse.json() as RawItemHistory
+    for (const [t, levels] of recent.points || []) {
+      points.push({ t, levels })
+    }
+  }
 
-  if (latestResponse?.ok) {
-    const latest = await latestResponse.json() as { t?: number, i?: Record<string, Record<string, [number, number]>> }
-    const latestLevels = latest?.i?.[slug]
-    if (latest?.t && latestLevels) {
-      points.push({ t: latest.t, levels: latestLevels })
+  // 新物品在首次聚合前连窗口文件和增量文件都没有，用最新快照兜底一个当前点
+  if (points.length === 0) {
+    const latest = await fetchHistoryFile("/latest.json", { cache: "no-cache" })
+      .then(response => (response.ok ? response.json() : null))
+      .catch(() => null) as { t?: number, i?: Record<string, Record<string, [number, number]>> } | null
+    const levels = latest?.i?.[slug]
+    if (latest?.t && levels) {
+      points.push({ t: latest.t, levels })
     }
   }
 
   const deadline = Date.now() / 1000 - days * 24 * 60 * 60
-  // 同一时间点可能同时来自聚合序列、小时快照和 latest，按时间戳去重
+  // 窗口文件与增量文件在时间上重叠，按时间戳去重
   const unique = new Map<number, HistoryPoint>()
   for (const point of points) {
     unique.set(point.t, point)
