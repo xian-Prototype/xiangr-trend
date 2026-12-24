@@ -1,0 +1,810 @@
+/**
+ * 战斗模拟 Worker：参考实现（MWICombatSimulator）的 Rust/WASM 引擎在 Worker 中运行，
+ * 避免 3.6MB 游戏数据投影与模拟主循环卡住页面。
+ *
+ * 协议：主线程 postMessage({ type: 'simulate', data, payload })，data 为已绑定的游戏数据快照
+ * （Worker 是独立模块实例，必须自己绑一次）。payload 与参考实现 worker 的 start_simulation
+ * 载荷同构：
+ *   { mode, snapshot, zoneHrid, difficultyTier, labyrinthHrid, roomLevel, labyrinthCrates,
+ *     labyrinthUpgrades, simulationMinutes, rounds, seed, combatScrollsEnabled, extra, pricing,
+ *     priceTable }
+ * 返回 { type: 'result', ... } 或 { type: 'error', message }。
+ */
+import { bindGameData } from '../dataBinding.js'
+
+const NANOSECONDS_PER_SECOND = 1_000_000_000
+const MAX_ROUNDS = 100
+
+function post(type, payload) {
+  self.postMessage({ type, ...payload })
+}
+
+function normalizeRounds(value) {
+  const numeric = Math.floor(Number(value))
+  if (!Number.isFinite(numeric)) {
+    return 1
+  }
+  return Math.min(MAX_ROUNDS, Math.max(1, numeric))
+}
+
+/** 与参考实现 worker.js 的 pickWasmSeed 同口径：有限数直接用，否则随机采一个 */
+function pickWasmSeed(seed) {
+  if (Number.isFinite(Number(seed))) {
+    return Number(seed) >>> 0
+  }
+  return (Math.random() * 0x100000000) >>> 0
+}
+
+/** 每轮平均明细：缺失轮按 0 计入，单位价由平均值反算 */
+function averageBreakdowns(list) {
+  const count = list.length || 1
+  const mergeRows = (key) => {
+    const map = new Map()
+    for (const breakdown of list) {
+      for (const row of breakdown?.[key] || []) {
+        const entry = map.get(row.itemHrid) || { amount: 0, totalValue: 0 }
+        entry.amount += Number(row.amount) || 0
+        entry.totalValue += Number(row.totalValue) || 0
+        map.set(row.itemHrid, entry)
+      }
+    }
+    return Array.from(map.entries())
+      .map(([itemHrid, entry]) => {
+        const amount = entry.amount / count
+        const totalValue = entry.totalValue / count
+        return {
+          itemHrid,
+          amount,
+          unitPrice: amount > 0 ? totalValue / amount : 0,
+          totalValue
+        }
+      })
+      .filter((row) => row.amount > 0)
+      .sort((left, right) => right.totalValue - left.totalValue || left.itemHrid.localeCompare(right.itemHrid))
+  }
+
+  const revenueItems = mergeRows('revenueItems')
+  const expenseItems = mergeRows('expenseItems')
+  const revenue = list.reduce((sum, item) => sum + (Number(item?.revenue) || 0), 0) / count
+  const expenses = list.reduce((sum, item) => sum + (Number(item?.expenses) || 0), 0) / count
+
+  return {
+    revenueItems,
+    expenseItems,
+    revenue,
+    expenses,
+    profit: revenue - expenses
+  }
+}
+
+/**
+ * 战斗属性预览：与参考实现 useHomeCombatPreview 同一条链路（playerMapper.buildCombatPreviewData），
+ * 只构造玩家与预览上下文、不跑模拟，因此可以在修改配置时快速刷新战斗属性面板。
+ */
+async function handlePreview(message) {
+  const startedAt = Date.now()
+  try {
+    bindGameData(message.data)
+    const [importExport, playerMapper] = await Promise.all([
+      import('./services/importExportMapper.js'),
+      import('./services/playerMapper.js')
+    ])
+
+    const payload = message.payload || {}
+    const imported = importExport.importSoloConfig(JSON.stringify(payload.snapshot || {}), null, null)
+    const playerConfig = { ...(imported?.player || {}), selected: true }
+    const extra = {
+      mooPass: Boolean(payload.extra?.mooPass),
+      comExp: Number(payload.extra?.comExp) || 0,
+      comDrop: Number(payload.extra?.comDrop) || 0,
+      combatScrollsEnabled: Boolean(payload.combatScrollsEnabled)
+    }
+
+    let context = null
+    if (payload.mode === 'labyrinth') {
+      const labyrinthHrid = String(payload.labyrinthHrid || '')
+      if (!labyrinthHrid) {
+        throw new Error('labyrinth-missing')
+      }
+      const crates = payload.labyrinthCrates || {}
+      context = {
+        mode: 'labyrinth',
+        labyrinthHrid,
+        roomLevel: Math.max(20, Math.floor(Number(payload.roomLevel) || 100)),
+        crates: [crates.coffee, crates.food, crates.tea].filter(Boolean),
+        shopUpgrades: payload.labyrinthUpgrades || {}
+      }
+    } else {
+      const zoneHrid = String(payload.zoneHrid || '')
+      if (!zoneHrid) {
+        throw new Error('zone-missing')
+      }
+      context = {
+        mode: 'zone',
+        zoneHrid,
+        difficultyTier: Math.max(0, Math.floor(Number(payload.difficultyTier) || 0)),
+        useDungeon: Boolean(payload.useDungeon)
+      }
+    }
+
+    const preview = playerMapper.buildCombatPreviewData(playerConfig, extra, context)
+    const player = preview.finalPlayer || preview.player
+    const aliases = playerMapper.COMBAT_PREVIEW_OFFICIAL_STAT_KEY_ALIASES || {}
+    const rows = playerMapper.COMBAT_PREVIEW_STAT_SPECS.map((spec) => ({
+      key: spec.key,
+      labelKey: aliases[spec.statNameKey] || spec.statNameKey,
+      fallbackLabel: spec.fallbackLabel,
+      format: spec.format,
+      value: Number(spec.getValue(player) || 0)
+    }))
+
+    post('preview-result', { rows, elapsedMs: Date.now() - startedAt })
+  } catch (error) {
+    post('preview-error', { message: String(error?.message || error) })
+  }
+}
+
+/**
+ * 批量模拟：按参考实现 runScope=all_* 的目标列表逐个跑模拟（同一 Worker 内顺序执行，
+ * 通过 batch-progress 推进度），每完成一个目标立即回报一行汇总，页面可边跑边填表。
+ */
+async function handleBatch(message) {
+  const startedAt = Date.now()
+  try {
+    bindGameData(message.data)
+    const [importExport, playerMapper, zoneModule, labyrinthModule, simulation, summaryModule, seededRandom, multiRoundModule] =
+      await Promise.all([
+        import('./services/importExportMapper.js'),
+        import('./services/playerMapper.js'),
+        import('./combatsimulator/zone.js'),
+        import('./combatsimulator/labyrinth.js'),
+        import('./services/wasmProductionSimulation.js'),
+        import('./services/summary.js'),
+        import('./services/seededRandom.js'),
+        import('./services/homeMultiRoundSimulation.js')
+      ])
+
+    const payload = message.payload || {}
+    const imported = importExport.importSoloConfig(JSON.stringify(payload.snapshot || {}), null, null)
+    const playerConfigs = [{ ...(imported?.player || {}), id: 1, selected: true }]
+    const partySnapshots = Array.isArray(payload.partySnapshots) ? payload.partySnapshots : []
+    for (const snapshot of partySnapshots.slice(0, 4)) {
+      try {
+        const partyImported = importExport.importSoloConfig(JSON.stringify(snapshot || {}), null, null)
+        if (partyImported?.player) {
+          playerConfigs.push({ ...partyImported.player, id: playerConfigs.length + 1, selected: true })
+        }
+      } catch (error) {
+        // 单个队友快照无法解析时跳过
+      }
+    }
+    const playerRefs = playerConfigs.map((config) => ({ id: config.id, name: config.name }))
+    const { buildSimulationExtraBuffs } = await import('./shared/simulationExtraBuffs.js')
+    const extraBuffs = buildSimulationExtraBuffs(payload.extra || {})
+
+    const pricing = payload.pricing || {}
+    const pricingOptions = {
+      dropMode: pricing.dropMode === 'ask' ? 'ask' : 'bid',
+      consumableMode: pricing.consumableMode === 'bid' ? 'bid' : 'ask',
+      taxMode: pricing.taxMode === 'none' ? 'none' : 'market',
+      priceTable: payload.priceTable || null
+    }
+
+    const targets = Array.isArray(payload.targets) ? payload.targets : []
+    if (targets.length === 0) {
+      throw new Error('batch-targets-empty')
+    }
+
+    const minutes = Math.max(1, Number(payload.simulationMinutes) || 60)
+    const simulationTimeLimit = minutes * 60 * NANOSECONDS_PER_SECOND
+    const options = {
+      minimalResult: false,
+      logCombatEvents: false,
+      enableHpMpVisualization: false,
+      combatScrollsEnabled: Boolean(payload.combatScrollsEnabled)
+    }
+    const roundSeeds = seededRandom.deriveSeedSet(
+      Number.isFinite(Number(payload.seed)) ? Number(payload.seed) : multiRoundModule.HOME_MULTI_ROUND_SEED_BASE,
+      targets.length
+    )
+
+    const rows = []
+    for (let index = 0; index < targets.length; index += 1) {
+      const target = targets[index] || {}
+      const targetRows = []
+      try {
+        const isLabyrinth = target.mode === 'labyrinth'
+        const labyrinth = isLabyrinth
+          ? new labyrinthModule.default(
+              String(target.labyrinthHrid || ''),
+              Math.max(1, Math.floor(Number(target.roomLevel) || 100)),
+              Array.isArray(target.crates) ? target.crates.filter(Boolean) : [],
+              target.shopUpgrades || {}
+            )
+          : null
+        const zone = isLabyrinth
+          ? null
+          : new (zoneModule.default)(String(target.zoneHrid || ''), Math.max(0, Math.floor(Number(target.difficultyTier) || 0)))
+        if (!isLabyrinth && !target.zoneHrid) {
+          throw new Error('zone-missing')
+        }
+        if (isLabyrinth && !target.labyrinthHrid) {
+          throw new Error('labyrinth-missing')
+        }
+
+        const zoneBuffs = isLabyrinth ? labyrinth.buffs : zone.buffs || []
+        const players = playerMapper.buildPlayersForSimulation(playerConfigs.map((config) => ({ ...config, selected: true })))
+        for (const player of players) {
+          player.zoneBuffs = zoneBuffs
+          player.extraBuffs = extraBuffs
+        }
+
+        const output = await simulation.tryRunWasmProductionRound({
+          useWasmEngine: true,
+          players,
+          zone,
+          labyrinth,
+          seed: roundSeeds[index],
+          simulationTimeLimit,
+          options
+        })
+        if (!output) {
+          throw new Error('engine-unavailable')
+        }
+
+        const summaryRows = summaryModule.summarizeResult(output.simResult, playerRefs, pricingOptions)
+        for (const summaryRow of summaryRows) {
+          const batchRow = {
+            playerHrid: summaryRow.playerHrid,
+            playerName: String(summaryRow.playerName || ''),
+            mode: isLabyrinth ? 'labyrinth' : 'zone',
+            zoneHrid: String(target.zoneHrid || ''),
+            difficultyTier: Number(target.difficultyTier) || 0,
+            labyrinthHrid: String(target.labyrinthHrid || ''),
+            roomLevel: Number(target.roomLevel) || 0,
+            zoneName: String(output.simResult?.zoneName || ''),
+            labyrinthName: String(output.simResult?.labyrinthName || ''),
+            encountersPerHour: Number(summaryRow.encountersPerHour) || 0,
+            deathsPerHour: Number(summaryRow.deathsPerHour) || 0,
+            totalXpPerHour: Number(summaryRow.totalXpPerHour) || 0,
+            profitPerHour: Number(summaryRow.profitPerHour) || 0,
+            revenuePerHour: Number(summaryRow.revenuePerHour) || 0,
+            expensesPerHour: Number(summaryRow.expensesPerHour) || 0,
+            simulatedTime: Number(summaryRow.simulatedTime) || 0
+          }
+          rows.push(batchRow)
+          targetRows.push(batchRow)
+        }
+      } catch (error) {
+        // 单个目标失败（无怪物表等）不终止整批
+      }
+      post('batch-progress', { done: index + 1, total: targets.length, rows: targetRows })
+    }
+
+    post('batch-done', { rows, elapsedMs: Date.now() - startedAt })
+  } catch (error) {
+    post('batch-error', { message: String(error?.message || error) })
+  }
+}
+
+const DETAIL_ROW_LIMIT = 12
+
+function isPlayerHrid(hrid) {
+  return /^player\d+$/.test(String(hrid || ''))
+}
+
+function findAliveEntry(simResult, name) {
+  const target = String(name || '')
+  return (simResult?.timeSpentAlive || []).find((entry) => String(entry?.name || '') === target) || null
+}
+
+function findAliveNs(simResult, name) {
+  return Number(findAliveEntry(simResult, name)?.timeSpentAlive || 0)
+}
+
+/** 把 attacks 的 [ability][hitValue]=count 结构汇总成 { ability: {casts,misses,damage} } */
+function mergeAbilityMap(target, abilityMap) {
+  for (const [ability, hitMap] of Object.entries(abilityMap || {})) {
+    const entry = target[ability] || { casts: 0, misses: 0, damage: 0 }
+    for (const [hitValue, countValue] of Object.entries(hitMap || {})) {
+      const count = Number(countValue || 0)
+      if (!Number.isFinite(count) || count <= 0) {
+        continue
+      }
+      entry.casts += count
+      if (hitValue === 'miss') {
+        entry.misses += count
+        continue
+      }
+      entry.damage += Number(hitValue || 0) * count
+    }
+    target[ability] = entry
+  }
+}
+
+function addResourceMap(target, sourceMap) {
+  for (const [source, amount] of Object.entries(sourceMap || {})) {
+    const value = Number(amount || 0)
+    if (value > 0) {
+      target.set(source, (target.get(source) || 0) + value)
+    }
+  }
+}
+
+function createAnalyticsAccumulator() {
+  return {
+    damageDone: new Map(),
+    damageTaken: new Map(),
+    hitpointsSpent: new Map(),
+    manaUsed: new Map(),
+    hitpointsGained: new Map(),
+    manapointsGained: new Map(),
+    bossSpawns: new Set(),
+    bossAliveNs: new Map(),
+    bossCounts: new Map(),
+    experience: {},
+    totalNs: 0,
+    isDungeon: false,
+    manaStatus: null
+  }
+}
+
+/** 与参考实现 SimulationResultsView 的单轮统计同口径：把本轮结果并入累计器 */
+function accumulateAnalytics(accumulator, simResult, playerHrid) {
+  const roundNs = Number(simResult?.simulatedTime || 0)
+  accumulator.totalNs += roundNs
+  accumulator.isDungeon = Boolean(simResult?.isDungeon)
+
+  for (const [targetHrid, abilityMap] of Object.entries(simResult?.attacks?.[playerHrid] || {})) {
+    const group = accumulator.damageDone.get(targetHrid) || { abilities: {}, aliveNs: 0 }
+    mergeAbilityMap(group.abilities, abilityMap)
+    group.aliveNs += findAliveNs(simResult, targetHrid)
+    accumulator.damageDone.set(targetHrid, group)
+  }
+
+  for (const [sourceHrid, targetMap] of Object.entries(simResult?.attacks || {})) {
+    if (isPlayerHrid(sourceHrid)) {
+      continue
+    }
+    const abilityMap = targetMap?.[playerHrid]
+    if (!abilityMap) {
+      continue
+    }
+    const group = accumulator.damageTaken.get(sourceHrid) || { abilities: {}, aliveNs: 0 }
+    mergeAbilityMap(group.abilities, abilityMap)
+    group.aliveNs += findAliveNs(simResult, sourceHrid)
+    accumulator.damageTaken.set(sourceHrid, group)
+  }
+
+  addResourceMap(accumulator.hitpointsSpent, simResult?.hitpointsSpent?.[playerHrid])
+  addResourceMap(accumulator.manaUsed, simResult?.manaUsed?.[playerHrid])
+  addResourceMap(accumulator.hitpointsGained, simResult?.hitpointsGained?.[playerHrid])
+  addResourceMap(accumulator.manapointsGained, simResult?.manapointsGained?.[playerHrid])
+
+  const exp = simResult?.experienceGained?.[playerHrid] || {}
+  for (const key of ['stamina', 'intelligence', 'attack', 'melee', 'defense', 'ranged', 'magic']) {
+    accumulator.experience[key] = (accumulator.experience[key] || 0) + (Number(exp[key]) || 0)
+  }
+
+  for (const rawName of Array.isArray(simResult?.bossSpawns) ? simResult.bossSpawns : []) {
+    const name = String(rawName || '')
+    if (!name) {
+      continue
+    }
+    accumulator.bossSpawns.add(name)
+    accumulator.bossAliveNs.set(name, (accumulator.bossAliveNs.get(name) || 0) + findAliveNs(simResult, name))
+    const count = Math.max(0, Number(findAliveEntry(simResult, name)?.count || 0))
+    accumulator.bossCounts.set(name, (accumulator.bossCounts.get(name) || 0) + count)
+  }
+
+  if (!accumulator.manaStatus) {
+    const ranOut = Boolean(simResult?.playerRanOutOfMana?.[playerHrid])
+    const stat = simResult?.playerRanOutOfManaTime?.[playerHrid]
+    let ratio = 0
+    if (ranOut && stat) {
+      const outTime =
+        Number(stat.totalTimeForOutOfMana || 0) +
+        (stat.isOutOfMana ? roundNs - Number(stat.startTimeForOutOfMana || 0) : 0)
+      ratio = roundNs > 0 ? (outTime / roundNs) * 100 : 0
+    }
+    accumulator.manaStatus = { ranOut, ratio }
+  }
+}
+
+function buildDamageRows(aggregate, seconds) {
+  const rows = Object.entries(aggregate || {})
+    .map(([ability, entry]) => ({
+      id: ability,
+      casts: Number(entry.casts || 0),
+      misses: Number(entry.misses || 0),
+      damage: Number(entry.damage || 0)
+    }))
+    .filter((entry) => entry.casts > 0 || entry.damage > 0)
+    .sort((left, right) => right.damage - left.damage)
+
+  if (rows.length === 0) {
+    return []
+  }
+
+  const safeSeconds = Math.max(1e-9, Number(seconds || 0))
+  const totalCasts = rows.reduce((sum, row) => sum + row.casts, 0)
+  const totalMisses = rows.reduce((sum, row) => sum + row.misses, 0)
+  const totalDamage = rows.reduce((sum, row) => sum + row.damage, 0)
+
+  const formatRow = (label, casts, misses, damage, isTotal) => ({
+    label,
+    isTotal,
+    hitChance: casts > 0 ? ((casts - misses) / casts) * 100 : 0,
+    dps: damage / safeSeconds,
+    pct: totalDamage > 0 ? (damage / totalDamage) * 100 : 0,
+    rawDamage: damage
+  })
+
+  const result = [formatRow('__total__', totalCasts, totalMisses, totalDamage, true)]
+  for (const row of rows) {
+    result.push(formatRow(row.id, row.casts, row.misses, row.damage, false))
+  }
+  return result.slice(0, DETAIL_ROW_LIMIT)
+}
+
+function buildDamageSummary(map, totalSeconds) {
+  const totalAggregate = {}
+  const details = []
+  for (const [id, group] of map) {
+    if (Object.keys(group.abilities).length === 0) {
+      continue
+    }
+    for (const [ability, entry] of Object.entries(group.abilities)) {
+      const target = totalAggregate[ability] || { casts: 0, misses: 0, damage: 0 }
+      target.casts += entry.casts
+      target.misses += entry.misses
+      target.damage += entry.damage
+      totalAggregate[ability] = target
+    }
+    const aliveSeconds = group.aliveNs / 1e9
+    details.push({
+      id,
+      rows: buildDamageRows(group.abilities, aliveSeconds > 0 ? aliveSeconds : totalSeconds)
+    })
+  }
+  return {
+    total: buildDamageRows(totalAggregate, totalSeconds),
+    details: details.filter((detail) => detail.rows.length > 0)
+  }
+}
+
+function buildAnalytics(accumulator) {
+  const totalSeconds = accumulator.totalNs / 1e9
+  const totalHours = totalSeconds / 3600
+  const toHourRows = (map) =>
+    Array.from(map.entries())
+      .map(([id, amount]) => ({ id, value: totalHours > 0 ? amount / totalHours : 0 }))
+      .filter((row) => row.value > 0)
+      .sort((left, right) => right.value - left.value)
+  const toRestoreRows = (map) => {
+    const entries = Array.from(map.entries())
+      .map(([id, amount]) => ({ id, amount: Number(amount) || 0 }))
+      .filter((entry) => entry.amount > 0)
+      .sort((left, right) => right.amount - left.amount)
+    if (entries.length === 0) {
+      return []
+    }
+    const total = entries.reduce((sum, entry) => sum + entry.amount, 0)
+    const safeSeconds = Math.max(1e-9, totalSeconds)
+    return [
+      { id: '__total__', perSecond: total / safeSeconds, pct: 100 },
+      ...entries.map((entry) => ({
+        id: entry.id,
+        perSecond: entry.amount / safeSeconds,
+        pct: total > 0 ? (entry.amount / total) * 100 : 0
+      }))
+    ].slice(0, DETAIL_ROW_LIMIT)
+  }
+
+  return {
+    simulatedSeconds: totalSeconds,
+    damageDone: buildDamageSummary(accumulator.damageDone, totalSeconds),
+    damageTaken: buildDamageSummary(accumulator.damageTaken, totalSeconds),
+    hpSpent: toHourRows(accumulator.hitpointsSpent),
+    manaUsed: toHourRows(accumulator.manaUsed),
+    hpRestored: toRestoreRows(accumulator.hitpointsGained),
+    mpRestored: toRestoreRows(accumulator.manapointsGained),
+    manaStatus: accumulator.manaStatus || { ranOut: false, ratio: 0 },
+    bossTime: Array.from(accumulator.bossSpawns).map((id) => ({
+      id,
+      count: accumulator.bossCounts.get(id) || 0,
+      timeAliveNs: accumulator.bossAliveNs.get(id) || 0,
+      isDungeon: accumulator.isDungeon
+    })),
+    experience: { ...accumulator.experience }
+  }
+}
+
+self.onmessage = async (event) => {
+  const message = event.data || {}
+  if (message.type === 'preview') {
+    await handlePreview(message)
+    return
+  }
+  if (message.type === 'batch') {
+    await handleBatch(message)
+    return
+  }
+  if (message.type !== 'simulate') {
+    return
+  }
+
+  const startedAt = Date.now()
+  try {
+    bindGameData(message.data)
+
+    const [
+      importExport,
+      playerMapper,
+      zoneModule,
+      labyrinthModule,
+      simulation,
+      summaryModule,
+      profitModule,
+      multiRoundModule,
+      seededRandom
+    ] = await Promise.all([
+      import('./services/importExportMapper.js'),
+      import('./services/playerMapper.js'),
+      import('./combatsimulator/zone.js'),
+      import('./combatsimulator/labyrinth.js'),
+      import('./services/wasmProductionSimulation.js'),
+      import('./services/summary.js'),
+      import('./services/profitEstimator.js'),
+      import('./services/homeMultiRoundSimulation.js'),
+      import('./services/seededRandom.js')
+    ])
+
+    // 主站快照直接走参考实现的导入入口（与参考站一键导入同一条链路）；
+    // partySnapshots 为额外队友快照（同为单人快照格式），按顺序分配 player2..player5。
+    const imported = importExport.importSoloConfig(JSON.stringify(message.payload?.snapshot || {}), null, null)
+    const playerConfigs = [{ ...(imported?.player || {}), id: 1, selected: true }]
+    const partySnapshots = Array.isArray(message.payload?.partySnapshots) ? message.payload.partySnapshots : []
+    for (const snapshot of partySnapshots.slice(0, 4)) {
+      try {
+        const partyImported = importExport.importSoloConfig(JSON.stringify(snapshot || {}), null, null)
+        if (partyImported?.player) {
+          playerConfigs.push({ ...partyImported.player, id: playerConfigs.length + 1, selected: true })
+        }
+      } catch (error) {
+        // 单个队友快照无法解析时跳过，不阻断整场模拟
+      }
+    }
+    const playerRefs = playerConfigs.map((config) => ({ id: config.id, name: config.name }))
+    const mode = message.payload?.mode === 'labyrinth' ? 'labyrinth' : 'zone'
+
+    // 与参考实现 worker 一致：区域/迷宫 / 额外 buff（社区经验/掉落、MooPass）必须挂到玩家上，
+    // 否则掉落与经验会按无增益口径计算。buff 对象按引用共享给全队伍（引擎首次写入会克隆）。
+    const { buildSimulationExtraBuffs } = await import('./shared/simulationExtraBuffs.js')
+    const extraBuffs = buildSimulationExtraBuffs(message.payload?.extra || {})
+
+    let zoneHrid = ''
+    let difficultyTier = 0
+    let labyrinthHrid = ''
+    let roomLevel = 0
+    let activeCrates = []
+    let shopUpgrades = {}
+
+    if (mode === 'labyrinth') {
+      labyrinthHrid = String(message.payload?.labyrinthHrid || '')
+      if (!labyrinthHrid) {
+        throw new Error('labyrinth-missing')
+      }
+      roomLevel = Math.max(1, Math.floor(Number(message.payload?.roomLevel) || 100))
+      const crates = message.payload?.labyrinthCrates || {}
+      activeCrates = [crates.coffee, crates.food, crates.tea].filter(Boolean)
+      // 商店升级等级：页面显式传入即权威覆盖；未传时沿用快照导入的等级
+      const upgradeSource = message.payload?.labyrinthUpgrades
+      shopUpgrades =
+        upgradeSource && typeof upgradeSource === 'object' && !Array.isArray(upgradeSource)
+          ? upgradeSource
+          : imported?.simulationSettings?.labyrinthUpgrades || {}
+    } else {
+      zoneHrid = String(message.payload?.zoneHrid || '')
+      if (!zoneHrid) {
+        throw new Error('zone-missing')
+      }
+      difficultyTier = Math.max(0, Math.floor(Number(message.payload?.difficultyTier) || 0))
+    }
+
+    // 每轮都重建 Zone/Labyrinth 实例：区域对象在模拟中会推进内部计数（encountersKilled /
+    // dungeonsCompleted），跨轮复用会把上一轮状态带进下一轮（参考实现每轮都是新 payload）。
+    function createTarget() {
+      if (mode === 'labyrinth') {
+        const labyrinth = new labyrinthModule.default(labyrinthHrid, roomLevel, activeCrates, shopUpgrades)
+        return { zone: null, labyrinth, zoneBuffs: labyrinth.buffs }
+      }
+      const zone = new (zoneModule.default)(zoneHrid, difficultyTier)
+      return { zone, labyrinth: null, zoneBuffs: zone.buffs || [] }
+    }
+
+    // 定价口径与参考实现 createProfitPricingOptions 一致（缺键默认 bid/ask/market）
+    const pricing = message.payload?.pricing || {}
+    const pricingOptions = {
+      dropMode: pricing.dropMode === 'ask' ? 'ask' : 'bid',
+      consumableMode: pricing.consumableMode === 'bid' ? 'bid' : 'ask',
+      taxMode: pricing.taxMode === 'none' ? 'none' : 'market',
+      priceTable: message.payload?.priceTable || null
+    }
+
+    const minutes = Math.max(1, Number(message.payload?.simulationMinutes) || 60)
+    const simulationTimeLimit = minutes * 60 * NANOSECONDS_PER_SECOND
+    const options = {
+      minimalResult: false,
+      // 与参考实现一致：单轮采集战斗事件（团灭回放需要），多轮关闭以控制内存
+      logCombatEvents: normalizeRounds(message.payload?.rounds) === 1,
+      enableHpMpVisualization: false,
+      combatScrollsEnabled: Boolean(message.payload?.combatScrollsEnabled)
+    }
+
+    const rounds = normalizeRounds(message.payload?.rounds)
+    // 多轮：固定基种子派生一组确定性种子（参考实现 HOME_MULTI_ROUND_SEED_BASE）；
+    // 单轮：显式 seed 优先，否则随机采种（每场独立随机流）。
+    const roundSeeds =
+      rounds > 1
+        ? seededRandom.deriveSeedSet(
+            Number.isFinite(Number(message.payload?.seed))
+              ? Number(message.payload?.seed)
+              : multiRoundModule.HOME_MULTI_ROUND_SEED_BASE,
+            rounds
+          )
+        : [pickWasmSeed(message.payload?.seed)]
+
+    const perRoundRows = []
+    const perRoundBreakdownsByPlayer = new Map(playerRefs.map((ref) => [`player${ref.id}`, []]))
+    const perRoundNoRngByPlayer = new Map(playerRefs.map((ref) => [`player${ref.id}`, []]))
+    const analyticsAccumulators = new Map(playerRefs.map((ref) => [`player${ref.id}`, createAnalyticsAccumulator()]))
+    let firstSimResult = null
+    let lastError = null
+
+    for (let index = 0; index < rounds; index += 1) {
+      try {
+        const { zone, labyrinth, zoneBuffs } = createTarget()
+        const players = playerMapper.buildPlayersForSimulation(playerConfigs.map((config) => ({ ...config, selected: true })))
+        if (players.length === 0) {
+          throw new Error('player-config-empty')
+        }
+        for (const player of players) {
+          player.zoneBuffs = zoneBuffs
+          player.extraBuffs = extraBuffs
+        }
+
+        const output = await simulation.tryRunWasmProductionRound({
+          useWasmEngine: true,
+          players,
+          zone,
+          labyrinth,
+          seed: roundSeeds[index],
+          simulationTimeLimit,
+          options
+        })
+
+        if (!output) {
+          const reason = simulation.getWasmProductionDiagnostics().lastFallbackReason || 'unknown'
+          throw new Error(`engine-unavailable: ${reason}`)
+        }
+
+        const simResult = output.simResult
+        if (!firstSimResult) {
+          firstSimResult = simResult
+        }
+        for (const ref of playerRefs) {
+          const hrid = `player${ref.id}`
+          accumulateAnalytics(analyticsAccumulators.get(hrid), simResult, hrid)
+        }
+        const rows = summaryModule.summarizeResult(simResult, playerRefs, pricingOptions)
+        if (rows.length > 0) {
+          perRoundRows.push(rows)
+          for (const ref of playerRefs) {
+            const hrid = `player${ref.id}`
+            perRoundBreakdownsByPlayer.get(hrid).push(profitModule.buildRandomProfitBreakdown(simResult, hrid, pricingOptions))
+            perRoundNoRngByPlayer.get(hrid).push(profitModule.buildNoRngProfitBreakdown(simResult, hrid, pricingOptions))
+          }
+        }
+      } catch (error) {
+        // 与参考实现多轮执行一致：单轮失败不终止整组，失败轮从统计中剔除
+        lastError = error
+      }
+    }
+
+    if (perRoundRows.length === 0) {
+      throw lastError || new Error('summary-empty')
+    }
+
+    // 多轮聚合与参考实现同源：winsorize + 中位数融合的稳健均值（summarizeSeries）；
+    // 每轮的行数组可以包含多名玩家，这里直接传入，聚合结果仍按 playerHrid 保持顺序。
+    let summaryRows = perRoundRows[0] || []
+    if (perRoundRows.length > 1) {
+      const { aggregatedRows } = multiRoundModule.aggregateMultiRoundRows(perRoundRows)
+      if (aggregatedRows.length > 0) {
+        summaryRows = aggregatedRows
+      }
+    }
+
+    // 团灭事件单独回传，避免在 result 里再序列化一份大日志
+    const wipeEvents = Array.isArray(firstSimResult?.wipeEvents) ? firstSimResult.wipeEvents : []
+    if (firstSimResult) {
+      delete firstSimResult.wipeEvents
+    }
+
+    const breakdownByPlayer = {}
+    const profitByPlayer = {}
+    const analyticsByPlayer = {}
+    for (const ref of playerRefs) {
+      const hrid = `player${ref.id}`
+      const breakdown = averageBreakdowns(perRoundBreakdownsByPlayer.get(hrid))
+      const noRng = perRoundNoRngByPlayer.get(hrid)
+      const expectedProfit = noRng.reduce((sum, item) => sum + (Number(item?.profit) || 0), 0) / (noRng.length || 1)
+      breakdownByPlayer[hrid] = breakdown
+      profitByPlayer[hrid] = {
+        revenue: breakdown.revenue,
+        expenses: breakdown.expenses,
+        profit: breakdown.profit,
+        expectedProfit
+      }
+      analyticsByPlayer[hrid] = buildAnalytics(analyticsAccumulators.get(hrid))
+    }
+
+    const primaryHrid = `player${playerRefs[0].id}`
+    const primaryRow = summaryRows.find((row) => row.playerHrid === primaryHrid) || summaryRows[0] || null
+
+    const multiRound =
+      perRoundRows.length > 1
+        ? {
+            rounds: perRoundRows.length,
+            perRoundByPlayer: Object.fromEntries(
+              playerRefs.map((ref) => {
+                const hrid = `player${ref.id}`
+                return [
+                  hrid,
+                  perRoundRows
+                    .map((rows) => {
+                      const row = rows.find((item) => item.playerHrid === hrid)
+                      return row
+                        ? {
+                            encountersPerHour: Number(row.encountersPerHour) || 0,
+                            deathsPerHour: Number(row.deathsPerHour) || 0,
+                            totalXpPerHour: Number(row.totalXpPerHour) || 0,
+                            profitPerHour: Number(row.profitPerHour) || 0
+                          }
+                        : null
+                    })
+                    .filter(Boolean)
+                ]
+              })
+            )
+          }
+        : null
+
+    post('result', {
+      result: firstSimResult,
+      summary: primaryRow,
+      summaryRows,
+      profit: profitByPlayer[primaryHrid],
+      profitByPlayer,
+      breakdown: breakdownByPlayer[primaryHrid],
+      breakdownByPlayer,
+      multiRound,
+      analytics: analyticsByPlayer[primaryHrid],
+      analyticsByPlayer,
+      wipeEvents,
+      wipeEventsCaptured: rounds === 1,
+      elapsedMs: Date.now() - startedAt,
+      playerName: String(playerConfigs[0].name || ''),
+      mode,
+      zoneHrid,
+      zoneName: mode === 'labyrinth' ? labyrinthHrid : String(firstSimResult?.zoneName || ''),
+      difficultyTier,
+      labyrinthHrid,
+      roomLevel,
+      simulationMinutes: minutes
+    })
+  } catch (error) {
+    post('error', { message: String(error?.message || error) })
+  }
+}

@@ -10,6 +10,7 @@ let bound = false
 let bridgePromise: Promise<any> | null = null
 let dungeonPromise: Promise<any> | null = null
 let priceTablePromise: Promise<any> | null = null
+let combatBridgePromise: Promise<any> | null = null
 
 function isGameDataReady(value: GameData | null | undefined) {
   if (!value) {
@@ -107,5 +108,37 @@ export async function getSkillingRuntime() {
   return {
     levelExperienceTable,
     skillingIndex: bridge.skillingData
+  }
+}
+
+/** 战斗模拟区域/迷宫目录：投影自运行时游戏数据，供页面选择区域、难度档与迷宫补给箱 */
+export async function getCombatRuntime() {
+  await ensureBridge()
+  if (!combatBridgePromise) {
+    combatBridgePromise = import("./combat/combatDataBridge.js")
+  }
+  const [bridge, upgradesModule, labyrinthConfig] = await Promise.all([
+    combatBridgePromise,
+    import("./combat/shared/labyrinthShopUpgrades.js"),
+    import("./combat/shared/labyrinthConfig.js")
+  ])
+  const index = bridge.gameDataIndex as Record<string, any> | null
+  if (!index || !Array.isArray(index.zones) || index.zones.length === 0) {
+    throw new Error("combat-index-empty")
+  }
+  return {
+    gameData: getBoundGameData() as Record<string, any> | null,
+    gameDataIndex: index,
+    zones: index.zones as Array<{ hrid: string, name: string, maxDifficulty: number, sortIndex: number }>,
+    dungeons: (Array.isArray(index.dungeons) ? index.dungeons : []) as Array<{ hrid: string, name: string, maxDifficulty: number, sortIndex: number }>,
+    labyrinths: (Array.isArray(index.labyrinthOptions) ? index.labyrinthOptions : []) as Array<{ hrid: string, name: string }>,
+    labyrinthCrates: (index.labyrinthCrates || { coffee: [], food: [], tea: [] }) as Record<string, Array<{ hrid: string, name: string }>>,
+    labyrinthShopUpgrades: (upgradesModule.COMBAT_LABYRINTH_SHOP_UPGRADES || []).map((upgrade: any) => ({
+      key: String(upgrade.key),
+      maxLevel: Number(upgradesModule.LABYRINTH_SHOP_UPGRADE_MAX_LEVEL) || 12
+    })),
+    roomLevelMin: Number(labyrinthConfig.LABYRINTH_ROOM_LEVEL_MIN) || 20,
+    roomLevelMax: Number(labyrinthConfig.LABYRINTH_ROOM_LEVEL_MAX) || 220,
+    roomLevelDefault: Number(labyrinthConfig.LABYRINTH_ROOM_LEVEL_DEFAULT) || 100
   }
 }

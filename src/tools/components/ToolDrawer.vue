@@ -29,6 +29,7 @@ const ICONS: Record<string, string> = {
   enhanposer: "M4 6h12M4 12h7M4 18h12M17 4l3 3-3 3M20 16l-3 3 3 3",
   enhanposest: "M12 2 3 7l9 5 9-5-9-5ZM3 12l9 5 9-5M3 17l9 5 9-5",
   dungeon: "M6 3h12a1 1 0 0 1 1 1v16a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1ZM9 7h6M9 12h6M9 17h3",
+  combat: "M14.5 17.5 3 6 3 3 6 3 17.5 14.5M13 19l6-6M16 16l4 4M19 21l2-2",
   skilling: "M4 20V10M10 20V4M16 20v-7M22 20H2",
   assets: "M4 8h16M4 8l2-4h12l2 4M5 8v11a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V8M9 12h6"
 }
@@ -48,6 +49,7 @@ const SUBTITLES: Record<string, string> = {
   enhanposer: "Enhancer Decompose",
   enhanposest: "Super Enhancer Decompose",
   dungeon: "Dungeon Profit",
+  combat: "Combat Simulation",
   skilling: "Skilling Route",
   assets: "Asset Valuation"
 }

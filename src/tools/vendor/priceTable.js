@@ -39,16 +39,21 @@ function applyCustomPrices(table) {
 }
 
 /**
- * @param {{ saleTaxPercent?: number, nonTradableValuation?: boolean }} [options]
+ * @param {{ saleTaxPercent?: number, nonTradableValuation?: boolean, taxMode?: string }} [options]
  */
 export function buildPriceTable(options = {}) {
   const saleTaxPercent = Number(options.saleTaxPercent)
   setDefaultMarketSaleFeeRate((Number.isFinite(saleTaxPercent) ? Math.min(100, Math.max(0, saleTaxPercent)) : 4) / 100)
+  // 与参考实现 createPricingState 同口径：不可交易物估值开关与计税模式在建表期就参与
+  // 合成条目（牛铃/披风/宝箱）的注入，税档切换必须同时传到 hydrate/rebuild，否则宝箱
+  // 合成价会停留在上一次税档。
   const nonTradableValuation = options.nonTradableValuation !== false
+  const taxMode = String(options.taxMode || '') === 'none' ? 'none' : 'market'
+  const tableOptions = { nonTradableValuation, taxMode }
   const table = hydratePriceTableWithMarketData(
     toMarketSnapshot(),
-    createDefaultPriceTable({ nonTradableValuation }),
-    { nonTradableValuation },
+    createDefaultPriceTable(tableOptions),
+    tableOptions,
   )
   applyCustomPrices(table)
   return table
