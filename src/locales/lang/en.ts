@@ -117,6 +117,14 @@ export default {
   "成品售价": "Selling Price",
   "单个利润": "Single Profit",
 
+  // 强化分析
+  "推荐保护等级": "Recommended Protection Level",
+  "成本分布": "Cost Distribution",
+  "保护等级": "Protection Level",
+  "预算": "Budget",
+  "预算成功率": "Budget Success Rate",
+  "均值": "Mean",
+
   "挤奶": "Milking",
   "采摘": "Foraging",
   "伐木": "Woodcutting",
@@ -225,6 +233,14 @@ export default {
   "初始等级": "Initial Level",
   "逃逸等级": "Escape Level",
   "#逃逸等级提示": "The level at which you stop enhancing and sell the gear.",
+  "#均值提示": "Average total cost of all simulated runs, pulled up by rare unlucky cases.",
+  "#P25提示": "25% of the simulated runs cost less than this.",
+  "#P50提示": "Median: half of the runs cost less, half cost more. Used as the default budget.",
+  "#P75提示": "75% of the simulated runs stay under this cost.",
+  "#P90提示": "A conservative budget: 90% of the runs stay under this cost.",
+  "#P99提示": "Close to the worst case: only about 1% of the runs cost more.",
+  "#预算提示": "Total coins you are willing to spend on this enhancement. Defaults to P50 when left empty.",
+  "#预算成功率提示": "Share of simulated runs that finish within the budget.",
   "逃逸价格": "Escape Price",
   "#逃逸价格提示": "The price of selling the gear at the escape level.",
   "白板价格": "+0 Price",
@@ -384,4 +400,11 @@ export default {
   "正在加载游戏数据…": "Loading game data…",
   "游戏数据加载失败，请检查网络连接后重试": "Failed to load game data. Check your connection and try again.",
   "暂时无法加载游戏数据": "Game data is temporarily unavailable.",
+  // Christmas intro
+  "圣诞祝福": "A Christmas Greeting",
+  "我们为您准备了圣诞祝福，播放时会有音乐。\n若您不便观看，可以选择不观看，或关闭声音。": "We've prepared a Christmas greeting for you, and it plays with music.\nIf it isn't a good moment, you can skip it or turn the sound off.",
+  "不观看": "Skip it",
+  "关闭声音": "Mute",
+  "让我们开始吧！": "Let's begin!",
+  "佩戴耳机，体验更佳": "Headphones make it better",
 }

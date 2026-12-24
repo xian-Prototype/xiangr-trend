@@ -12,6 +12,9 @@ export type ToolRouteKey =
   | "enhancest"
   | "enhanposer"
   | "enhanposest"
+  | "dungeon"
+  | "skilling"
+  | "assets"
 
 export interface ToolRouteMeta {
   key: ToolRouteKey
@@ -35,7 +38,10 @@ export const TOOL_ROUTES: ToolRouteMeta[] = [
   { key: "enhancer", title: "强化计算", icon: "enhancer" },
   { key: "enhancest", title: "超级强化计算", icon: "enhancest" },
   { key: "enhanposer", title: "强化分解", icon: "enhanposer" },
-  { key: "enhanposest", title: "超级强化分解", icon: "enhanposest" }
+  { key: "enhanposest", title: "超级强化分解", icon: "enhanposest" },
+  { key: "dungeon", title: "地牢收益", icon: "dungeon" },
+  { key: "skilling", title: "技能路线", icon: "skilling" },
+  { key: "assets", title: "资产估值", icon: "assets" }
 ]
 
 const ROUTE_KEYS = new Set<string>(TOOL_ROUTES.map(item => item.key))

@@ -27,7 +27,10 @@ const ICONS: Record<string, string> = {
   enhancer: "M14.5 4.5l5 5-9.5 9.5H5v-5L14.5 4.5ZM12.5 6.5l5 5M4 20h6",
   enhancest: "M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9L12 3ZM19 15l.9 2.1L22 18l-2.1.9L19 21l-.9-2.1L16 18l2.1-.9L19 15Z",
   enhanposer: "M4 6h12M4 12h7M4 18h12M17 4l3 3-3 3M20 16l-3 3 3 3",
-  enhanposest: "M12 2 3 7l9 5 9-5-9-5ZM3 12l9 5 9-5M3 17l9 5 9-5"
+  enhanposest: "M12 2 3 7l9 5 9-5-9-5ZM3 12l9 5 9-5M3 17l9 5 9-5",
+  dungeon: "M6 3h12a1 1 0 0 1 1 1v16a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1ZM9 7h6M9 12h6M9 17h3",
+  skilling: "M4 20V10M10 20V4M16 20v-7M22 20H2",
+  assets: "M4 8h16M4 8l2-4h12l2 4M5 8v11a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V8M9 12h6"
 }
 
 const SUBTITLES: Record<string, string> = {
@@ -43,7 +46,10 @@ const SUBTITLES: Record<string, string> = {
   enhancer: "Enhancer",
   enhancest: "Super Enhancer",
   enhanposer: "Enhancer Decompose",
-  enhanposest: "Super Enhancer Decompose"
+  enhanposest: "Super Enhancer Decompose",
+  dungeon: "Dungeon Profit",
+  skilling: "Skilling Route",
+  assets: "Asset Valuation"
 }
 
 /** 收纳进「打野」分组的栏目 */

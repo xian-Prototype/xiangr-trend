@@ -1,7 +1,7 @@
 import type { CalculatorConfig, Ingredient, IngredientWithPrice, Product } from "."
 import * as Format from "@/tools/utils/format"
 import type { ItemDetail } from "@/tools/types/game"
-import { getEnhancelateCache, getEnhancementExp, getEnhanceTimeCost, getEnhancingEssenceDropTable, getEnhancingRareDropTable, getGameDataApi, getPriceOf, setEnhancelateCache } from "@/tools/apis/game"
+import { getEnhancelateCache, getEnhancementExp, getEnhanceTimeCost, getEnhancingEssenceDropTable, getEnhancingRareDropTable, getGameDataApi, getItemDetailOf, getPriceOf, setEnhancelateCache } from "@/tools/apis/game"
 import { getBuffOf, getEnhanceSuccessRatio, getTeaIngredientList } from "@/tools/apis/player"
 import { getTrans } from "@/locales"
 import Calculator from "."
@@ -91,7 +91,6 @@ function createEnhancelateMatrixCache(
   escapeLevel: number
 ): { getResult: (originLevel: number) => EnhancelateResult } {
   const targetLevel = enhanceLevel
-  const successRateTable = getGameDataApi().enhancementLevelSuccessRateTable
   const offset = escapeLevel + 1
   const size = targetLevel - offset
   const results: Record<number, EnhancelateResult> = {}
@@ -102,20 +101,7 @@ function createEnhancelateMatrixCache(
     }
   }
 
-  const successRatio = getEnhanceSuccessRatio(item)
-  const blessed = getBuffOf("enhancing", "Blessed")
-  const levelUp = new Array<number>(targetLevel)
-  const levelLeap = new Array<number>(targetLevel)
-  const failRate = new Array<number>(targetLevel)
-  const successEnhance = new Array<number>(targetLevel)
-  for (let i = 0; i < targetLevel; i++) {
-    const rate = successRateTable[i]
-    const sr = rate * (1 + successRatio)
-    successEnhance[i] = sr
-    levelUp[i] = Math.min(1, sr * (1 - blessed))
-    levelLeap[i] = sr * blessed
-    failRate[i] = 1 - sr
-  }
+  const { success: successEnhance, levelUp, levelLeap, fail: failRate } = getEnhanceRateTable(item, targetLevel)
 
   // 构造 A = I - P_sub（删除 escapeLevel+1 之前的行列）
   const A: number[][] = Array.from({ length: size }, () => new Array<number>(size).fill(0))
@@ -430,3 +416,212 @@ export class EnhanceCalculator extends Calculator {
 
   // #endregion
 }
+
+/** 强化的每级概率表（已计入强化成功率加成与祝福茶跳级） */
+export interface EnhanceRateTable {
+  /** 计入加成后的成功率 */
+  success: number[]
+  /** 成功且不跳级时升级 1 级的概率 */
+  levelUp: number[]
+  /** 跳升 2 级的概率 */
+  levelLeap: number[]
+  /** 失败概率 */
+  fail: number[]
+}
+
+export function getEnhanceRateTable(item: ItemDetail, targetLevel: number): EnhanceRateTable {
+  const successRateTable = getGameDataApi().enhancementLevelSuccessRateTable
+  const successRatio = getEnhanceSuccessRatio(item)
+  const blessed = getBuffOf("enhancing", "Blessed")
+  const success: number[] = []
+  const levelUp: number[] = []
+  const levelLeap: number[] = []
+  const fail: number[] = []
+  for (let i = 0; i < targetLevel; i++) {
+    const sr = (successRateTable[i] ?? 0) * (1 + successRatio)
+    success.push(sr)
+    levelUp.push(Math.min(1, sr * (1 - blessed)))
+    levelLeap.push(sr * blessed)
+    fail.push(1 - sr)
+  }
+  return { success, levelUp, levelLeap, fail }
+}
+
+// #region 成本分布（蒙特卡洛）
+
+export interface EnhanceSimulationOptions {
+  hrid: string
+  enhanceLevel: number
+  originLevel: number
+  escapeLevel: number
+  protectLevel: number
+  /** 每次行动的材料费 */
+  matCostPerAction: number
+  /** 每次行动折算的工时费 */
+  hourlyPerAction: number
+  /** 每个保护物的价格 */
+  protectCost: number
+  /** 初始物品成本 */
+  itemCost: number
+  /** 总成本系数（溢价率 / 税率） */
+  multiplier: number
+  /** 模拟次数 */
+  samples?: number
+}
+
+export interface EnhanceCostSimulation {
+  /** 实际模拟次数，0 表示无法模拟 */
+  samples: number
+  /** 升序排列的每轮总成本，可直接取分位 */
+  costs: number[]
+  /** 平均总成本 */
+  mean: number
+  /** 平均行动次数 */
+  actions: number
+  /** 平均保护物消耗 */
+  protects: number
+  /** 达成目标等级的比例 */
+  successRate: number
+}
+
+const DEFAULT_SIMULATION_SAMPLES = 10000
+/** 单轮模拟的行动次数上限，防止成功率极低时陷入长循环 */
+const MAX_SIMULATION_ACTIONS = 100000
+/** 每次统计的总步数预算：期望次数越高样本越少，保证高等级/低成功率下也不卡顿 */
+const SIMULATION_STEP_BUDGET = 2000000
+const MIN_SIMULATION_SAMPLES = 150
+
+/** 固定种子的伪随机数，保证同样的输入得到同样的分布 */
+function mulberry32(seed: number) {
+  let state = seed >>> 0
+  return () => {
+    state = (state + 0x6D2B79F5) >>> 0
+    let t = state
+    t = Math.imul(t ^ (t >>> 15), t | 1)
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61)
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296
+  }
+}
+
+function hashString(text: string) {
+  let hash = 2166136261
+  for (let i = 0; i < text.length; i++) {
+    hash ^= text.charCodeAt(i)
+    hash = Math.imul(hash, 16777619)
+  }
+  return hash >>> 0
+}
+
+/**
+ * 蒙特卡洛模拟一次完整强化过程的总成本分布
+ */
+export function simulateEnhanceCost(options: EnhanceSimulationOptions): EnhanceCostSimulation {
+  const empty: EnhanceCostSimulation = { samples: 0, costs: [], mean: 0, actions: 0, protects: 0, successRate: 0 }
+  const item = getItemDetailOf(options.hrid)
+  const target = options.enhanceLevel
+  if (!item || !item.enhancementCosts || target <= options.originLevel) {
+    return empty
+  }
+  // 期望次数越高（保护等级过高导致频繁跌回）时自动减少样本数，使单次统计耗时保持稳定
+  const expectedActions = getEnhancelateResult(item, target, options.originLevel, options.escapeLevel, options.protectLevel).actions
+  const sampleLimit = Number.isFinite(expectedActions) && expectedActions > 0
+    ? Math.floor(SIMULATION_STEP_BUDGET / expectedActions)
+    : DEFAULT_SIMULATION_SAMPLES
+  const samples = Math.max(
+    MIN_SIMULATION_SAMPLES,
+    Math.min(Math.floor(options.samples ?? DEFAULT_SIMULATION_SAMPLES), sampleLimit)
+  )
+  const rates = getEnhanceRateTable(item, target)
+  const seed = hashString(`${options.hrid}|${target}|${options.originLevel}|${options.escapeLevel}|${options.protectLevel}`)
+  const random = mulberry32(seed)
+  const costs = new Array<number>(samples)
+  let totalCost = 0
+  let totalActions = 0
+  let totalProtects = 0
+  let successCount = 0
+  // 循环内的量全部提到局部变量，减少逐次属性读取
+  const actionCost = options.matCostPerAction + options.hourlyPerAction
+  const originLevel = options.originLevel
+  const escapeLevel = options.escapeLevel
+  const protectLevel = options.protectLevel
+  const protectCost = options.protectCost
+  const itemCost = options.itemCost
+  const multiplier = options.multiplier
+  const levelUp = rates.levelUp
+  const levelLeap = rates.levelLeap
+
+  for (let sample = 0; sample < samples; sample++) {
+    let level = originLevel
+    let spend = 0
+    let actions = 0
+    let protects = 0
+    while (level < target && level > escapeLevel) {
+      if (actions >= MAX_SIMULATION_ACTIONS) {
+        break
+      }
+      actions++
+      spend += actionCost
+      const value = random()
+      const leap = levelLeap[level]
+      const up = levelUp[level]
+      if (value < leap) {
+        level = Math.min(target, level + 2)
+      } else if (value < leap + up) {
+        level++
+      } else if (level >= protectLevel) {
+        protects++
+        spend += protectCost
+        level--
+      } else {
+        level = 0
+      }
+    }
+    if (level >= target) {
+      successCount++
+    }
+    const cost = (spend + itemCost) * multiplier
+    costs[sample] = cost
+    totalCost += cost
+    totalActions += actions
+    totalProtects += protects
+  }
+
+  costs.sort((a, b) => a - b)
+  return {
+    samples,
+    costs,
+    mean: totalCost / samples,
+    actions: totalActions / samples,
+    protects: totalProtects / samples,
+    successRate: successCount / samples
+  }
+}
+
+/** 取升序数组的分位数 */
+export function getQuantile(sortedValues: number[], quantile: number): number {
+  if (!sortedValues.length) {
+    return 0
+  }
+  const index = Math.round((sortedValues.length - 1) * Math.min(1, Math.max(0, quantile)))
+  return sortedValues[index]
+}
+
+/** 预算之内完成强化的样本比例 */
+export function getBudgetRate(sortedCosts: number[], budget: number): number {
+  if (!sortedCosts.length) {
+    return 0
+  }
+  let low = 0
+  let high = sortedCosts.length
+  while (low < high) {
+    const mid = (low + high) >> 1
+    if (sortedCosts[mid] <= budget) {
+      low = mid + 1
+    } else {
+      high = mid
+    }
+  }
+  return low / sortedCosts.length
+}
+
+// #endregion

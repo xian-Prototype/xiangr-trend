@@ -1126,3 +1126,96 @@
     align-items: flex-start;
   }
 }
+
+/* --------------------------------- 物品候选下拉 --------------------------------- */
+
+.item-suggest {
+  position: fixed;
+  z-index: 3200;
+  display: none;
+  max-height: 260px;
+  padding: 4px;
+  overflow-y: auto;
+  border: 1px solid var(--line-strong);
+  border-radius: 10px;
+  background: var(--surface-2);
+  box-shadow: var(--shadow-2);
+  overscroll-behavior: contain;
+}
+
+.item-suggest-option {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  padding: 4px 9px;
+  border-radius: 6px;
+  color: var(--text-2);
+  font-size: 12.5px;
+  line-height: 1.5;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.item-suggest-icon {
+  flex: none;
+  width: 18px;
+  height: 18px;
+}
+
+.item-suggest-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.item-suggest-option.is-active,
+.item-suggest-option:hover {
+  background: color-mix(in srgb, var(--brass) 16%, transparent);
+  color: var(--brass);
+}
+
+/* 油猴脚本（MWICombatSimulator 主站导入脚本）注入的导入按钮，样式对齐站内按钮 */
+#mwi-tm-import-control {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+#mwi-tm-import-control .button-tool {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  background: color-mix(in srgb, var(--brass) 12%, transparent);
+  color: var(--text-1, inherit);
+  font: inherit;
+  font-size: 12.5px;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: border-color 120ms ease, background 120ms ease;
+}
+
+#mwi-tm-import-control .button-tool:hover:not(:disabled) {
+  border-color: var(--brass);
+  background: color-mix(in srgb, var(--brass) 20%, transparent);
+}
+
+#mwi-tm-import-control .button-tool:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+
+#mwi-tm-import-status {
+  font-size: 11.5px;
+  color: var(--text-3);
+  white-space: nowrap;
+}
+
+#mwi-tm-import-status.text-success {
+  color: var(--up);
+}
+
+#mwi-tm-import-status.text-destructive {
+  color: var(--down);
+}

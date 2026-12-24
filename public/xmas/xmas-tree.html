@@ -2005,6 +2005,11 @@ window.ready = false;
   var audioStarted = false;
   var audioMaster = false;   // 音频真正开始播放后，画面时间以音频为准
   var started = false;
+  /* 父页面用 ?preload=1 打开时只下载素材并预热首帧，收到 xmas-start 消息才真正开始 */
+  var PRELOAD = /[?&]preload=1/.test(location.search);
+  var muted = false;
+  var booted = false;
+  var startReq = null;
   var t = 0;
   var elapsed = 0;
   var last = 0;
@@ -2021,6 +2026,7 @@ window.ready = false;
   function tryAudio(fromGesture) {
     if (!audio || audioStarted) return;
     audio.volume = 0.8;
+    audio.muted = muted;
     if (fromGesture) {
       audio.currentTime = Math.min(t, DURATION - 0.4);
     }
@@ -2031,7 +2037,7 @@ window.ready = false;
         audioMaster = true;
         if (hint) hint.classList.remove("is-on");
       }).catch(function () {
-        if (hint) hint.classList.add("is-on");
+        if (hint && !muted) hint.classList.add("is-on");
       });
     }
     else {
@@ -2043,6 +2049,7 @@ window.ready = false;
   function onFirstGesture() {
     document.removeEventListener("pointerdown", onFirstGesture, true);
     document.removeEventListener("keydown", onFirstGesture, true);
+    if (muted) return;
     tryAudio(true);
   }
 
@@ -2066,24 +2073,49 @@ window.ready = false;
   }
 
   function begin() {
+    if (started) return;
+    started = true;
     last = performance.now();
     requestAnimationFrame(loop);
     tryAudio(false);
+    if (muted) return;
     document.addEventListener("pointerdown", onFirstGesture, true);
     document.addEventListener("keydown", onFirstGesture, true);
   }
 
+  /* 父页面点击“让我们开始吧/关闭声音”后由 postMessage 触发，静音与否由父页面决定 */
+  function start(withMute) {
+    if (started) return;
+    muted = !!withMute;
+    begin();
+  }
+
+  window.addEventListener("message", function (e) {
+    if (e.origin !== location.origin) return;
+    var data = e.data;
+    if (!data || data.type !== "xmas-start") return;
+    startReq = !!data.muted;
+    if (booted) start(startReq);
+  });
+
   /* 先等 WebGL 就绪，再等音频缓冲到可播（最多 1.2s），最后才开表，避免起步就错位 */
-  function waitAudioReady(waited) {
+  function waitAudioReady(waited, idle) {
     var ready = !audio || audio.error || audio.readyState >= 3;
-    if (ready || waited >= 1200) { begin(); return; }
-    setTimeout(function () { waitAudioReady(waited + 60); }, 60);
+    if (ready || waited >= 1200) {
+      if (!idle) { begin(); return; }
+      /* 预加载模式：先渲染一帧把着色器编译好，父页面随时可以喊开始 */
+      booted = true;
+      if (window.render) window.render(0);
+      if (startReq !== null) start(startReq);
+      return;
+    }
+    setTimeout(function () { waitAudioReady(waited + 60, idle); }, 60);
   }
 
   function boot() {
     // window.render 在造型脚本里已提前挂好，fonts.ready 不稳定的环境下也能起播
     if (!window.render) { setTimeout(boot, 50); return; }
-    waitAudioReady(0);
+    waitAudioReady(0, PRELOAD);
   }
 
   boot();

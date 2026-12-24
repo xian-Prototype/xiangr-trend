@@ -184,6 +184,7 @@ function sellPriceFormat(row: Calculator): string {
               v-model="ldSearchData.name"
               class="tool-input"
               type="text"
+              v-item-suggest
               :placeholder="t('请输入')"
               @input="handleSearchLD"
             >

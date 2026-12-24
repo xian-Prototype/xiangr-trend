@@ -27,6 +27,10 @@ export default defineConfig(({ mode }) => {
       open: true,
       cors: true
     },
+    // 生活技能路线计算跑在 Worker 里，需要在 Worker 内动态载入计算模块 → 用 ES 格式
+    worker: {
+      format: "es"
+    },
     build: {
       rollupOptions: {
         output: {

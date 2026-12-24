@@ -156,6 +156,7 @@ const onPriceStatusChange = usePriceStatus("junglest-price-status")
               <input
                 v-model="ldSearchData.name"
                 class="tool-input name-input"
+                v-item-suggest
                 :placeholder="t('请输入')"
                 @input="handleSearchLD"
               >

@@ -140,6 +140,7 @@ const { t } = useI18n()
                 id="manual-price-search"
                 v-model="priceSearchData.name"
                 class="tool-input is-sm search-input"
+                v-item-suggest
                 :placeholder="t('请输入')"
                 @input="onSearchInput"
               >

@@ -10,7 +10,9 @@ import { useEnhancerStore } from "@/tools/stores/enhancer"
 import { COIN_HRID } from "@/tools/stores/game"
 import { usePlayerStore } from "@/tools/stores/player"
 import ActionConfig from "@/tools/components/tool/ActionConfig.vue"
+import EnhanceInsight from "@/tools/components/tool/EnhanceInsight.vue"
 import GameInfo from "@/tools/components/tool/GameInfo.vue"
+import HelpTip from "@/tools/components/tool/HelpTip.vue"
 import ToolItemIcon from "@/tools/components/ToolItemIcon.vue"
 import ToolModal from "@/tools/components/ToolModal.vue"
 import { useTrans } from "@/locales"
@@ -42,10 +44,14 @@ const currentDecompose = ref({
 const defaultConfig = {
   hourlyRate: 5000000,
   taxRate: 2,
+  saleTaxRate: 2,
   enhanceLevel: 10,
   originLevel: 0,
   escapeLevel: -1
 }
+
+/** 成品卖出扣税系数 */
+const saleRate = computed(() => 1 - Math.min(100, Math.max(0, enhancerStore.advancedConfig.saleTaxRate ?? defaultConfig.saleTaxRate)) / 100)
 
 onMounted(() => {
   const hrid = enhancerStore.advancedConfig.hrid
@@ -251,8 +257,7 @@ const results = computed<EnhanceResultItem[]>(() => {
         : currentItemOriginPrice.value
     const totalCostNoHourly = matCost + curentItemPrice
     let totalCost = totalCostNoHourly + (enhancerStore.advancedConfig.hourlyRate ?? defaultConfig.hourlyRate) * (actions / calc.actionsPH)
-    const taxRate = (1 - (enhancerStore.advancedConfig.taxRate ?? defaultConfig.taxRate) / 100)
-    totalCost /= taxRate
+    totalCost /= Math.max(0.01, saleRate.value)
 
     /**
      * tag = 0时，利用工时费计算指导价
@@ -270,7 +275,7 @@ const results = computed<EnhanceResultItem[]>(() => {
         : currentItemEscapePrice.value)
 
     // 逃逸损耗
-    const fallingRate = (curentItemPrice - escapePrice * 0.98) / actions * calc.actionsPH
+    const fallingRate = (curentItemPrice - escapePrice * saleRate.value) / actions * calc.actionsPH
 
     /**
      * tag = 1时，利用指导价计算工时费
@@ -289,10 +294,10 @@ const results = computed<EnhanceResultItem[]>(() => {
       productPrice = currentDecomposePrice.value
     }
 
-    const hourlyCost = ((productPrice * (targetRate + leapRate) + escapePrice * escapeRate) * 0.98 - totalCostNoHourly) / actions * calc.actionsPH
+    const hourlyCost = ((productPrice * (targetRate + leapRate) + escapePrice * escapeRate) * saleRate.value - totalCostNoHourly) / actions * calc.actionsPH
 
     // 单件利润
-    const profitPP = (productPrice * (targetRate + leapRate) + escapePrice * escapeRate) * 0.98 - totalCostNoHourly
+    const profitPP = (productPrice * (targetRate + leapRate) + escapePrice * escapeRate) * saleRate.value - totalCostNoHourly
 
     const guidePrice = (totalCost - escapePrice * escapeRate) / (targetRate + leapRate)
     const seconds = actions / calc.actionsPH * 3600
@@ -351,6 +356,43 @@ const activeTab = computed(() => enhancerStore.advancedConfig.tab ?? "0")
 function setTab(tab: string) {
   enhancerStore.advancedConfig.tab = tab
 }
+
+/** 成本分布 / 贤者之镜路线的公共入参 */
+const insightConfig = computed(() => {
+  const hrid = currentItem.value.hrid
+  if (!hrid) {
+    return undefined
+  }
+  const enhanceLevel = enhancerStore.advancedConfig.enhanceLevel ?? defaultConfig.enhanceLevel
+  const originLevel = enhancerStore.advancedConfig.originLevel ?? defaultConfig.originLevel
+  const escapeLevel = enhancerStore.advancedConfig.escapeLevel ?? defaultConfig.escapeLevel
+  const calc = new EnhanceCalculator({
+    hrid,
+    enhanceLevel,
+    protectLevel: Math.min(Math.max(2, escapeLevel + 1), enhanceLevel),
+    originLevel,
+    escapeLevel
+  })
+  const matCostPerAction = enhancementCosts.value.reduce((acc, item) => {
+    const price = typeof item.price === "number" ? item.price : item.originPrice
+    return acc + price * item.count
+  }, 0)
+  const protectCost = typeof currentItem.value.protection?.price === "number"
+    ? currentItem.value.protection.price
+    : currentItem.value.protection?.originPrice ?? 0
+  const taxRate = (enhancerStore.advancedConfig.saleTaxRate ?? defaultConfig.saleTaxRate) / 100
+  return {
+    hrid,
+    enhanceLevel,
+    originLevel,
+    escapeLevel,
+    matCostPerAction,
+    hourlyPerAction: (enhancerStore.advancedConfig.hourlyRate ?? defaultConfig.hourlyRate) / calc.actionsPH,
+    protectCost,
+    itemCost: typeof currentItem.value.price === "number" ? currentItem.value.price : currentItemOriginPrice.value,
+    multiplier: taxRate >= 1 ? 1 : 1 / (1 - taxRate)
+  }
+})
 
 const guidePriceTip = [
   "总成本 = 材料费用 + 工时费 + 1个初始物品成本",
@@ -420,11 +462,13 @@ function setEscapeLevel(event: Event) {
   enhancerStore.advancedConfig.escapeLevel = clampNumber(parseNumber(event), -1, max)
 }
 
-function setConfigNumber(key: "hourlyRate" | "taxRate" | "enhanceLevel", event: Event, min?: number, max?: number) {
+function setConfigNumber(key: "hourlyRate" | "taxRate" | "saleTaxRate" | "enhanceLevel", event: Event, min?: number, max?: number) {
   const value = clampNumber(parseNumber(event), min, max)
   const config = enhancerStore.advancedConfig
   if (key === "hourlyRate") {
     config.hourlyRate = value
+  } else if (key === "saleTaxRate") {
+    config.saleTaxRate = value
   } else if (key === "taxRate") {
     config.taxRate = value
   } else {
@@ -536,15 +580,9 @@ watch(menuVisible, (value) => {
           </div>
 
           <div class="field-row">
-            <span class="field-label field-label-tip">
-              <span class="help-dot" :title="t('#逃逸等级提示')" :aria-label="t('#逃逸等级提示')">
-                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                  <path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0Z" />
-                  <path d="M12 9v4" />
-                  <path d="M12 17h.01" />
-                </svg>
-              </span>
+            <span class="field-label">
               <span>{{ t("逃逸等级") }}:</span>
+              <HelpTip :text="t('#逃逸等级提示')" />
             </span>
             <input
               class="tool-input is-num is-sm field-input"
@@ -559,15 +597,9 @@ watch(menuVisible, (value) => {
           </div>
 
           <div class="field-row">
-            <span class="field-label field-label-tip">
-              <span class="help-dot" :title="t('#逃逸价格提示')" :aria-label="t('#逃逸价格提示')">
-                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                  <path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0Z" />
-                  <path d="M12 9v4" />
-                  <path d="M12 17h.01" />
-                </svg>
-              </span>
+            <span class="field-label">
               <span>{{ t("逃逸价格") }}:</span>
+              <HelpTip :text="t('#逃逸价格提示')" />
             </span>
             <input
               class="tool-input is-num is-sm field-input"
@@ -580,15 +612,9 @@ watch(menuVisible, (value) => {
           </div>
 
           <div class="field-row">
-            <span class="field-label field-label-tip">
-              <span class="help-dot" :title="t('#白板价格提示')" :aria-label="t('#白板价格提示')">
-                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                  <path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0Z" />
-                  <path d="M12 9v4" />
-                  <path d="M12 17h.01" />
-                </svg>
-              </span>
+            <span class="field-label">
               <span>{{ t("白板价格") }}:</span>
+              <HelpTip :text="t('#白板价格提示')" />
             </span>
             <input
               class="tool-input is-num is-sm field-input"
@@ -662,9 +688,9 @@ watch(menuVisible, (value) => {
                 min="0"
                 max="20"
                 step="1"
-                :value="enhancerStore.advancedConfig.taxRate ?? ''"
-                :placeholder="defaultConfig.taxRate.toString()"
-                disabled
+                :value="enhancerStore.advancedConfig.saleTaxRate ?? ''"
+                :placeholder="defaultConfig.saleTaxRate.toString()"
+                @input="setConfigNumber('saleTaxRate', $event, 0, 20)"
               >
             </div>
           </div>
@@ -683,16 +709,16 @@ watch(menuVisible, (value) => {
               >
             </div>
             <div class="param-row">
-              <span class="param-label">{{ t("溢价率%") }}</span>
+              <span class="param-label">{{ t("税率%") }}</span>
               <input
                 class="tool-input is-num param-input"
                 type="number"
                 min="0"
                 max="20"
                 step="1"
-                :value="enhancerStore.advancedConfig.taxRate ?? ''"
-                :placeholder="defaultConfig.taxRate.toString()"
-                disabled
+                :value="enhancerStore.advancedConfig.saleTaxRate ?? ''"
+                :placeholder="defaultConfig.saleTaxRate.toString()"
+                @input="setConfigNumber('saleTaxRate', $event, 0, 20)"
               >
             </div>
           </div>
@@ -741,7 +767,7 @@ watch(menuVisible, (value) => {
               <div class="param-row decomp-stat-row">
                 <span class="param-label">{{ t("分解税后收益") }}</span>
                 <span class="tool-tag is-good decomp-tag">
-                  {{ currentDecomposePrice && Format.money(currentDecomposePrice * 0.98) }}
+                  {{ currentDecomposePrice && Format.money(currentDecomposePrice * saleRate) }}
                 </span>
               </div>
             </div>
@@ -854,26 +880,14 @@ watch(menuVisible, (value) => {
               <th class="is-right">
                 <span class="tool-th-inner">
                   {{ t("逃逸损耗") }}
-                  <span class="help-dot" :title="t('#逃逸损耗提示')" :aria-label="t('#逃逸损耗提示')">
-                    <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                      <path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0Z" />
-                      <path d="M12 9v4" />
-                      <path d="M12 17h.01" />
-                    </svg>
-                  </span>
+                  <HelpTip :text="t('#逃逸损耗提示')" />
                 </span>
               </th>
               <template v-if="activeTab !== '0'">
                 <th class="is-right">
                   <span class="tool-th-inner">
                     {{ t("利润 / 件") }}
-                    <span class="help-dot" :title="t('#超级强化利润/件提示')" :aria-label="t('#超级强化利润/件提示')">
-                      <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                        <path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0Z" />
-                        <path d="M12 9v4" />
-                        <path d="M12 17h.01" />
-                      </svg>
-                    </span>
+                    <HelpTip :text="t('#超级强化利润/件提示')" />
                   </span>
                 </th>
                 <th class="is-right">
@@ -886,13 +900,7 @@ watch(menuVisible, (value) => {
               <th v-else class="is-right">
                 <span class="tool-th-inner">
                   {{ t("指导价") }}
-                  <span class="help-dot" :title="guidePriceTip" :aria-label="guidePriceTip">
-                    <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                      <path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0Z" />
-                      <path d="M12 9v4" />
-                      <path d="M12 17h.01" />
-                    </svg>
-                  </span>
+                  <HelpTip :text="guidePriceTip" />
                 </span>
               </th>
               <th class="is-right">
@@ -960,6 +968,9 @@ watch(menuVisible, (value) => {
         </table>
       </div>
     </section>
+
+    <!-- 最优保护等级、成本分布与贤者之镜路线 -->
+    <EnhanceInsight v-if="insightConfig" v-bind="insightConfig" />
 
     <ToolModal :open="dialogVisible" :title="t('选择装备')" width="min(760px, 94vw)" @close="dialogVisible = false">
       <div class="picker">
@@ -1073,10 +1084,6 @@ watch(menuVisible, (value) => {
 
 .field-label-icon {
   min-height: 34px;
-}
-
-.field-label-tip .help-dot {
-  flex: none;
 }
 
 .field-input {
@@ -1387,17 +1394,6 @@ watch(menuVisible, (value) => {
 
 .results-table tbody tr.is-row-sub:hover {
   background: color-mix(in srgb, var(--ask) 22%, transparent);
-}
-
-.help-dot {
-  display: inline-flex;
-  color: var(--text-3);
-  cursor: help;
-  transition: color 0.18s var(--ease);
-}
-
-.help-dot:hover {
-  color: var(--brass);
 }
 
 /* --------------------------------- 右键菜单 --------------------------------- */

@@ -40,6 +40,12 @@ const ldSearchData = useMemory("decompose-leaderboard-search-data", {
   bestManufacture: false
 })
 
+// 清掉界面上已不存在的历史筛选字段，避免旧版本残留值造成看不见的过滤（结果恒为空）
+ldSearchData.value.project = ""
+ldSearchData.value.profitRate = ""
+ldSearchData.value.banEquipment = false
+ldSearchData.value.bestManufacture = false
+
 const loadingLD = ref(false)
 const getLeaderboardData = debounce(() => {
   loadingLD.value = true
@@ -185,6 +191,7 @@ function closeTip() {
                 v-model="ldSearchData.name"
                 class="tool-input"
                 type="text"
+                v-item-suggest
                 :placeholder="t('请输入')"
                 @input="handleSearchLD"
               >

@@ -64,6 +64,7 @@ export const useEnhancerStore = defineStore("enhancer", {
     enhanceLevel: state => state.config.enhanceLevel,
     hourlyRate: state => state.config.hourlyRate,
     taxRate: state => state.config.taxRate,
+    saleTaxRate: state => state.config.saleTaxRate,
     hrid: state => state.config.hrid,
     originLevel: state => state.config.originLevel,
     escapeLevel: state => state.config.escapeLevel
@@ -75,7 +76,10 @@ export interface EnhancerConfig {
   originLevel?: number
   enhanceLevel?: number
   hourlyRate?: number
+  /** 溢价率：成本加价 */
   taxRate?: number
+  /** 税率：成品卖出扣税 */
+  saleTaxRate?: number
   hrid?: string
   tab?: string
 }

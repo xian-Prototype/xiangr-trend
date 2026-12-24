@@ -15,9 +15,12 @@ import "@/styles/tools.css"
 import App from "@/App.vue"
 import locales from "@/locales"
 import { initTheme } from "@/lib/theme"
+import { vItemSuggest } from "@/tools/directives/itemSuggest"
 import { pinia } from "@/tools/pinia"
 import { startDataSync } from "@/tools/boot"
+import { registerCharacterImportBridge } from "@/lib/characterBridge"
 
 initTheme()
-createApp(App).use(pinia).use(locales).mount("#app")
+registerCharacterImportBridge()
+createApp(App).use(pinia).use(locales).directive("item-suggest", vItemSuggest).mount("#app")
 startDataSync()

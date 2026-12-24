@@ -144,6 +144,7 @@ function expListOf(row: Calculator): Array<{ action: string; expPHFormat: string
               v-model="ldSearchData.name"
               class="tool-input"
               type="text"
+              v-item-suggest
               :placeholder="t('请输入')"
               @input="handleSearchLD"
             >

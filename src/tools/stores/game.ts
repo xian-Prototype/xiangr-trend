@@ -110,24 +110,27 @@ export const useGameStore = defineStore("game", {
   }),
   actions: {
     async tryFetchData() {
-      let retryCount = 5
-      while (retryCount--) {
+      let attempt = 0
+      while (attempt < 5) {
+        attempt += 1
         try {
-          await this.fetchData(retryCount)
-          break
+          await this.fetchData(5 - attempt)
+          return
         } catch (e) {
-          console.error(`获取数据第${5 - retryCount}次失败`, e)
-          showToast(t("获取数据第{0}次失败，正在重试...", [5 - retryCount]), "error")
+          console.error(`获取数据第${attempt}次失败`, e)
+          showToast(t("获取数据第{0}次失败，正在重试...", [attempt]), "error")
+          // 连续瞬时重试在服务器刚重启、网络抖动时必然全失败，这里做退避
+          if (attempt < 5) {
+            await new Promise(resolve => setTimeout(resolve, 800 * attempt))
+          }
         }
       }
-      if (this.gameData && this.marketData && retryCount === 0) {
+      if (this.gameData && this.marketData) {
         showToast(t("数据获取失败，直接使用缓存数据"), "error")
         return
       }
-      if (retryCount < 0) {
-        showToast(t("数据获取失败，请检查网络连接"), "error")
-        throw new Error("强制宕机")
-      }
+      showToast(t("数据获取失败，请检查网络连接"), "error")
+      throw new Error("数据获取失败")
     },
     async fetchData(offset: number) {
       // 如果数据time晚于30min前，无需更新，减少流量
@@ -143,17 +146,31 @@ export const useGameStore = defineStore("game", {
       const DATA_URL = `${url}data/data.json`
       const marketUrl = MARKET_URLS[(4 - offset) % MARKET_URLS.length]
 
-      const response = await Promise.all([fetch(DATA_URL), fetch(marketUrl)])
-      if (!response[0].ok || !response[1].ok) {
+      // 游戏数据是页面可用的前提，必须成功；行情只影响价格，不能因为行情失败把整站拖成空白
+      const response = await fetch(DATA_URL)
+      if (!response.ok) {
         throw new Error("Response not ok")
       }
-      const newGameData = await response[0].json()
-      const newMarketData = await response[1].json()
+      const newGameData = await response.json()
       // 如果有缓存数据，则不更新gameData，防止国际化数据被覆
       if (!this.gameData) {
         this.gameData = newGameData
       }
       setGameData(newGameData)
+
+      let newMarketData: any = null
+      try {
+        const marketResponse = await fetch(marketUrl)
+        if (marketResponse.ok) {
+          newMarketData = await marketResponse.json()
+        }
+      } catch {
+        newMarketData = null
+      }
+      if (!newMarketData) {
+        // 行情拿不到就保留上一次的行情，交给下一轮重试
+        return
+      }
 
       // 如果缓存数据的时间戳与新数据相同，则不更新
       if (this.marketData?.timestamp && this.marketData?.timestamp === newMarketData.timestamp) {

@@ -244,6 +244,7 @@ function isSorted(prop: string) {
               <input
                 v-model="ldSearchData.name"
                 class="tool-input is-sm filter-input"
+                v-item-suggest
                 :placeholder="t('请输入')"
                 @input="handleSearchLD"
               >
@@ -467,6 +468,7 @@ function isSorted(prop: string) {
               <input
                 v-model="frSearchData.name"
                 class="tool-input is-sm filter-input"
+                v-item-suggest
                 :placeholder="t('请输入')"
                 @input="handleSearchMN"
               >

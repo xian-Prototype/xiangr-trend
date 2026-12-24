@@ -188,6 +188,7 @@ function closeTip() {
                 v-model="ldSearchData.name"
                 class="tool-input"
                 type="text"
+                v-item-suggest
                 :placeholder="t('请输入')"
                 @input="handleSearchLD"
               >

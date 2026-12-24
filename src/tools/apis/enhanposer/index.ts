@@ -48,8 +48,10 @@ function calcEnhanceProfit() {
         continue
       }
 
-      let bestProfit = -Infinity
-      let bestCal: WorkflowCalculator | undefined
+      // 先用近似利润把候选收敛：盈利的组合全留，全都不盈利时只留最优的一个，
+      // 避免整页因为「没有一个组合能盈利」而彻底空白
+      const candidates: { approx: number, enhancer: EnhanceCalculator, decomposer: DecomposeCalculator }[] = []
+      let fallback: { approx: number, enhancer: EnhanceCalculator, decomposer: DecomposeCalculator } | undefined
       for (let protectLevel = (enhanceLevel > 2 ? 2 : enhanceLevel); protectLevel <= enhanceLevel; protectLevel++) {
         const enhancer = new EnhanceCalculator({ enhanceLevel, protectLevel, hrid: item.hrid })
         for (let catalystRank = 0; catalystRank <= 2; catalystRank++) {
@@ -62,23 +64,35 @@ function calcEnhanceProfit() {
             continue
           }
 
-          // 预筛选，把不可能盈利的去掉
-          if (!enhancer.profitable) {
+          const approx = enhancer.maxProfitApproximate
+          if (!Number.isFinite(approx)) {
             continue
           }
-
-          // protectLevel = enhanceLevel 时表示不用垫子
-          const c = new WorkflowCalculator([
-            getStorageCalculatorItem(enhancer),
-            getStorageCalculatorItem(decomposer)
-          ], `${getTrans("强化分解")}+${enhanceLevel}`)
-
-          c.run()
-
-          if (c.result.profitPH > bestProfit) {
-            bestProfit = c.result.profitPH
-            bestCal = c
+          if (approx > 0) {
+            candidates.push({ approx, enhancer, decomposer })
+          } else if (!fallback || approx > fallback.approx) {
+            fallback = { approx, enhancer, decomposer }
           }
+        }
+      }
+      if (!candidates.length && fallback) {
+        candidates.push(fallback)
+      }
+
+      let bestProfit = -Infinity
+      let bestCal: WorkflowCalculator | undefined
+      for (const { enhancer, decomposer } of candidates) {
+        // protectLevel = enhanceLevel 时表示不用垫子
+        const c = new WorkflowCalculator([
+          getStorageCalculatorItem(enhancer),
+          getStorageCalculatorItem(decomposer)
+        ], `${getTrans("强化分解")}+${enhanceLevel}`)
+
+        c.run()
+
+        if (c.result.profitPH > bestProfit) {
+          bestProfit = c.result.profitPH
+          bestCal = c
         }
       }
       bestCal && handlePush(profitList, bestCal)

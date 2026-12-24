@@ -9,6 +9,7 @@ import { useEnhancerStore } from "@/tools/stores/enhancer"
 import { COIN_HRID, useGameStore } from "@/tools/stores/game"
 import { usePlayerStore } from "@/tools/stores/player"
 import ActionConfig from "@/tools/components/tool/ActionConfig.vue"
+import EnhanceInsight from "@/tools/components/tool/EnhanceInsight.vue"
 import GameInfo from "@/tools/components/tool/GameInfo.vue"
 import ToolItemIcon from "@/tools/components/ToolItemIcon.vue"
 import ToolModal from "@/tools/components/ToolModal.vue"
@@ -37,6 +38,7 @@ const protectionList = ref<Ingredient[]>([])
 const defaultConfig = {
   hourlyRate: 5000000,
   taxRate: 2,
+  saleTaxRate: 2,
   enhanceLevel: 10
 }
 
@@ -199,8 +201,10 @@ const results = computed<EnhanceResultItem[]>(() => {
       ? currentItem.value.productPrice
       : getPriceOf(currentItem.value.hrid, enhanceLevel).bid
 
-    const hourlyCost = (productPrice * 0.98 - totalCostNoHourly) / actions * calc.actionsPH
-    const profitPP = productPrice * 0.98 - totalCostNoHourly
+    // 成品卖出扣税
+    const saleRate = 1 - (enhancerStore.saleTaxRate ?? defaultConfig.saleTaxRate) / 100
+    const hourlyCost = (productPrice * saleRate - totalCostNoHourly) / actions * calc.actionsPH
+    const profitPP = productPrice * saleRate - totalCostNoHourly
 
     const seconds = actions / calc.actionsPH * 3600
     result.push({
@@ -281,6 +285,38 @@ function setTab(tab: string) {
   enhancerStore.config.tab = tab
 }
 
+/** 成本分布 / 贤者之镜路线的公共入参 */
+const insightConfig = computed(() => {
+  const hrid = currentItem.value.hrid
+  if (!hrid) {
+    return undefined
+  }
+  const enhanceLevel = enhancerStore.enhanceLevel ?? defaultConfig.enhanceLevel
+  const calc = new EnhanceCalculator({
+    hrid,
+    enhanceLevel,
+    protectLevel: Math.min(2, enhanceLevel)
+  })
+  const matCostPerAction = enhancementCosts.value.reduce((acc, item) => {
+    const price = typeof item.price === "number" ? item.price : item.originPrice
+    return acc + price * item.count
+  }, 0)
+  const protectCost = typeof currentItem.value.protection?.price === "number"
+    ? currentItem.value.protection.price
+    : currentItem.value.protection?.originPrice ?? 0
+  return {
+    hrid,
+    enhanceLevel,
+    originLevel: 0,
+    escapeLevel: -1,
+    matCostPerAction,
+    hourlyPerAction: (enhancerStore.hourlyRate ?? defaultConfig.hourlyRate) / calc.actionsPH,
+    protectCost,
+    itemCost: typeof currentItem.value.price === "number" ? currentItem.value.price : currentItem.value.originPrice,
+    multiplier: 1 + (enhancerStore.taxRate ?? defaultConfig.taxRate) / 100
+  }
+})
+
 function openPicker() {
   search.value = ""
   dialogVisible.value = true
@@ -320,13 +356,15 @@ function setProductPrice(event: Event) {
   currentItem.value.productPrice = clampNumber(parseNumber(event), 0)
 }
 
-function setConfigNumber(key: "hourlyRate" | "taxRate" | "enhanceLevel", event: Event, min?: number, max?: number) {
+function setConfigNumber(key: "hourlyRate" | "taxRate" | "saleTaxRate" | "enhanceLevel", event: Event, min?: number, max?: number) {
   const value = clampNumber(parseNumber(event), min, max)
   const config = enhancerStore.config
   if (key === "hourlyRate") {
     config.hourlyRate = value
   } else if (key === "taxRate") {
     config.taxRate = value
+  } else if (key === "saleTaxRate") {
+    config.saleTaxRate = value
   } else {
     config.enhanceLevel = value
   }
@@ -526,8 +564,9 @@ watch(menuVisible, (value) => {
                 min="0"
                 max="20"
                 step="1"
-                placeholder="2"
-                disabled
+                :value="enhancerStore.config.saleTaxRate ?? ''"
+                :placeholder="defaultConfig.saleTaxRate.toString()"
+                @input="setConfigNumber('saleTaxRate', $event, 0, 20)"
               >
             </div>
           </div>
@@ -691,6 +730,9 @@ watch(menuVisible, (value) => {
         </table>
       </div>
     </section>
+
+    <!-- 最优保护等级、成本分布与贤者之镜路线 -->
+    <EnhanceInsight v-if="insightConfig" v-bind="insightConfig" />
 
     <ToolModal :open="dialogVisible" :title="t('选择装备')" width="min(760px, 94vw)" @close="dialogVisible = false">
       <div class="picker">

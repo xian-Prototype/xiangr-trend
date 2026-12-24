@@ -28,6 +28,10 @@ async function syncData() {
   } catch (error) {
     console.error(error)
     dataStatus.value = dataReady.value ? "ready" : "error"
+    // 首次加载失败（服务器刚重启 / 网络抖动）时快速再试，不要干等 5 分钟的定时器
+    if (!dataReady.value) {
+      window.setTimeout(syncData, 15000)
+    }
   } finally {
     running = false
   }

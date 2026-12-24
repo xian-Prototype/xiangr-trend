@@ -37,7 +37,8 @@ export function handlePush(profitList: Calculator[], cal: Calculator) {
 
 export function handleSearch(profitList: Calculator[], params: any) {
   params.name && (profitList = profitList.filter((cal) => {
-    const nameRegex = new RegExp(params.name!, "i")
+    // 物品名里可能含有 + ( ) 等正则元字符，必须转义，否则会抛异常导致整页无数据
+    const nameRegex = new RegExp(params.name!.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "i")
     return cal.result.name.match(nameRegex)
   })
   )

@@ -148,6 +148,13 @@ export function getPriceOf(hrid: string, level: number = 0, buyStatus: PriceStat
     }
   }
   const item = getItemDetailOf(hrid)
+  if (!item) {
+    // 未收录物品（例如角色快照里带着新版本物品）没有详情，返回无价，避免整页渲染崩掉
+    return {
+      ask: -1,
+      bid: -1
+    }
+  }
   if (level) {
     const marketItem = game.marketData?.marketData[hrid]
     const priceItem = marketItem ? marketItem[level] : undefined
@@ -182,7 +189,7 @@ export function getPriceOf(hrid: string, level: number = 0, buyStatus: PriceStat
 }
 
 function isLoot(hrid: string) {
-  return getItemDetailOf(hrid).categoryHrid === "/item_categories/loot"
+  return getItemDetailOf(hrid)?.categoryHrid === "/item_categories/loot"
 }
 
 function getLootPrice(hrid: string): MarketItemPrice {
