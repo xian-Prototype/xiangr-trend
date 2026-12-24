@@ -193,7 +193,7 @@ async function fillLocales(catalog) {
       console.log(`${fileName}: 无需补充`)
       continue
     }
-    const head = content.slice(0, content.lastIndexOf("}")).replace(/\s*$/, "")
+    const head = content.slice(0, content.lastIndexOf("}")).replace(/\s*$/, "").replace(/,$/, "")
     const body = additions.map(([key, value]) => `  ${JSON.stringify(key)}: ${JSON.stringify(value)}`).join(",\n")
     fs.writeFileSync(target, `${head},\n${body}\n}\n`)
     console.log(`${fileName}: 补充 ${additions.length} 条物品译名`)
