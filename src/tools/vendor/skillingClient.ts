@@ -1,19 +1,17 @@
-import { getItemDetailOf } from "@/tools/apis/game"
 import { getSkillingRuntime, loadPriceTableBuilder } from "./load"
 
-const EQUIPMENT_CATEGORY_HRID = "/item_categories/equipment"
+/**
+ * 必须在 bindGameData 之后才能导入：gameDataBridge 在模块求值时读取数据快照，
+ * 静态 import 会让它先于数据绑定被求值，结果拿到空表（表现为 level-experience-table-missing）。
+ */
+let mapperPromise: Promise<any> | null = null
 
-/** 角色快照里已经按行动类型聚合好的加成来源（来自油猴脚本导出的 payload） */
-const BUFF_SOURCE_KEYS = [
-  "equipmentActionTypeBuffsMap",
-  "consumableActionTypeBuffsMap",
-  "houseActionTypeBuffsMap",
-  "communityActionTypeBuffsMap",
-  "achievementActionTypeBuffsMap",
-  "guildActionTypeBuffsMap",
-  "personalActionTypeBuffsMap",
-  "mooPassActionTypeBuffsMap"
-] as const
+function loadImportMapper() {
+  if (!mapperPromise) {
+    mapperPromise = import("./skillingImportMapper.js")
+  }
+  return mapperPromise
+}
 
 export interface SkillingManualBuffs {
   speed: number
@@ -58,21 +56,49 @@ function manualBuffsFor(skillHrid: string, manual: SkillingManualBuffs) {
   return buffs.length ? { [actionTypeHrid]: buffs } : {}
 }
 
+/**
+ * 角色快照 → 规划用 profile 走参考实现自己的 skillingImportMapper，
+ * 装备加成、饮品槽（drinkSlotsByActionType）与各类 buff 口径都由它统一产出；
+ * 手写解析会漏掉饮品槽，导致算出的每小时经验只有实际的几分之一。
+ */
 function buildProfile(
   options: SkillingRouteOptions,
-  levelExperienceTable: number[]
+  levelExperienceTable: number[],
+  buildMainSiteSkillingImport: (payload: Record<string, any>, importedAt: number) => any
 ) {
   const payload = options.snapshot || {}
-  const skills: Record<string, { level: number, experience: number | null }> = {}
-  for (const skill of Array.isArray(payload.characterSkills) ? payload.characterSkills : []) {
-    const hrid = String(skill?.skillHrid || "")
-    if (hrid) {
-      skills[hrid] = { level: numberOr(skill?.level, 1), experience: numberOr(skill?.experience, 0) }
+  let profile: Record<string, any>
+  if (options.useSnapshot) {
+    try {
+      profile = buildMainSiteSkillingImport(payload, Date.now()).profile || {}
+    } catch {
+      profile = {}
+    }
+  } else {
+    profile = {}
+  }
+
+  const skills: Record<string, { level: number, experience: number | null }> = {
+    ...(profile.skills || {})
+  }
+  // 起始等级由页面驱动；与角色实际等级相同就沿用角色的真实经验，让规划从当前进度继续
+  // （固定成该级起点会多算一大截，表现为时长比参考站长好几倍）
+  const startLevel = Math.max(1, Math.floor(numberOr(options.fromLevel, 1)))
+  const current = skills[options.skillHrid]
+  const currentLevel = Math.max(1, Math.floor(numberOr(current?.level, 1)))
+  const currentExperience = Number(current?.experience)
+  if (startLevel === currentLevel && Number.isFinite(currentExperience) && currentExperience >= 0) {
+    skills[options.skillHrid] = { level: currentLevel, experience: currentExperience }
+  } else {
+    skills[options.skillHrid] = { level: startLevel, experience: numberOr(levelExperienceTable[startLevel], 0) }
+  }
+
+  // 其余技能补齐经验，避免规划器按 0 经验把等级算成 1 级（影响总等级与装备门槛）
+  for (const entry of Object.values(skills)) {
+    if (entry.experience == null) {
+      entry.experience = numberOr(levelExperienceTable[Math.max(1, Math.floor(numberOr(entry.level, 1)))], 0)
     }
   }
-  // 页面用「起始等级」驱动规划起点：固定成该等级的起始经验，和参考实现按当前经验继续的语义一致
-  const startLevel = Math.max(1, Math.floor(numberOr(options.fromLevel, 1)))
-  skills[options.skillHrid] = { level: startLevel, experience: numberOr(levelExperienceTable[startLevel], 0) }
 
   // 部分装备（如巨大袋子）按「总等级」限制穿戴，快照里缺这一项会导致饮品栏位凭空少 2 个
   if (!numberOr(skills["/skills/total_level"]?.level, 0)) {
@@ -80,54 +106,20 @@ function buildProfile(
     skills["/skills/total_level"] = { level: totalLevel, experience: 0 }
   }
 
-  const equipment: Array<Record<string, unknown>> = []
-  const inventory: Record<string, number> = {}
-  let index = 0
-  for (const item of Array.isArray(payload.characterItems) ? payload.characterItems : []) {
-    const itemHrid = String(item?.itemHrid || "")
-    const count = Math.max(1, numberOr(item?.count, 1))
-    if (!itemHrid) {
-      continue
-    }
-    const detail = getItemDetailOf(itemHrid)
-    const locationHrid = String(item?.itemLocationHrid || "")
-    const isEquipped = locationHrid !== "" && locationHrid !== "/item_locations/inventory"
-    if (detail?.categoryHrid === EQUIPMENT_CATEGORY_HRID) {
-      equipment.push({
-        id: `snapshot-${index}`,
-        itemHrid,
-        enhancementLevel: Math.max(0, Math.floor(numberOr(item?.enhancementLevel, 0))),
-        count,
-        isEquipped
-      })
-      index += 1
-      continue
-    }
-    if (!isEquipped) {
-      inventory[itemHrid] = numberOr(inventory[itemHrid], 0) + count
-    }
-  }
-
-  const buffsBySource: Record<string, unknown> = {}
-  if (options.useSnapshot) {
-    for (const key of BUFF_SOURCE_KEYS) {
-      const source = payload[key]
-      if (source && typeof source === "object") {
-        buffsBySource[key] = source
-      }
-    }
-  }
+  const buffsBySource: Record<string, unknown> = { ...(profile.buffsBySource || {}) }
   const manualSource = manualBuffsFor(options.skillHrid, options.manual)
   if (Object.keys(manualSource).length) {
     buffsBySource.manual = manualSource
   }
 
   return {
-    name: String(payload?.character?.name || ""),
+    ...profile,
+    name: String(payload?.character?.name || profile.name || ""),
     skills,
-    equipment,
-    inventory,
+    equipment: Array.isArray(profile.equipment) ? profile.equipment : [],
+    inventory: profile.inventory || {},
     buffsBySource,
+    drinkSlotsByActionType: options.useSnapshot ? profile.drinkSlotsByActionType || {} : {},
     importedAt: Date.now()
   }
 }
@@ -148,7 +140,12 @@ export function cancelSkillingRoute() {
 export async function planSkillingRoute(options: SkillingRouteOptions) {
   const [runtime, priceTableModule] = await Promise.all([getSkillingRuntime(), loadPriceTableBuilder()])
   const priceTable = priceTableModule.buildPriceTable({ saleTaxPercent: options.saleTaxPercent })
-  const profile = buildProfile(options, runtime.levelExperienceTable)
+  const mapperModule = await loadImportMapper()
+  const profile = buildProfile(
+    options,
+    runtime.levelExperienceTable,
+    mapperModule.buildMainSiteSkillingImport
+  )
   const data = {
     levelExperienceTable: runtime.levelExperienceTable,
     skillingIndex: runtime.skillingIndex,

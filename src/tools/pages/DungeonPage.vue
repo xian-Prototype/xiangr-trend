@@ -208,6 +208,7 @@ function adaptKeyDetail(detail: any): KeyDetail {
 
 function adaptRows(raw: any): DungeonRunResult {
   const hours = Number(raw?.runMinutes) > 0 ? Number(raw.runMinutes) / 60 : 0
+  const perMemberDaily = Number(raw?.perMemberDaily) || 0
   return {
     entry: {
       hrid: String(raw?.dungeonHrid || ""),
@@ -218,7 +219,7 @@ function adaptRows(raw: any): DungeonRunResult {
     tier: Number(raw?.difficultyTier) || 0,
     partySize: Number(raw?.partySize) || 5,
     perRunProfit: Number(raw?.perRunProfit) || 0,
-    hourlyProfit: hours > 0 ? (Number(raw?.perRunProfit) || 0) / hours : 0,
+    hourlyProfit: perMemberDaily > 0 ? perMemberDaily / 24 : (hours > 0 ? (Number(raw?.perRunProfit) || 0) / hours : 0),
     perMemberDaily: Number(raw?.perMemberDaily) || 0,
     teamDaily: Number(raw?.teamDaily) || 0,
     grossIncome: Number(raw?.grossIncome) || 0,

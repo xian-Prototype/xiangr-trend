@@ -1,5 +1,6 @@
 /** 生活技能路线规划页的界面文案（中文原文为键，按语言补充译文） */
 const zhCn: Record<string, string> = {
+  "同步技能等级": "同步技能等级",
   "生活技能路线": "生活技能路线",
   "路线参数": "路线参数",
   "技能": "技能",
@@ -37,6 +38,7 @@ const zhCn: Record<string, string> = {
 }
 
 const zhTw: Record<string, string> = {
+  "同步技能等级": "同步技能等級",
   "生活技能路线": "生活技能路線",
   "路线参数": "路線參數",
   "技能": "技能",
@@ -74,6 +76,7 @@ const zhTw: Record<string, string> = {
 }
 
 const en: Record<string, string> = {
+  "同步技能等级": "Sync skill level",
   "生活技能路线": "Skilling Route",
   "路线参数": "Route settings",
   "技能": "Skill",
@@ -111,6 +114,7 @@ const en: Record<string, string> = {
 }
 
 const ja: Record<string, string> = {
+  "同步技能等级": "スキルレベルを同期",
   "生活技能路线": "生活スキルルート",
   "路线参数": "ルート設定",
   "技能": "スキル",
@@ -148,6 +152,7 @@ const ja: Record<string, string> = {
 }
 
 const ko: Record<string, string> = {
+  "同步技能等级": "스킬 레벨 동기화",
   "生活技能路线": "생활 스킬 루트",
   "路线参数": "루트 설정",
   "技能": "스킬",
@@ -185,6 +190,7 @@ const ko: Record<string, string> = {
 }
 
 const fr: Record<string, string> = {
+  "同步技能等级": "Synchroniser le niveau",
   "生活技能路线": "Parcours de métiers",
   "路线参数": "Réglages du parcours",
   "技能": "Métier",
@@ -222,6 +228,7 @@ const fr: Record<string, string> = {
 }
 
 const es: Record<string, string> = {
+  "同步技能等级": "Sincronizar nivel",
   "生活技能路线": "Ruta de habilidades",
   "路线参数": "Ajustes de ruta",
   "技能": "Habilidad",
@@ -259,6 +266,7 @@ const es: Record<string, string> = {
 }
 
 const pt: Record<string, string> = {
+  "同步技能等级": "Sincronizar nível",
   "生活技能路线": "Rota de habilidades",
   "路线参数": "Ajustes da rota",
   "技能": "Habilidade",
@@ -296,6 +304,7 @@ const pt: Record<string, string> = {
 }
 
 const ru: Record<string, string> = {
+  "同步技能等级": "Синхронизировать уровень",
   "生活技能路线": "Маршрут навыков",
   "路线参数": "Параметры маршрута",
   "技能": "Навык",

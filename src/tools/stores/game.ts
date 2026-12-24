@@ -152,8 +152,8 @@ export const useGameStore = defineStore("game", {
         throw new Error("Response not ok")
       }
       const newGameData = await response.json()
-      // 如果有缓存数据，则不更新gameData，防止国际化数据被覆
-      if (!this.gameData) {
+      // 如果有缓存数据，则不更新gameData，防止国际化数据被覆；但缓存缺关键字段时必须覆盖
+      if (!this.gameData || !isCompleteGameData(this.gameData)) {
         this.gameData = newGameData
       }
       setGameData(newGameData)
@@ -341,6 +341,11 @@ function updateMarketData(oldData: MarketData | null, newData: MarketDataPlain, 
 }
 
 const KEY_PREFIX = "game-"
+
+/** 旧版本写入的缓存可能缺等级经验表等字段，这种缓存必须让新数据覆盖 */
+function isCompleteGameData(value: any) {
+  return Boolean(value) && Array.isArray(value.levelExperienceTable) && value.levelExperienceTable.length > 1 && Boolean(value.itemDetailMap)
+}
 
 function getMarketData() {
   return JSON.parse(localStorage.getItem(`${KEY_PREFIX}market-data`) || "null") as MarketData | null

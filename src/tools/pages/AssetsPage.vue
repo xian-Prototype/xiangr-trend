@@ -6,7 +6,7 @@ import { useGameStore } from "@/tools/stores/game"
 import { usePriceStore } from "@/tools/stores/price"
 import * as Format from "@/tools/utils/format"
 import { readJSON, writeJSON } from "@/lib/storage"
-import { CHARACTER_IMPORTED_EVENT, readCharacterSnapshot } from "@/lib/characterBridge"
+import { CHARACTER_IMPORTED_EVENT, IMPORT_SCRIPT_URL, inspectImportScript, readCharacterSnapshot } from "@/lib/characterBridge"
 import ToolItemIcon from "@/tools/components/ToolItemIcon.vue"
 import HelpTip from "@/tools/components/tool/HelpTip.vue"
 import { useTrans } from "@/locales"
@@ -88,16 +88,16 @@ function clearAll() {
   writeJSON(STORE_KEY, {})
 }
 
-const scriptInstallUrl = `${import.meta.env.BASE_URL}userscript/mwi-main-site-import.user.js`
-const scriptHintVisible = ref(false)
+const scriptInstallUrl = IMPORT_SCRIPT_URL
+const scriptState = ref<{ installed: boolean, version: string, latest: string, outdated: boolean } | null>(null)
 
-function refreshScriptHint() {
-  scriptHintVisible.value = !document.getElementById("mwi-tm-import-control")
+async function refreshScriptState() {
+  scriptState.value = await inspectImportScript()
 }
 
 onMounted(() => {
-  window.setTimeout(refreshScriptHint, 1200)
-  window.setTimeout(refreshScriptHint, 3000)
+  window.setTimeout(refreshScriptState, 1200)
+  window.setTimeout(refreshScriptState, 3000)
 })
 
 /** 油猴脚本导入成功后会把快照写进 localStorage，这里同步刷新展示 */
@@ -106,7 +106,7 @@ function refreshFromSnapshot() {
   if (snapshot?.text) {
     apply(snapshot.text, false)
   }
-  refreshScriptHint()
+  refreshScriptState()
 }
 
 onMounted(refreshFromSnapshot)
@@ -182,9 +182,13 @@ function capturedLabel() {
         <input ref="fileInput" type="file" accept=".json,application/json,text/plain" hidden @change="onFile">
       </div>
 
-      <p v-if="scriptHintVisible" class="tool-muted import-hint">
+      <p v-if="scriptState && !scriptState.installed" class="tool-muted import-hint">
         {{ t("未检测到导入脚本，请先安装") }}
-        <a :href="scriptInstallUrl" class="import-link">{{ t("安装导入脚本") }}</a>
+        <a :href="scriptInstallUrl" target="_blank" rel="noopener" class="import-link">{{ t("安装导入脚本") }}</a>
+      </p>
+      <p v-else-if="scriptState?.outdated" class="tool-muted import-hint">
+        {{ t("导入脚本有新版本（{0} → {1}），请更新", [scriptState.version || "?", scriptState.latest]) }}
+        <a :href="scriptInstallUrl" target="_blank" rel="noopener" class="import-link">{{ t("更新导入脚本") }}</a>
       </p>
 
       <textarea

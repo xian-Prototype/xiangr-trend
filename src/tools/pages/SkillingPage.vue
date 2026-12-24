@@ -9,7 +9,10 @@ import { cancelSkillingRoute, planSkillingRoute } from "@/tools/vendor/skillingC
 import { readJSON } from "@/lib/storage"
 import { CHARACTER_IMPORTED_EVENT } from "@/lib/characterBridge"
 import * as Format from "@/tools/utils/format"
+import { getKeyOf } from "@/tools/utils/game"
+import { ACTION_ICON_KEYS } from "@/tools/utils/actionIconKeys"
 import HelpTip from "@/tools/components/tool/HelpTip.vue"
+import ToolSelect from "@/tools/components/tool/ToolSelect.vue"
 import ToolItemIcon from "@/tools/components/ToolItemIcon.vue"
 import { useTrans } from "@/locales"
 
@@ -56,12 +59,17 @@ function loadSnapshot() {
 const initialSnapshot = loadSnapshot()
 snapshot.value = initialSnapshot ? { payload: initialSnapshot } : null
 
-/** 油猴脚本导入角色后重新读取快照 */
+/** 油猴脚本导入角色后重新读取快照，并把起始等级对齐到角色当前等级 */
 function onCharacterImported() {
   const payload = loadSnapshot()
   snapshot.value = payload ? { payload } : null
-  if (payload) {
-    params.value.useSnapshot = true
+  if (!payload) {
+    return
+  }
+  params.value.useSnapshot = true
+  const level = skillLevels.value[params.value.skillHrid]
+  if (level) {
+    params.value.fromLevel = level
   }
 }
 
@@ -70,11 +78,44 @@ onBeforeUnmount(() => {
   window.removeEventListener(CHARACTER_IMPORTED_EVENT, onCharacterImported)
 })
 
+/** 快照里每项技能的当前等级，用于下拉展示与一键同步起始等级 */
+const skillLevels = computed<Record<string, number>>(() => {
+  const list = (snapshot.value?.payload as Record<string, any> | undefined)?.characterSkills
+  const levels: Record<string, number> = {}
+  if (Array.isArray(list)) {
+    for (const entry of list) {
+      const hrid = String(entry?.skillHrid || "")
+      const level = Number(entry?.level)
+      if (hrid && Number.isFinite(level)) {
+        levels[hrid] = level
+      }
+    }
+  }
+  return levels
+})
+
+const currentSkillLevel = computed(() => skillLevels.value[params.value.skillHrid] ?? 0)
+
+/** 切换职业时把起始等级自动对齐到该职业的当前等级 */
+watch(
+  () => params.value.skillHrid,
+  (skillHrid) => {
+    const level = skillLevels.value[skillHrid]
+    if (!level || !runtime.value) {
+      return
+    }
+    params.value.fromLevel = level
+    if (params.value.toLevel <= level) {
+      params.value.toLevel = Math.min(maxLv.value, level + 1)
+    }
+  }
+)
+
 /** 技能索引与经验表由游戏数据投影得到，数据没就绪时这里会一直等到超时 */
 const runtime = shallowRef<any>(null)
 const loadError = ref("")
 
-async function ensureRuntime() {
+async function ensureRuntime(retry = 0) {
   if (runtime.value) {
     return
   }
@@ -83,6 +124,10 @@ async function ensureRuntime() {
     loadError.value = ""
   } catch (error) {
     loadError.value = error instanceof Error ? error.message : String(error)
+    // 首次进页面时数据可能还在加载，自动再试几次
+    if (retry < 3) {
+      window.setTimeout(() => ensureRuntime(retry + 1), 1500 * (retry + 1))
+    }
   }
 }
 
@@ -92,6 +137,14 @@ const skills = computed(() =>
   ((runtime.value?.skillingIndex?.skillHrids ?? []) as string[]).map(hrid => ({
     hrid,
     name: SKILL_LABELS[hrid] || hrid
+  }))
+)
+
+/** 自绘下拉的选项：带上角色当前等级，方便直接对比 */
+const skillOptions = computed(() =>
+  skills.value.map(skill => ({
+    value: skill.hrid,
+    label: skillLevels.value[skill.hrid] ? `${t(skill.name)} · ${skillLevels.value[skill.hrid]}` : t(skill.name)
   }))
 )
 
@@ -114,9 +167,32 @@ const actionIndex = computed(() => {
   return map
 })
 
+/** 优先用官方 actions_sprite 里的动作专属图标（采集地点），没有才回退到产物图标 */
+function iconHridOf(actionHrid?: string) {
+  const key = getKeyOf(actionHrid)
+  return actionHrid && key && ACTION_ICON_KEYS.has(key) ? actionHrid : outputHridOf(actionHrid)
+}
+
 function outputHridOf(actionHrid?: string) {
   const action = actionHrid ? actionIndex.value.get(actionHrid) : null
-  return action?.outputItems?.[0]?.itemHrid || action?.dropTable?.[0]?.itemHrid || ""
+  if (!action) {
+    return ""
+  }
+  const output = action.outputItems?.[0]?.itemHrid
+  if (output) {
+    return output
+  }
+  // 采集类动作没有 outputItems，取掉率最高的掉落物当图标（原来固定取第一个，容易取到稀有掉落）
+  const drops = Array.isArray(action.dropTable)
+    ? action.dropTable.filter((entry: Record<string, any>) => entry?.itemHrid)
+    : []
+  if (!drops.length) {
+    return ""
+  }
+  const primary = drops.reduce((left: Record<string, any>, right: Record<string, any>) =>
+    (Number(right.dropRate) || 0) > (Number(left.dropRate) || 0) ? right : left
+  )
+  return String(primary?.itemHrid || "")
 }
 
 function itemNameOf(hrid?: string) {
@@ -129,7 +205,8 @@ function describeItems(hrids: string[]) {
   if (!list.length) {
     return "—"
   }
-  const names = list.slice(0, 2).map(hrid => itemNameOf(hrid) || hrid)
+  // 物品名走 t()，让饮品/装备跟随页面语言
+  const names = list.slice(0, 2).map(hrid => t(itemNameOf(hrid) || hrid))
   return list.length > 2 ? `${names.join(" + ")} +${list.length - 2}` : names.join(" + ")
 }
 
@@ -236,7 +313,7 @@ const ranking = computed(() => ((plan.value?.alternatives ?? []) as any[]).slice
   const netCost = Number(item.netCost) || 0
   return {
     hrid: item.actionHrid,
-    icon: outputHridOf(item.actionHrid),
+    icon: iconHridOf(item.actionHrid),
     name: item.actionName,
     level: item.skillLevel,
     expPerHour: Number(item.experiencePerHour) || 0,
@@ -303,16 +380,22 @@ function duration(hours: number) {
       <form class="filter-bar" @submit.prevent>
         <label class="tool-field field-skill">
           <span class="tool-label">{{ t("技能") }}</span>
-          <select v-model="params.skillHrid" class="tool-select">
-            <option v-for="skill in skills" :key="skill.hrid" :value="skill.hrid">
-              {{ t(skill.name) }}
-            </option>
-          </select>
+          <ToolSelect v-model="params.skillHrid" :options="skillOptions" />
         </label>
 
         <label class="tool-field">
           <span class="tool-label">{{ t("起始等级") }}</span>
-          <input v-model.number="params.fromLevel" class="tool-input is-num" type="number" min="1" :max="maxLv">
+          <div class="field-inline">
+            <input v-model.number="params.fromLevel" class="tool-input is-num" type="number" min="1" :max="maxLv">
+            <button
+              type="button"
+              class="tool-btn is-ghost field-sync"
+              :disabled="!currentSkillLevel"
+              @click="params.fromLevel = currentSkillLevel"
+            >
+              {{ t("同步技能等级") }}
+            </button>
+          </div>
         </label>
 
         <label class="tool-field">
@@ -368,6 +451,7 @@ function duration(hours: number) {
 
       <p v-if="loadError" class="calc-error">
         {{ t("游戏数据加载失败，请检查网络连接后重试") }}
+        <span class="calc-error-detail">{{ loadError }}</span>
       </p>
       <p v-if="errorMessage" class="calc-error">
         {{ errorMessage }}
@@ -564,10 +648,31 @@ function duration(hours: number) {
   grid-column: span 2;
 }
 
+.field-inline {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+}
+
+.field-inline .tool-input {
+  min-width: 0;
+}
+
+.field-sync {
+  height: 36px;
+  padding: 0 10px;
+  font-size: 12px;
+  white-space: nowrap;
+}
+
 .calc-error {
   margin: 8px 0 0;
   color: var(--tool-down, #d9534f);
   font-size: 12px;
+}
+
+.calc-error-detail {
+  opacity: 0.7;
 }
 
 .kpi-grid {

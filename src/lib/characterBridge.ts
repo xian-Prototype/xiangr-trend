@@ -81,3 +81,67 @@ export function readCharacterSnapshot<T = Record<string, any>>(): T | null {
     return null
   }
 }
+
+export const IMPORT_SCRIPT_URL = `${import.meta.env.BASE_URL}userscript/mwi-main-site-import.user.js`
+
+export interface ImportScriptState {
+  /** 脚本是否已在当前页面注入 */
+  installed: boolean
+  /** 已安装脚本的版本（读 <html> 上脚本自写的属性） */
+  version: string
+  /** 站点上的最新版本（读脚本头部 @version） */
+  latest: string
+  outdated: boolean
+}
+
+function parseVersion(value: string) {
+  return String(value || "")
+    .split(".")
+    .map(part => Number.parseInt(part, 10) || 0)
+}
+
+function isOlderVersion(installed: string, latest: string) {
+  if (!installed || !latest) {
+    return false
+  }
+  const left = parseVersion(installed)
+  const right = parseVersion(latest)
+  for (let index = 0; index < Math.max(left.length, right.length); index += 1) {
+    const a = left[index] ?? 0
+    const b = right[index] ?? 0
+    if (a !== b) {
+      return a < b
+    }
+  }
+  return false
+}
+
+/** 只取脚本头部解析 @version，避免每次加载整份 200KB 脚本 */
+async function fetchLatestScriptVersion() {
+  try {
+    const response = await fetch(IMPORT_SCRIPT_URL, { headers: { Range: "bytes=0-1024" } })
+    if (!response.ok && response.status !== 206) {
+      return ""
+    }
+    const text = await response.text()
+    const matched = text.match(/@version\s+(\S+)/)
+    return matched ? matched[1].trim() : ""
+  } catch {
+    return ""
+  }
+}
+
+export async function inspectImportScript(): Promise<ImportScriptState> {
+  const root = document.documentElement
+  const installed =
+    root.hasAttribute("data-mwi-tm-import-script") || Boolean(document.getElementById("mwi-tm-import-control"))
+  const version = String(root.getAttribute("data-mwi-tm-import-script-version") || "").trim()
+  const latest = await fetchLatestScriptVersion()
+  return {
+    installed,
+    version,
+    latest,
+    outdated: installed && isOlderVersion(version, latest)
+  }
+}
+
