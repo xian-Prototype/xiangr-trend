@@ -1,5 +1,9 @@
 // Textos de interfaz (español)
 export default {
+  "主掉落": "Botín principal",
+  "精华掉落": "Botín de esencia",
+  "稀有掉落": "Botín raro",
+  "加工产出": "Producción de transformación",
   "获取数据第{0}次失败，正在重试...": "Fallo al obtener los datos (intento {0}), reintentando...",
   "数据获取失败，直接使用缓存数据": "No se pudieron obtener los datos, se usan los datos en caché",
   "数据获取失败，请检查网络连接": "No se pudieron obtener los datos, comprueba la conexión de red",

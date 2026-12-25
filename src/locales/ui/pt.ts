@@ -1,5 +1,9 @@
 // Textos de interface (português)
 export default {
+  "主掉落": "Saque principal",
+  "精华掉落": "Saque de essência",
+  "稀有掉落": "Saque raro",
+  "加工产出": "Produção de transformação",
   "获取数据第{0}次失败，正在重试...": "Falha ao obter os dados (tentativa {0}), tentando novamente...",
   "数据获取失败，直接使用缓存数据": "Falha ao obter os dados, usando os dados em cache",
   "数据获取失败，请检查网络连接": "Falha ao obter os dados, verifique a conexão de rede",

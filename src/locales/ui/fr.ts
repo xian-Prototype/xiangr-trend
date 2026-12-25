@@ -1,5 +1,9 @@
 // Textes d'interface (français)
 export default {
+  "主掉落": "Butin principal",
+  "精华掉落": "Butin d'essence",
+  "稀有掉落": "Butin rare",
+  "加工产出": "Production de transformation",
   "获取数据第{0}次失败，正在重试...": "Échec de la récupération des données (tentative {0}), nouvelle tentative...",
   "数据获取失败，直接使用缓存数据": "Échec de la récupération des données, utilisation des données en cache",
   "数据获取失败，请检查网络连接": "Échec de la récupération des données, veuillez vérifier la connexion réseau",

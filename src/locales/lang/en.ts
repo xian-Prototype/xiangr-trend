@@ -203,6 +203,10 @@ export default {
   "总收入": "Total Income",
   "成本": "Cost",
   "收入": "Income",
+  "主掉落": "Main drop",
+  "精华掉落": "Essence drop",
+  "稀有掉落": "Rare drop",
+  "加工产出": "Processing output",
 
   "买": "Ask",
   "卖": "Bid",

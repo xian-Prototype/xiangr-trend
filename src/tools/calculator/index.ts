@@ -405,6 +405,8 @@ export interface IngredientWithPrice extends Ingredient {
 }
 export interface Product extends Ingredient {
   rate?: number
+  /** 产出来源，仅采集类会标注：主掉落 / 精华 / 稀有 / 加工 */
+  source?: "main" | "essence" | "rare" | "processing"
 }
 export interface ProductWithPrice extends Product, IngredientWithPrice {
 }

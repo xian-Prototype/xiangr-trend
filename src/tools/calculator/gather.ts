@@ -76,12 +76,13 @@ export class GatherCalculator extends Calculator {
     const processingBuff = getBuffOf(this.action, "Processing")
     const dropTable = this.actionItem.dropTable || []
 
-    let list = dropTable.map(output => ({
+    let list: Product[] = dropTable.map(output => ({
       hrid: output.itemHrid,
       // 采集茶补正
       count: (output.maxCount + output.minCount) / 2 * (1 - processingBuff) * (1 + gatheringBuff),
       // 主掉落表也可能带概率（远古原木 10%、星际带的多种矿石），必须一起乘
       rate: output.dropRate,
+      source: "main" as const,
       marketPrice: getPriceOf(output.itemHrid).bid
     }))
 
@@ -95,7 +96,9 @@ export class GatherCalculator extends Calculator {
         list.push({
           hrid: processingHrid,
           count: (output.maxCount + output.minCount) / 2 * processingBuff * (1 + gatheringBuff),
-          rate: 1,
+          // 加工品来自概率掉落（永恒牛奶 10%、远古原木 10%）时必须继承该概率，否则收益会被放大
+          rate: output.dropRate,
+          source: "processing" as const,
           marketPrice: getPriceOf(processingHrid).bid
         })
       })
@@ -105,12 +108,14 @@ export class GatherCalculator extends Calculator {
       hrid: essence.itemHrid,
       count: essence.maxCount,
       rate: essence.dropRate * (1 + this.essenceRatio),
+      source: "essence" as const,
       marketPrice: getPriceOf(essence.itemHrid).bid
     })) || [])
     list = list.concat(this.actionItem.rareDropTable?.map(rare => ({
       hrid: rare.itemHrid,
       count: rare.maxCount,
       rate: rare.dropRate * (1 + this.rareRatio),
+      source: "rare" as const,
       marketPrice: getPriceOf(rare.itemHrid).bid
     })) || []
     )

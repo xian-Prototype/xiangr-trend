@@ -17,6 +17,20 @@ type PriceRowExtra = {
   rate?: number
   countPH?: number
   counterCountPH?: number
+  source?: ProductSource
+}
+
+const SOURCE_LABEL = {
+  main: "主掉落",
+  essence: "精华掉落",
+  rare: "稀有掉落",
+  processing: "加工产出"
+} as const
+type ProductSource = keyof typeof SOURCE_LABEL
+
+function getSource(row: unknown) {
+  const source = (row as PriceRowExtra).source
+  return source && source in SOURCE_LABEL ? source : undefined
 }
 function getRate(row: unknown) {
   return (row as PriceRowExtra).rate
@@ -43,6 +57,7 @@ function getCounterCountPH(row: unknown) {
               <span v-if="row.level" class="detail-level">+{{ row.level }}</span>
             </td>
             <td v-if="!simple && type === 'product'" class="is-num">
+              <span v-if="getSource(row)" class="detail-source" :class="`is-${getSource(row)}`">{{ t(SOURCE_LABEL[getSource(row)!]) }}</span>
               <template v-if="(getRate(row) ?? 1) < 1">
                 <span class="detail-rate">{{ Math.floor((getRate(row) ?? 0) * 1000000) / 10000 }}%</span>
               </template>
@@ -131,6 +146,32 @@ function getCounterCountPH(row: unknown) {
 
 .detail-rate {
   color: var(--text-2);
+}
+
+/* 产出来源标签：主掉落 / 精华掉落 / 稀有掉落 / 加工产出 */
+.detail-source {
+  display: inline-block;
+  margin-right: 6px;
+  padding: 0 5px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  color: var(--text-3);
+  font-size: 10.5px;
+  line-height: 15px;
+}
+
+.detail-source.is-essence {
+  border-color: color-mix(in srgb, #6f9fe8 45%, var(--line));
+  color: color-mix(in srgb, #6f9fe8 72%, var(--text-3));
+}
+
+.detail-source.is-rare {
+  border-color: color-mix(in srgb, var(--brass) 45%, var(--line));
+  color: color-mix(in srgb, var(--brass) 78%, var(--text-3));
+}
+
+.detail-source.is-processing {
+  border-style: dashed;
 }
 
 .detail-price {
