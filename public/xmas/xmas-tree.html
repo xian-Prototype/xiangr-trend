@@ -1967,7 +1967,16 @@ window.ready = false;
 })();
 </script>
 <style>
+  /* 手机 / 窄屏：放大约 2 倍铺满屏幕，超出部分裁切，取景中心对准圣诞树（桌面端仍铺满不变） */
+  @media (max-width: 900px), (max-height: 560px) {
+    canvas { object-fit: cover; object-position: 46% 52%; }
+  }
   @media (max-width: 900px) {
+    /* 竖屏裁切后标题会压在画面上，左上补一层柔和暗角保证可读性 */
+    #overlay::before {
+      content: ""; position: absolute; inset: 0;
+      background: linear-gradient(158deg, rgba(1, 2, 5, 0.74) 0%, rgba(1, 2, 5, 0.30) 36%, rgba(1, 2, 5, 0) 62%);
+    }
     .title-block { left: 6vw; top: 18vh; }
     .eyebrow { font-size: 11px; letter-spacing: 0.3em; margin-bottom: 14px; }
     .headline-line { font-size: 44px; }
