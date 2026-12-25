@@ -1,5 +1,5 @@
 import type Calculator from "@/tools/calculator"
-import type { ActionConfig, PlayerEquipmentItem } from "@/tools/stores/player"
+import type { ActionConfig, ActionConfigItem, CommunityBuffItem, PlayerEquipmentItem } from "@/tools/stores/player"
 import type { Action, CommunityBuff, Equipment, ItemDetail, NoncombatStatsKey, NoncombatStatsProp } from "@/tools/types/game"
 import { DEFAULT_SEPCIAL_EQUIPMENT_LIST, DEFAULT_TEA } from "@/tools/config"
 import { getEquipmentTypeOf, getKeyOf } from "@/tools/utils/game"
@@ -15,8 +15,26 @@ export function setActionConfigApi(config: ActionConfig, index: number) {
 
 // #region 性能优化
 
-let playerConfig = structuredClone(toRaw(usePlayerStoreOutside().config))
-const defaultPlayerConfig = structuredClone(toRaw(usePlayerStoreOutside().config))
+/**
+ * 深拷贝成纯数据。存档里若混入 Pinia 的响应式代理，structuredClone 会抛 DataCloneError，
+ * 导致玩家快照与 buff 全部停止更新（表现为保存配置后利润排行毫无变化甚至无数据）
+ */
+function toPlain<T>(value: T): T {
+  return JSON.parse(JSON.stringify(value))
+}
+
+export function cloneActionConfig(config: ActionConfig): ActionConfig {
+  return {
+    name: config.name,
+    color: config.color,
+    actionConfigMap: new Map([...config.actionConfigMap].map(([action, item]) => [action, toPlain(item)] as [Action, ActionConfigItem])),
+    specialEquimentMap: new Map([...config.specialEquimentMap].map(([type, item]) => [type, toPlain(item)] as [Equipment, PlayerEquipmentItem])),
+    communityBuffMap: new Map([...config.communityBuffMap].map(([type, item]) => [type, toPlain(item)] as [CommunityBuff, CommunityBuffItem]))
+  }
+}
+
+let playerConfig = cloneActionConfig(toRaw(usePlayerStoreOutside().config))
+const defaultPlayerConfig = cloneActionConfig(toRaw(usePlayerStoreOutside().config))
 let equipmentList = [] as ItemDetail[]
 let allEquipmentList = [] as ItemDetail[]
 let teaList = [] as ItemDetail[]
@@ -39,7 +57,7 @@ watch (() => useGameStoreOutside().gameData, () => {
 watch(
   () => usePlayerStoreOutside().config,
   (value) => {
-    playerConfig = structuredClone(toRaw(value))
+    playerConfig = cloneActionConfig(toRaw(value))
     initBuffMap()
   },
   // 这里不能用 deep: true，否则在页面中修改数据时，保存前就会触发

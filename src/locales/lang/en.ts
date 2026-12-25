@@ -207,6 +207,10 @@ export default {
   "精华掉落": "Essence drop",
   "稀有掉落": "Rare drop",
   "加工产出": "Processing output",
+  "重置为默认值": "Reset to Defaults",
+  "有未保存的修改": "Unsaved changes",
+  "是否保存此次修改？": "Save the changes?",
+  "不保存": "Don't Save",
 
   "买": "Ask",
   "卖": "Bid",

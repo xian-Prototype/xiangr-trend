@@ -1,9 +1,10 @@
 <script lang="ts" setup>
 import type { Action } from "@/tools/types/game"
-import type { ActionConfig, ActionConfigItem } from "@/tools/stores/player"
-import { getActionConfigOf, getTeaListOf, setActionConfigApi } from "@/tools/apis/player"
+import type { ActionConfigItem } from "@/tools/stores/player"
+import { cloneActionConfig, getActionConfigOf, getTeaListOf, setActionConfigApi } from "@/tools/apis/player"
 import { ACTION_LIST } from "@/tools/stores/game"
 import { usePlayerStore } from "@/tools/stores/player"
+import { DEFAULT_TEA } from "@/tools/config"
 import { showToast } from "@/lib/toast"
 import ToolItemIcon from "@/tools/components/ToolItemIcon.vue"
 import ToolModal from "@/tools/components/ToolModal.vue"
@@ -29,6 +30,7 @@ function open() {
     map[action] = [...currentTeaOf(action)]
   }
   selected.value = map
+  closeAsk.value = false
   visible.value = true
 }
 
@@ -50,26 +52,64 @@ function toggle(action: string, hrid: string) {
   list.push(hrid)
 }
 
-function onConfirm() {
-  const config = playerStore.config
-  const next: ActionConfig = {
-    name: config.name,
-    color: config.color,
-    actionConfigMap: new Map(config.actionConfigMap),
-    specialEquimentMap: new Map(config.specialEquimentMap),
-    communityBuffMap: new Map(config.communityBuffMap)
-  }
+/** 弹窗内恢复默认饮料，仍需点保存才写入配置 */
+function resetToDefault() {
+  const map: Record<string, string[]> = {}
   for (const action of ACTION_LIST) {
-    const item = next.actionConfigMap.get(action) ?? getActionConfigOf(action)
-    const cloned: ActionConfigItem = { ...item, tea: [...(selected.value[action] ?? [])] }
-    next.actionConfigMap.set(action, cloned)
+    map[action] = [...(DEFAULT_TEA[action] ?? [])]
   }
-  setActionConfigApi(next, playerStore.presetIndex)
-  visible.value = false
+  selected.value = map
+}
+
+function onConfirm() {
+  try {
+    // 必须先转成纯数据：Pinia 的响应式代理写回配置会让玩家快照克隆抛 DataCloneError
+    const next = cloneActionConfig(playerStore.config)
+    for (const action of ACTION_LIST) {
+      const item = next.actionConfigMap.get(action) ?? getActionConfigOf(action)
+      const cloned: ActionConfigItem = { ...item, tea: [...(selected.value[action] ?? [])] }
+      next.actionConfigMap.set(action, cloned)
+    }
+    setActionConfigApi(next, playerStore.presetIndex)
+    visible.value = false
+  } catch (e: any) {
+    showToast(e.message, "error")
+  }
 }
 
 /** 已选饮料总数，用于按钮上的角标 */
 const selectedCount = computed(() => ACTION_LIST.reduce((acc, action) => acc + currentTeaOf(action).length, 0))
+
+/** 弹窗内是否还有未保存的修改 */
+const dirty = computed(() => ACTION_LIST.some((action) => {
+  const current = currentTeaOf(action)
+  const next = selected.value[action] ?? []
+  return current.length !== next.length || current.some(tea => !next.includes(tea))
+}))
+
+/** 关闭确认：有未保存修改时先询问 */
+const closeAsk = ref(false)
+
+function requestClose() {
+  if (!visible.value) {
+    return
+  }
+  if (!dirty.value) {
+    visible.value = false
+    return
+  }
+  closeAsk.value = true
+}
+
+function discardAndClose() {
+  closeAsk.value = false
+  visible.value = false
+}
+
+function saveAndClose() {
+  closeAsk.value = false
+  onConfirm()
+}
 </script>
 
 <template>
@@ -87,7 +127,7 @@ const selectedCount = computed(() => ACTION_LIST.reduce((acc, action) => acc + c
     :open="visible"
     :title="t('饮料')"
     width="min(1040px, 96vw)"
-    @close="visible = false"
+    @close="requestClose"
   >
     <p class="drink-hint">
       {{ t("每个技能最多选择 3 种饮料，只有勾选的饮料会计入利润与成本的核算") }}
@@ -119,6 +159,9 @@ const selectedCount = computed(() => ACTION_LIST.reduce((acc, action) => acc + c
     </div>
 
     <template #footer>
+      <button type="button" class="tool-btn drink-reset" @click="resetToDefault">
+        {{ t("重置为默认值") }}
+      </button>
       <button type="button" class="tool-btn" @click="visible = false">
         {{ t("取消") }}
       </button>
@@ -127,6 +170,33 @@ const selectedCount = computed(() => ACTION_LIST.reduce((acc, action) => acc + c
       </button>
     </template>
   </ToolModal>
+
+  <!-- 未保存修改的关闭确认 -->
+  <Teleport to="body">
+    <Transition name="drink-ask">
+      <div v-if="closeAsk" class="tool-modal-backdrop is-top" @click.self="closeAsk = false">
+        <div class="tool-modal is-sm drink-ask-card" role="alertdialog" aria-modal="true">
+          <header class="tool-modal-head drink-ask-head">
+            <h3 class="tool-modal-title">{{ t("有未保存的修改") }}</h3>
+          </header>
+          <div class="tool-modal-body">
+            <p class="tool-confirm-message">{{ t("是否保存此次修改？") }}</p>
+          </div>
+          <footer class="tool-modal-foot drink-ask-foot">
+            <button type="button" class="tool-btn" @click="closeAsk = false">
+              {{ t("取消") }}
+            </button>
+            <button type="button" class="tool-btn" @click="discardAndClose">
+              {{ t("不保存") }}
+            </button>
+            <button type="button" class="tool-btn is-primary" @click="saveAndClose">
+              {{ t("保存") }}
+            </button>
+          </footer>
+        </div>
+      </div>
+    </Transition>
+  </Teleport>
 </template>
 
 <style scoped>
@@ -134,6 +204,44 @@ const selectedCount = computed(() => ACTION_LIST.reduce((acc, action) => acc + c
   display: inline-flex;
   gap: 6px;
   align-items: center;
+}
+
+/* 重置按钮固定在弹窗底部最左侧，取消 / 保存仍靠右 */
+.drink-reset {
+  margin-right: auto;
+}
+
+/* 关闭确认框：去掉标题与按钮之间的两条分隔线 */
+.drink-ask-head {
+  padding-bottom: 0;
+  border-bottom: none;
+}
+
+.drink-ask-foot {
+  padding-top: 0;
+  border-top: none;
+}
+
+/* 弹出使用缓出曲线，避免突然出现 */
+.drink-ask-enter-active,
+.drink-ask-leave-active {
+  transition: opacity 0.2s var(--ease);
+}
+
+.drink-ask-enter-active .drink-ask-card,
+.drink-ask-leave-active .drink-ask-card {
+  transition: transform 0.3s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.2s var(--ease);
+}
+
+.drink-ask-enter-from,
+.drink-ask-leave-to {
+  opacity: 0;
+}
+
+.drink-ask-enter-from .drink-ask-card,
+.drink-ask-leave-to .drink-ask-card {
+  opacity: 0;
+  transform: translateY(10px) scale(0.96);
 }
 
 .drink-badge {

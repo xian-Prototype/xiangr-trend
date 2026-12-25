@@ -30,7 +30,10 @@ export async function getLeaderboardDataApi(params: Leaderboard.RequestData) {
       console.error(e)
     }
 
-    useGameStoreOutside().setLeaderBoardCache(profitList)
+    // 计算异常时不要缓存空结果，否则一次失败会让利润排行长期停留在无数据
+    if (profitList.length) {
+      useGameStoreOutside().setLeaderBoardCache(profitList)
+    }
     showCalcSuccessMessage(startTime)
   }
   profitList.forEach(item => item.favorite = useFavoriteStoreOutside().hasFavorite(item))
