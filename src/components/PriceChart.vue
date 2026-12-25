@@ -139,6 +139,17 @@ function scaleY(value: number) {
   return plotT.value + (1 - (value - min) / (max - min)) * plotH.value
 }
 
+/** 异常报价的原始价格是否仍落在坐标范围内 */
+function insidePlot(sample: PriceSample) {
+  const { min, max } = priceRange.value
+  return sample.raw > 0 && sample.raw >= min && sample.raw <= max
+}
+
+/** 绘图取值：异常报价在坐标范围内时用原始价格，超出范围才用插值后的估计值 */
+function plotPrice(sample: PriceSample) {
+  return sample.spike !== "" && !insidePlot(sample) ? sample.value : sample.raw
+}
+
 interface SeriesSegment {
   line: string
   area: string
@@ -164,7 +175,7 @@ function buildSeries(key: SeriesKey): SeriesSegment[] {
 
   for (const sample of seriesSamples(key)) {
     if (sample.raw > 0) {
-      run.push({ x: scaleX(sample.t), y: scaleY(sample.value) })
+      run.push({ x: scaleX(sample.t), y: scaleY(plotPrice(sample)) })
     } else {
       flush()
     }
@@ -173,7 +184,11 @@ function buildSeries(key: SeriesKey): SeriesSegment[] {
   return segments
 }
 
-/** 异常点仍画在图外，但顶点固定在图外一小段，两条连线会向顶点收拢，而不是两根平行竖线 */
+/**
+ * 异常点仍画在图外，但顶点固定在图外一小段，两条连线会向顶点收拢，而不是两根平行竖线。
+ * 原始价格本身就落在坐标范围内的异常点不画这一层（折线已经按真实价格画过），
+ * 只有超出范围的部分才收到图外。
+ */
 function buildSpikePaths(key: SeriesKey): string[] {
   const samples = seriesSamples(key)
   const offset = Math.min(Math.max(plotH.value * 0.05, 8), 18)
@@ -188,23 +203,25 @@ function buildSpikePaths(key: SeriesKey): string[] {
     while (end + 1 < samples.length && samples[end + 1]!.spike !== "") {
       end++
     }
-    const first = samples[index]!
-    const last = samples[end]!
-    const apexY = first.spike === "up" ? plotT.value - offset : plotB.value + offset
+    const apexY = samples[index]!.spike === "up" ? plotT.value - offset : plotB.value + offset
     const points: { x: number, y: number }[] = []
     const left = samples[index - 1]
     if (left && left.raw > 0) {
-      points.push({ x: scaleX(left.t), y: scaleY(left.value) })
+      points.push({ x: scaleX(left.t), y: scaleY(plotPrice(left)) })
     }
-    points.push({ x: scaleX(first.t), y: apexY })
-    if (last.t !== first.t) {
-      points.push({ x: scaleX(last.t), y: apexY })
+    for (let cursor = index; cursor <= end; cursor++) {
+      const sample = samples[cursor]!
+      points.push({
+        x: scaleX(sample.t),
+        y: insidePlot(sample) ? scaleY(sample.raw) : apexY
+      })
     }
     const right = samples[end + 1]
     if (right && right.raw > 0) {
-      points.push({ x: scaleX(right.t), y: scaleY(right.value) })
+      points.push({ x: scaleX(right.t), y: scaleY(plotPrice(right)) })
     }
-    if (points.length > 1) {
+    // 整段都在坐标范围内时折线已经画出真实价格，不需要再叠一层
+    if (points.length > 1 && points.some(point => point.y === apexY)) {
       paths.push(points
         .map((point, position) => `${position === 0 ? "M" : "L"}${point.x.toFixed(2)} ${point.y.toFixed(2)}`)
         .join(""))
@@ -593,22 +610,22 @@ function axisTagY(value: number) {
           class="crosshair"
         />
         <g v-if="activeAsk && activeAsk.raw > 0">
-          <circle :cx="scaleX(active.t)" :cy="scaleY(activeAsk.value)" r="10" class="halo halo-ask" />
-          <circle :cx="scaleX(active.t)" :cy="scaleY(activeAsk.value)" r="3.6" class="dot dot-ask" />
+          <circle :cx="scaleX(active.t)" :cy="scaleY(plotPrice(activeAsk))" r="10" class="halo halo-ask" />
+          <circle :cx="scaleX(active.t)" :cy="scaleY(plotPrice(activeAsk))" r="3.6" class="dot dot-ask" />
           <g class="axis-tag">
-            <rect :x="plotR + 6" :y="axisTagY(activeAsk.value) - 9" :width="narrow ? 36 : 52" height="18" rx="9" class="tag-bg tag-ask" />
-            <text :x="plotR + 6 + (narrow ? 18 : 26)" :y="axisTagY(activeAsk.value) + 3.5" text-anchor="middle" class="tag-text">
-              {{ formatCompact(activeAsk.value) }}
+            <rect :x="plotR + 6" :y="axisTagY(plotPrice(activeAsk)) - 9" :width="narrow ? 36 : 52" height="18" rx="9" class="tag-bg tag-ask" />
+            <text :x="plotR + 6 + (narrow ? 18 : 26)" :y="axisTagY(plotPrice(activeAsk)) + 3.5" text-anchor="middle" class="tag-text">
+              {{ formatCompact(plotPrice(activeAsk)) }}
             </text>
           </g>
         </g>
         <g v-if="activeBid && activeBid.raw > 0">
-          <circle :cx="scaleX(active.t)" :cy="scaleY(activeBid.value)" r="10" class="halo halo-bid" />
-          <circle :cx="scaleX(active.t)" :cy="scaleY(activeBid.value)" r="3.6" class="dot dot-bid" />
+          <circle :cx="scaleX(active.t)" :cy="scaleY(plotPrice(activeBid))" r="10" class="halo halo-bid" />
+          <circle :cx="scaleX(active.t)" :cy="scaleY(plotPrice(activeBid))" r="3.6" class="dot dot-bid" />
           <g class="axis-tag">
-            <rect :x="plotR + 6" :y="axisTagY(activeBid.value) - 9" :width="narrow ? 36 : 52" height="18" rx="9" class="tag-bg tag-bid" />
-            <text :x="plotR + 6 + (narrow ? 18 : 26)" :y="axisTagY(activeBid.value) + 3.5" text-anchor="middle" class="tag-text">
-              {{ formatCompact(activeBid.value) }}
+            <rect :x="plotR + 6" :y="axisTagY(plotPrice(activeBid)) - 9" :width="narrow ? 36 : 52" height="18" rx="9" class="tag-bg tag-bid" />
+            <text :x="plotR + 6 + (narrow ? 18 : 26)" :y="axisTagY(plotPrice(activeBid)) + 3.5" text-anchor="middle" class="tag-text">
+              {{ formatCompact(plotPrice(activeBid)) }}
             </text>
           </g>
         </g>
