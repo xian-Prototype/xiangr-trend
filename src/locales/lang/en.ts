@@ -407,4 +407,8 @@ export default {
   "关闭声音": "Mute",
   "让我们开始吧！": "Let's begin!",
   "佩戴耳机，体验更佳": "Headphones make it better",
+  "饮料": "Drink",
+  "每个技能最多选择 3 种饮料": "Up to 3 drinks per skill",
+  "每个技能最多选择 3 种饮料，只有勾选的饮料会计入利润与成本的核算": "Up to 3 drinks per skill; only the selected drinks are counted in profit and cost",
+  "致谢": "Acknowledgements",
 }

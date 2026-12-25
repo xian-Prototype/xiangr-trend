@@ -894,7 +894,7 @@ watch(isTrend, (trend) => {
     </main>
 
     <footer class="site-foot">
-      AGPL-3.0 © 2026
+      <a href="https://rcl-license.pages.dev/" target="_blank" rel="noopener noreferrer">RCL-1.0</a> © 2026
       <a href="https://github.com/xian-Prototype/xiangr-trend" target="_blank" rel="noopener noreferrer">Xiangr</a>
     </footer>
 

@@ -1128,5 +1128,9 @@ export default {
   "Talisman Belt": "Ceinture de Talisman",
   "Taurus Horn": "Corne du Taureau",
   "Taurus Slasher": "Trancheur du Taureau",
-  "Taurus Slasher ★": "Trancheur du Taureau ★"
+  "Taurus Slasher ★": "Trancheur du Taureau ★",
+  "饮料": "Boisson",
+  "每个技能最多选择 3 种饮料": "3 boissons maximum par compétence",
+  "每个技能最多选择 3 种饮料，只有勾选的饮料会计入利润与成本的核算": "3 boissons maximum par compétence ; seules les boissons cochées entrent dans le calcul du profit et du coût",
+  "致谢": "Remerciements",
 }

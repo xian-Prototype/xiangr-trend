@@ -8,6 +8,7 @@ import { getItemDetailOf } from "@/tools/apis/game"
 import { getDataApi } from "@/tools/apis/jungle/inherit"
 import ToolItemIcon from "@/tools/components/ToolItemIcon.vue"
 import ToolPagination from "@/tools/components/ToolPagination.vue"
+import ToolSelect from "@/tools/components/tool/ToolSelect.vue"
 import ActionConfig from "@/tools/components/tool/ActionConfig.vue"
 import ActionDetail from "@/tools/components/tool/ActionDetail.vue"
 import ActionPrice from "@/tools/components/tool/ActionPrice.vue"
@@ -23,6 +24,17 @@ import { usePlayerStore } from "@/tools/stores/player"
 import { usePriceStore } from "@/tools/stores/price"
 
 const t = useTrans()
+
+const PROJECT_OPTIONS = ["锻造", "制造", "裁缝"]
+const projectOptions = computed(() => [
+  { value: "", label: t("请选择") },
+  ...PROJECT_OPTIONS.map(item => ({ value: t(item), label: t(item) }))
+])
+
+function onProjectChange(value: string) {
+  ldSearchData.value.project = value
+  handleSearchLD()
+}
 
 interface Sort {
   prop?: string
@@ -204,20 +216,11 @@ function closeTip() {
           </label>
           <label class="tool-field filter-project">
             <span class="tool-label">{{ t('动作') }}</span>
-            <select v-model="ldSearchData.project" class="tool-select" @change="handleSearchLD">
-              <option value="">
-                {{ t('请选择') }}
-              </option>
-              <option :value="t('锻造')">
-                {{ t('锻造') }}
-              </option>
-              <option :value="t('制造')">
-                {{ t('制造') }}
-              </option>
-              <option :value="t('裁缝')">
-                {{ t('裁缝') }}
-              </option>
-            </select>
+            <ToolSelect
+              :model-value="ldSearchData.project"
+              :options="projectOptions"
+              @update:model-value="onProjectChange"
+            />
           </label>
           <div class="tool-field filter-level">
             <span class="tool-label">{{ t('初始等级从') }}</span>

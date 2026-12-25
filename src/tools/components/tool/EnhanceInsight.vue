@@ -2,6 +2,7 @@
 import * as Format from "@/tools/utils/format"
 import { EnhanceCalculator, getBudgetRate, getQuantile, simulateEnhanceCost } from "@/tools/calculator/enhance"
 import HelpTip from "@/tools/components/tool/HelpTip.vue"
+import ToolSelect from "@/tools/components/tool/ToolSelect.vue"
 import { useTrans } from "@/locales"
 
 const props = defineProps<{
@@ -113,10 +114,15 @@ const budgetRate = computed(() => {
   return getBudgetRate(sim.costs, budgetAmount.value)
 })
 
-function setProtectLevel(event: Event) {
-  const value = Number((event.target as HTMLSelectElement).value)
-  protectLevelInput.value = Number.isFinite(value) ? value : undefined
+function setProtectLevel(value: string) {
+  const level = Number(value)
+  protectLevelInput.value = Number.isFinite(level) ? level : undefined
 }
+
+const protectLevelOptions = computed(() => rows.value.map(row => ({
+  value: String(row.protectLevel),
+  label: String(row.protectLevel)
+})))
 
 function setBudget(event: Event) {
   const raw = (event.target as HTMLInputElement).value
@@ -139,11 +145,12 @@ function setBudget(event: Event) {
       <div v-if="rows.length" class="insight-body">
         <div class="insight-row">
           <span class="insight-label">{{ t("保护等级") }}</span>
-          <select class="tool-input is-sm insight-select" :value="activeRow?.protectLevel" @change="setProtectLevel">
-            <option v-for="row in rows" :key="row.protectLevel" :value="row.protectLevel">
-              {{ row.protectLevel }}
-            </option>
-          </select>
+          <ToolSelect
+            class="insight-select"
+            :model-value="String(activeRow?.protectLevel ?? '')"
+            :options="protectLevelOptions"
+            @update:model-value="setProtectLevel"
+          />
         </div>
 
         <div class="insight-stats">

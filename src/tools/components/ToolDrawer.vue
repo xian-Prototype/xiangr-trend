@@ -175,7 +175,8 @@ onBeforeUnmount(() => {
           </nav>
 
           <footer class="tool-drawer-foot">
-            <span>AGPL-3.0 © 2026 Xiangr</span>
+            <a href="https://rcl-license.pages.dev/" target="_blank" rel="noopener noreferrer">RCL-1.0</a>
+            <span>© 2026 Xiangr</span>
           </footer>
         </aside>
       </div>

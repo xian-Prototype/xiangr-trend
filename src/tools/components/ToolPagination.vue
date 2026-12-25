@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { useTrans } from "@/locales"
+import ToolSelect from "@/tools/components/tool/ToolSelect.vue"
 
 const props = withDefaults(defineProps<{
   total: number
@@ -42,6 +43,11 @@ function go(page: number) {
   }
 }
 
+const sizeOptions = computed(() => props.pageSizes.map(size => ({
+  value: String(size),
+  label: `${size} ${t("条/页")}`
+})))
+
 function onJump(event: Event) {
   const value = Number((event.target as HTMLInputElement).value)
   if (Number.isFinite(value)) {
@@ -54,13 +60,11 @@ function onJump(event: Event) {
   <div class="tool-pagination">
     <span class="tool-pagination-total">{{ t("共 {0} 条", [total]) }}</span>
     <label class="tool-pagination-size">
-      <select
-        :value="pageSize"
-        class="tool-select is-sm"
-        @change="emit('update:pageSize', Number(($event.target as HTMLSelectElement).value))"
-      >
-        <option v-for="size in pageSizes" :key="size" :value="size">{{ size }} {{ t("条/页") }}</option>
-      </select>
+      <ToolSelect
+        :model-value="String(pageSize)"
+        :options="sizeOptions"
+        @update:model-value="emit('update:pageSize', Number($event))"
+      />
     </label>
     <div class="tool-pagination-pages">
       <button type="button" class="tool-page-btn" :disabled="currentPage <= 1" :aria-label="t('上一页')" @click="go(currentPage - 1)">

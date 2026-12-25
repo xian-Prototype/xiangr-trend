@@ -1128,5 +1128,9 @@ export default {
   "Talisman Belt": "Cinto de Talismã",
   "Taurus Horn": "Chifre de Touro",
   "Taurus Slasher": "Cortador de Touro",
-  "Taurus Slasher ★": "Cortador de Touro ★"
+  "Taurus Slasher ★": "Cortador de Touro ★",
+  "饮料": "Bebida",
+  "每个技能最多选择 3 种饮料": "Máximo 3 bebidas por habilidade",
+  "每个技能最多选择 3 种饮料，只有勾选的饮料会计入利润与成本的核算": "Máximo 3 bebidas por habilidade; apenas as bebidas marcadas entram no cálculo do lucro e do custo",
+  "致谢": "Agradecimentos",
 }

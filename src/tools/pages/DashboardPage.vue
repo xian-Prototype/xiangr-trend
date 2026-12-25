@@ -16,9 +16,11 @@ import { usePriceStore } from "@/tools/stores/price"
 import { showConfirm, showToast } from "@/lib/toast"
 import ToolItemIcon from "@/tools/components/ToolItemIcon.vue"
 import ToolPagination from "@/tools/components/ToolPagination.vue"
+import ToolSelect from "@/tools/components/tool/ToolSelect.vue"
 import ActionConfig from "@/tools/components/tool/ActionConfig.vue"
 import ActionDetail from "@/tools/components/tool/ActionDetail.vue"
 import ActionPrice from "@/tools/components/tool/ActionPrice.vue"
+import DrinkPicker from "@/tools/components/tool/DrinkPicker.vue"
 import GameInfo from "@/tools/components/tool/GameInfo.vue"
 import ManualPriceCard from "@/tools/components/tool/ManualPriceCard.vue"
 import PriceStatusSelect from "@/tools/components/tool/PriceStatusSelect.vue"
@@ -26,6 +28,10 @@ import PriceStatusSelect from "@/tools/components/tool/PriceStatusSelect.vue"
 const { t } = useI18n()
 
 const PROJECT_OPTIONS = ["挤奶", "采摘", "伐木", "锻造", "制造", "裁缝", "烹饪", "冲泡", "点金", "分解", "转化"]
+const projectOptions = computed(() => [
+  { value: "", label: t("请选择") },
+  ...PROJECT_OPTIONS.map(item => ({ value: t(item), label: t(item) }))
+])
 
 // #region 查
 const favoriteStore = useFavoriteStore()
@@ -204,8 +210,7 @@ function onProfitRateInput(event: Event) {
   ldSearchData.value.profitRate = (event.target as HTMLInputElement).value
   handleSearchLD()
 }
-function onProjectChange(target: "ld" | "fr", event: Event) {
-  const value = (event.target as HTMLSelectElement).value
+function onProjectChange(target: "ld" | "fr", value: string) {
   if (target === "ld") {
     ldSearchData.value.project = value
     handleSearchLD()
@@ -228,6 +233,7 @@ function isSorted(prop: string) {
       </div>
       <div class="tool-head-actions dash-head-actions">
         <GameInfo />
+        <DrinkPicker />
         <ActionConfig />
         <PriceStatusSelect @change="onPriceStatusChange" />
       </div>
@@ -251,16 +257,12 @@ function isSorted(prop: string) {
             </div>
             <div class="filter-item">
               <span class="filter-label">{{ t("动作") }}</span>
-              <select
-                class="tool-select is-sm filter-select"
-                :value="ldSearchData.project"
-                @change="onProjectChange('ld', $event)"
-              >
-                <option value="">{{ t("请选择") }}</option>
-                <option v-for="item in PROJECT_OPTIONS" :key="item" :value="t(item)">
-                  {{ t(item) }}
-                </option>
-              </select>
+              <ToolSelect
+                class="filter-select"
+                :model-value="ldSearchData.project"
+                :options="projectOptions"
+                @update:model-value="onProjectChange('ld', $event)"
+              />
             </div>
             <div class="filter-item">
               <span class="filter-label">{{ t("利润率") }} &gt;</span>
@@ -475,16 +477,12 @@ function isSorted(prop: string) {
             </div>
             <div class="filter-item">
               <span class="filter-label">{{ t("动作") }}</span>
-              <select
-                class="tool-select is-sm filter-select"
-                :value="frSearchData.project"
-                @change="onProjectChange('fr', $event)"
-              >
-                <option value="">{{ t("请选择") }}</option>
-                <option v-for="item in PROJECT_OPTIONS" :key="item" :value="t(item)">
-                  {{ t(item) }}
-                </option>
-              </select>
+              <ToolSelect
+                class="filter-select"
+                :model-value="frSearchData.project"
+                :options="projectOptions"
+                @update:model-value="onProjectChange('fr', $event)"
+              />
             </div>
           </div>
         </div>

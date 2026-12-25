@@ -4,7 +4,7 @@
   "version": "1.0.0",
   "description": "Standalone MilkyWayIdle price trend viewer, data sourced from xian-Prototype/Xiangr",
   "author": "Xiangr (https://github.com/xian-Prototype)",
-  "license": "AGPL-3.0-only",
+  "license": "SEE LICENSE IN LICENSE",
   "repository": "https://github.com/xian-Prototype/xiangr-trend",
   "scripts": {
     "dev": "vite --mode public",

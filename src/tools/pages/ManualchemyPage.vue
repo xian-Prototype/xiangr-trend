@@ -5,6 +5,7 @@ import { getLeaderboardDataApi } from "@/tools/apis/manualchemy"
 import { getActionConfigOf } from "@/tools/apis/player"
 import ToolItemIcon from "@/tools/components/ToolItemIcon.vue"
 import ToolPagination from "@/tools/components/ToolPagination.vue"
+import ToolSelect from "@/tools/components/tool/ToolSelect.vue"
 import ActionDetail from "@/tools/components/tool/ActionDetail.vue"
 import ActionPrice from "@/tools/components/tool/ActionPrice.vue"
 import ManualPriceCard from "@/tools/components/tool/ManualPriceCard.vue"
@@ -19,6 +20,17 @@ import { showConfirm } from "@/lib/toast"
 import { cloneDeep, debounce } from "lodash-es"
 
 const t = useTrans()
+
+const PROJECT_OPTIONS = ["挤奶", "采摘", "伐木", "锻造", "制造", "裁缝", "烹饪", "冲泡", "点金", "分解", "转化"]
+const projectOptions = computed(() => [
+  { value: "", label: t("请选择") },
+  ...PROJECT_OPTIONS.map(item => ({ value: t(item), label: t(item) }))
+])
+
+function onProjectChange(value: string) {
+  ldSearchData.value.project = value
+  handleSearchLD()
+}
 
 // #region 查
 const { paginationData: paginationDataLD, handleCurrentChange: handleCurrentChangeLD, handleSizeChange: handleSizeChangeLD } = usePagination({}, "dashboard-leaderboard-pagination")
@@ -151,45 +163,11 @@ function expListOf(row: Calculator): Array<{ action: string; expPHFormat: string
           </label>
           <label class="tool-field filter-project">
             <span class="tool-label">{{ t('动作') }}</span>
-            <select v-model="ldSearchData.project" class="tool-select" @change="handleSearchLD">
-              <option value="">
-                {{ t('请选择') }}
-              </option>
-              <option :value="t('挤奶')">
-                {{ t('挤奶') }}
-              </option>
-              <option :value="t('采摘')">
-                {{ t('采摘') }}
-              </option>
-              <option :value="t('伐木')">
-                {{ t('伐木') }}
-              </option>
-              <option :value="t('锻造')">
-                {{ t('锻造') }}
-              </option>
-              <option :value="t('制造')">
-                {{ t('制造') }}
-              </option>
-              <option :value="t('裁缝')">
-                {{ t('裁缝') }}
-              </option>
-              <option :value="t('烹饪')">
-                {{ t('烹饪') }}
-              </option>
-              <option :value="t('冲泡')">
-                {{ t('冲泡') }}
-              </option>
-              <option :value="t('点金')">
-                {{ t('点金') }}
-              </option>
-              <option :value="t('分解')">
-                {{ t('分解') }}
-              </option>
-              <option :value="t('转化')">
-                {{ t('转化') }}
-              </option>
-            </select>
-          </label>
+            <ToolSelect
+              :model-value="ldSearchData.project"
+              :options="projectOptions"
+              @update:model-value="onProjectChange"
+            />          </label>
           <label class="tool-field filter-rate">
             <span class="tool-label">{{ t('利润率') }} &gt;</span>
             <span class="rate-input">
