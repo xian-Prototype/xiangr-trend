@@ -28,8 +28,14 @@ export interface PriceSample {
 const SPIKE_LOG_RATIO = Math.log(2.4)
 /** 取样窗口：前后各 4 个点，连续异常时也不会互相抬高基准 */
 const SPIKE_WINDOW = 4
+/** 长窗口：前后各 24 个点，用来判断可疑报价是否只是回到更大范围内的正常水平 */
+const SPIKE_WIDE_WINDOW = 24
 /** 判定轮次上限：异常集合不再变化就提前结束 */
 const SPIKE_PASSES = 3
+/** 同一价位的容差：一段报价的最高与最低值在此倍数以内才算“同一个价位” */
+const RUN_LEVEL_RATIO = 1.2
+/** 持续异常的最长认定时长：超过后视为新的正常价位，只标记前 12 小时 */
+const RUN_MAX_SECONDS = 12 * 60 * 60
 
 function median(list: number[]) {
   if (list.length === 0) {
@@ -103,6 +109,140 @@ function detectSpikes(samples: PriceSample[], indexes: number[]) {
 }
 
 /**
+ * 长窗口否决：一段持续的低价/高价会把局部基准钉在异常一侧（判定窗口只回看 4 个点），
+ * 此后真正回到原价位的一两个点反而会被判成抬价/压价。
+ * 只要该点与前后各 24 个可信点的中位数仍在 2.4 倍以内，说明它只是回到更大范围里的
+ * 正常水平，撤销标记；孤立的极端报价与长窗口基准同样相差巨大，不受影响。
+ */
+function rejectNormalLevels(samples: PriceSample[], indexes: number[], spikes: Set<number>) {
+  if (spikes.size === 0) {
+    return spikes
+  }
+  const kept = new Set<number>()
+  spikes.forEach((index) => {
+    const position = indexes.indexOf(index)
+    const neighbors: number[] = []
+    for (let offset = 1; offset <= SPIKE_WIDE_WINDOW; offset++) {
+      const before = indexes[position - offset]
+      const after = indexes[position + offset]
+      if (before !== undefined && !spikes.has(before)) {
+        neighbors.push(samples[before]!.raw)
+      }
+      if (after !== undefined && !spikes.has(after)) {
+        neighbors.push(samples[after]!.raw)
+      }
+    }
+    // 长窗口邻居太少时基准不可信，保持原判定
+    if (neighbors.length < 2) {
+      kept.add(index)
+      return
+    }
+    const reference = median(neighbors)
+    if (reference <= 0) {
+      kept.add(index)
+      return
+    }
+    if (Math.abs(Math.log(samples[index]!.raw / reference)) >= SPIKE_LOG_RATIO) {
+      kept.add(index)
+    }
+  })
+  return kept
+}
+
+/**
+ * 持续异常段：一段时间被同一笔恶意挂单占据时，段内各点互为邻居、局部基准被一起拉走，
+ * 局部判定只会标出起点的过渡点，后面整段反被当成正常报价（例如连续数小时的低价买单）。
+ * 这里把“最高最低相差不超过 1.2 倍”的连续报价合并成段，再拿段外邻居的中位数做基准：
+ * 整段偏离基准 2.4 倍以上即判为异常段，段内从起点算起 12 小时以内的点全部标记；
+ * 超过 12 小时说明该价位已经成为新的常态，只保留前 12 小时的标记。
+ */
+function detectPersistentRuns(samples: PriceSample[], indexes: number[], spikes: Set<number>) {
+  const runs: Array<{ start: number, end: number }> = []
+  let current: { start: number, end: number, low: number, high: number } | null = null
+  for (const index of indexes) {
+    const raw = samples[index]!.raw
+    if (!current) {
+      current = { start: index, end: index, low: raw, high: raw }
+      continue
+    }
+    const low = Math.min(current.low, raw)
+    const high = Math.max(current.high, raw)
+    if (high / low <= RUN_LEVEL_RATIO) {
+      current.end = index
+      current.low = low
+      current.high = high
+      continue
+    }
+    runs.push({ start: current.start, end: current.end })
+    current = { start: index, end: index, low: raw, high: raw }
+  }
+  if (current) {
+    runs.push({ start: current.start, end: current.end })
+  }
+
+  runs.forEach((run) => {
+    const startPosition = indexes.indexOf(run.start)
+    const endPosition = indexes.indexOf(run.end)
+    // 孤立的一个点交给局部判定，段内取值不足以构成“一段”
+    if (endPosition - startPosition < 1) {
+      return
+    }
+    const values: number[] = []
+    for (let cursor = startPosition; cursor <= endPosition; cursor++) {
+      values.push(samples[indexes[cursor]!]!.raw)
+    }
+    // 段首必须相对紧邻的上一个报价是跳变：缓慢下跌到新低再横盘属于真实行情，
+    // 它前面每个点只跌了一小截，不能当成一段被恶意压价的报价
+    const previousIndex = indexes[startPosition - 1]
+    if (previousIndex === undefined) {
+      return
+    }
+    const firstRaw = samples[run.start]!.raw
+    const previousRaw = samples[previousIndex]!.raw
+    if (Math.max(firstRaw, previousRaw) / Math.min(firstRaw, previousRaw) < 2.4) {
+      return
+    }
+    const before: number[] = []
+    for (let cursor = startPosition - 1; cursor >= 0 && before.length < SPIKE_WIDE_WINDOW; cursor--) {
+      const index = indexes[cursor]!
+      if (!spikes.has(index)) {
+        before.push(samples[index]!.raw)
+      }
+    }
+    const after: number[] = []
+    for (let cursor = endPosition + 1; cursor < indexes.length && after.length < SPIKE_WIDE_WINDOW; cursor++) {
+      const index = indexes[cursor]!
+      if (!spikes.has(index)) {
+        after.push(samples[index]!.raw)
+      }
+    }
+    const neighbors = [...before, ...after]
+    if (neighbors.length < 2) {
+      return
+    }
+    const reference = median(neighbors)
+    if (reference <= 0) {
+      return
+    }
+    // 整段都停留在同一价位但没偏离外面的基准，属于正常行情
+    if (Math.max(median(values), reference) / Math.min(median(values), reference) < 2.4) {
+      return
+    }
+    // 12 小时以内标记为异常，超过的部分视为新常态并从异常集合中撤销
+    const startTime = samples[run.start]!.t
+    for (let cursor = startPosition; cursor <= endPosition; cursor++) {
+      const index = indexes[cursor]!
+      if (samples[index]!.t - startTime > RUN_MAX_SECONDS) {
+        spikes.delete(index)
+        continue
+      }
+      spikes.add(index)
+    }
+  })
+  return spikes
+}
+
+/**
  * 异常点用前后最近的可信点做时间加权线性插值；连续异常一并修正。
  * 端点上只有一侧可信点，用该点报价作为估计值（等于把曲线接平），
  * 这样最新快照是异常报价时也不会显示成天文数字。
@@ -161,6 +301,7 @@ export function analyzePriceSeries(points: { t: number, ask: number, bid: number
       indexes.push(index)
     }
   })
-  estimateSpikes(samples, indexes, detectSpikes(samples, indexes))
+  const spikes = detectPersistentRuns(samples, indexes, rejectNormalLevels(samples, indexes, detectSpikes(samples, indexes)))
+  estimateSpikes(samples, indexes, spikes)
   return samples
 }
