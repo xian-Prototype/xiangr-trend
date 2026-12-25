@@ -11,6 +11,8 @@ let bridgePromise: Promise<any> | null = null
 let dungeonPromise: Promise<any> | null = null
 let priceTablePromise: Promise<any> | null = null
 let combatBridgePromise: Promise<any> | null = null
+let triggerMapperPromise: Promise<any> | null = null
+let combatImportExportPromise: Promise<any> | null = null
 
 function isGameDataReady(value: GameData | null | undefined) {
   if (!value) {
@@ -126,6 +128,12 @@ export async function getCombatRuntime() {
   if (!index || !Array.isArray(index.zones) || index.zones.length === 0) {
     throw new Error("combat-index-empty")
   }
+  // 卷轴目录必须在 bridge 求值之后再导入：该模块在模块级读取投影好的索引
+  const scrollModule = await import("./combat/shared/combatScrolls.js")
+  const guildModule = await import("./combat/shared/guildBuffs.js")
+  const achievementModule = await import("./combat/combatsimulator/data/achievementDetailMap.json")
+  const achievementTierModule = await import("./combat/combatsimulator/data/achievementTierDetailMap.json")
+  const houseRoomDetailIndex = (index.houseRoomDetailIndex || {}) as Record<string, any>
   return {
     gameData: getBoundGameData() as Record<string, any> | null,
     gameDataIndex: index,
@@ -139,6 +147,65 @@ export async function getCombatRuntime() {
     })),
     roomLevelMin: Number(labyrinthConfig.LABYRINTH_ROOM_LEVEL_MIN) || 20,
     roomLevelMax: Number(labyrinthConfig.LABYRINTH_ROOM_LEVEL_MAX) || 220,
-    roomLevelDefault: Number(labyrinthConfig.LABYRINTH_ROOM_LEVEL_DEFAULT) || 100
+    roomLevelDefault: Number(labyrinthConfig.LABYRINTH_ROOM_LEVEL_DEFAULT) || 100,
+    combatScrolls: (scrollModule.combatScrollOptions || []).map((option: any) => ({
+      hrid: String(option.itemHrid || ""),
+      name: String(option.name || option.itemHrid || ""),
+      durationNs: Number(option.durationNs) || 0
+    })),
+    guildBuffs: (guildModule.combatGuildBuffDetails || []).map((detail: any) => ({
+      hrid: String(detail.hrid || ""),
+      name: String(detail.name || detail.hrid || ""),
+      // 官方文案按神龛 hrid 翻译（guildShrineNames），buff 本身没有名字
+      labelHrid: String(detail.shrineHrid || detail.hrid || ""),
+      maxLevel: Number(guildModule.getGuildBuffMaxLevel(detail.hrid)) || 0
+    })),
+    houseRooms: (index.houseRoomOptions || []).map((room: any) => ({
+      hrid: String(room.hrid || ""),
+      name: String(room.name || room.hrid || ""),
+      labelHrid: String(room.hrid || ""),
+      maxLevel: Math.max(
+        0,
+        ...Object.keys((houseRoomDetailIndex[room.hrid]?.upgradeCostsMap || {}) as Record<string, unknown>).map(level => Number(level) || 0)
+      )
+    })),
+    // 成就按阶级分组：参考实现的成就编辑弹窗同口径（阶内按 sortIndex 排序）
+    achievementTiers: Object.values((achievementTierModule.default || {}) as Record<string, any>)
+      .slice()
+      .sort((left, right) => Number(left?.sortIndex || 0) - Number(right?.sortIndex || 0))
+      .map((tier: any) => ({
+        tierHrid: String(tier?.hrid || ""),
+        tierName: String(tier?.name || tier?.hrid || ""),
+        tierKey: String(tier?.hrid || ""),
+        details: Object.values((achievementModule.default || {}) as Record<string, any>)
+          .filter((detail: any) => String(detail?.tierHrid || "") === String(tier?.hrid || ""))
+          .sort((left: any, right: any) => Number(left?.sortIndex || 0) - Number(right?.sortIndex || 0))
+          .map((detail: any) => ({
+            hrid: String(detail?.hrid || ""),
+            name: String(detail?.name || detail?.hrid || "")
+          }))
+      }))
+      .filter((tier: { details: unknown[] }) => tier.details.length > 0)
   }
 }
+
+/**
+ * 触发器编辑所需目录与快照归一化工具。triggerMapper 在模块级读取 combatDataBridge 的映射，
+ * 必须在 bind 之后再导入；importExportMapper 用于把快照归一成含技能/食物/饮品与 triggerMap 的玩家配置。
+ */
+export async function getCombatTriggerRuntime() {
+  await ensureBridge()
+  if (!triggerMapperPromise) {
+    triggerMapperPromise = import("./combat/services/triggerMapper.js")
+  }
+  if (!combatImportExportPromise) {
+    combatImportExportPromise = import("./combat/services/importExportMapper.js")
+  }
+  const [triggerMapper, importExport, loadoutApplier] = await Promise.all([
+    triggerMapperPromise,
+    combatImportExportPromise,
+    import("./combat/shared/loadoutApplier.js")
+  ])
+  return { triggerMapper, importExport, loadoutApplier }
+}
+

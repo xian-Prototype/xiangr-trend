@@ -28,6 +28,21 @@ export interface CombatLabyrinthCrates {
   tea: string
 }
 
+/** 单条战斗触发条件（与参考实现 InlineTriggerEditor 同构） */
+export interface CombatTriggerRule {
+  dependencyHrid: string
+  conditionHrid: string
+  comparatorHrid: string
+  value: number
+}
+
+/** 页面手动微调的食物/饮品/技能槽（与游戏内配装同结构） */
+export interface CombatLoadoutOverride {
+  food: string[]
+  drinks: string[]
+  abilities: Array<{ abilityHrid: string, level: number }>
+}
+
 export interface CombatSimulationOptions {
   mode: CombatMode
   zoneHrid: string
@@ -42,6 +57,20 @@ export interface CombatSimulationOptions {
   /** 可选：给定后本次运行完全确定（多轮时作为派生种子的基种子） */
   seed?: number
   combatScrollsEnabled: boolean
+  /** 卷轴细项覆盖：{ itemHrid: quantity|null }，空对象表示沿用快照里的卷轴配置 */
+  combatScrolls?: Record<string, number | null>
+  /** 公会神殿等级覆盖：{ guildBuffHrid: level }，空对象沿用快照 */
+  guildBuffLevels?: Record<string, number>
+  /** 房屋房间等级覆盖：{ roomHrid: level }，空对象沿用快照 */
+  houseRoomLevels?: Record<string, number>
+  /** 成就完成状态覆盖：{ achievementHrid: boolean }，空对象沿用快照 */
+  achievementStates?: Record<string, boolean>
+  /** 触发器覆盖：{ 目标hrid: 规则数组 }，空数组表示不触发，空对象沿用快照 */
+  triggerOverrides?: Record<string, CombatTriggerRule[]>
+  /** 选中的游戏内配装 id；空字符串表示沿用快照当前配置 */
+  loadoutId?: string
+  /** 手动微调的食物/饮品/技能槽；null 表示沿用配装或快照 */
+  combatLoadout?: CombatLoadoutOverride | null
   snapshot: Record<string, any> | null
   /** 额外队友快照（同一键格式），按顺序分配 player2..player5 */
   partySnapshots?: Record<string, any>[]
@@ -130,6 +159,9 @@ export interface CombatPreviewOptions {
   labyrinthCrates: CombatLabyrinthCrates
   labyrinthUpgrades: Record<string, number>
   combatScrollsEnabled: boolean
+  /** 配装与手动槽位覆盖（与本次模拟同口径，否则属性面板会展示快照原始配置） */
+  loadoutId?: string
+  combatLoadout?: CombatLoadoutOverride | null
   snapshot: Record<string, any> | null
   extra: CombatExtraBuffs
 }
@@ -214,6 +246,9 @@ export interface CombatSimulationResult {
   /** 每轮平均的收入/支出明细（rounds=1 时即该轮原始明细） */
   breakdown: CombatBreakdown
   breakdownByPlayer: Record<string, CombatBreakdown>
+  /** 去随机（期望值）明细：掉落按期望数量计，不含 RNG 抽样 */
+  noRngBreakdown: CombatBreakdown
+  noRngBreakdownByPlayer: Record<string, CombatBreakdown>
   multiRound: CombatMultiRound | null
   analytics: CombatAnalytics | null
   analyticsByPlayer: Record<string, CombatAnalytics>
@@ -283,6 +318,13 @@ export interface CombatBatchOptions {
   extra: CombatExtraBuffs
   pricing: CombatPricingOptions
   combatScrollsEnabled: boolean
+  combatScrolls?: Record<string, number | null>
+  guildBuffLevels?: Record<string, number>
+  houseRoomLevels?: Record<string, number>
+  achievementStates?: Record<string, boolean>
+  triggerOverrides?: Record<string, CombatTriggerRule[]>
+  loadoutId?: string
+  combatLoadout?: CombatLoadoutOverride | null
   simulationMinutes: number
   seed?: number
   onProgress?: (done: number, total: number, rows: CombatBatchRow[]) => void
@@ -341,6 +383,13 @@ export async function runCombatBatchSimulation(options: CombatBatchOptions) {
           extra: options.extra,
           pricing: options.pricing,
           combatScrollsEnabled: options.combatScrollsEnabled,
+          combatScrolls: options.combatScrolls || {},
+          guildBuffLevels: options.guildBuffLevels || {},
+          houseRoomLevels: options.houseRoomLevels || {},
+          achievementStates: options.achievementStates || {},
+          triggerOverrides: options.triggerOverrides || {},
+          loadoutId: options.loadoutId || "",
+          combatLoadout: options.combatLoadout || null,
           simulationMinutes: options.simulationMinutes,
           seed: options.seed,
           priceTable
@@ -401,6 +450,8 @@ export async function previewCombatAttributes(options: CombatPreviewOptions) {
           labyrinthCrates: options.labyrinthCrates,
           labyrinthUpgrades: options.labyrinthUpgrades,
           combatScrollsEnabled: options.combatScrollsEnabled,
+          loadoutId: options.loadoutId || "",
+          combatLoadout: options.combatLoadout || null,
           snapshot: options.snapshot,
           extra: options.extra
         }
@@ -454,6 +505,14 @@ export async function runCombatSimulation(options: CombatSimulationOptions) {
               profit: 0
             },
             breakdownByPlayer: message.breakdownByPlayer || {},
+            noRngBreakdown: message.noRngBreakdown || {
+              revenueItems: [],
+              expenseItems: [],
+              revenue: 0,
+              expenses: 0,
+              profit: 0
+            },
+            noRngBreakdownByPlayer: message.noRngBreakdownByPlayer || {},
             multiRound: message.multiRound || null,
             analytics: message.analytics || null,
             analyticsByPlayer: message.analyticsByPlayer || {},
@@ -493,6 +552,13 @@ export async function runCombatSimulation(options: CombatSimulationOptions) {
           rounds: options.rounds,
           seed: options.seed,
           combatScrollsEnabled: options.combatScrollsEnabled,
+          combatScrolls: options.combatScrolls || {},
+          guildBuffLevels: options.guildBuffLevels || {},
+          houseRoomLevels: options.houseRoomLevels || {},
+          achievementStates: options.achievementStates || {},
+          triggerOverrides: options.triggerOverrides || {},
+          loadoutId: options.loadoutId || "",
+          combatLoadout: options.combatLoadout || null,
           extra: options.extra,
           pricing: options.pricing,
           priceTable

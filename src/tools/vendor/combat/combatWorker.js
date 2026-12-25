@@ -35,6 +35,28 @@ function pickWasmSeed(seed) {
   return (Math.random() * 0x100000000) >>> 0
 }
 
+/**
+ * 页面勾选的卷轴细项覆盖快照里的配置（键存在即启用，数量 null 表示无限）；
+ * 空对象表示沿用快照，不做覆盖。
+ */
+function applyCombatScrollOverride(playerConfigs, override) {
+  if (!override || typeof override !== 'object' || Array.isArray(override)) {
+    return
+  }
+  const entries = Object.entries(override).filter(([hrid]) => String(hrid || '').trim())
+  if (entries.length === 0) {
+    return
+  }
+  const scrolls = {}
+  for (const [hrid, quantity] of entries) {
+    const parsed = Number(quantity)
+    scrolls[String(hrid)] = { quantity: Number.isSafeInteger(parsed) && parsed > 0 ? parsed : null }
+  }
+  for (const player of playerConfigs) {
+    player.combatScrolls = { ...scrolls }
+  }
+}
+
 /** 每轮平均明细：缺失轮按 0 计入，单位价由平均值反算 */
 function averageBreakdowns(list) {
   const count = list.length || 1
@@ -85,14 +107,21 @@ async function handlePreview(message) {
   const startedAt = Date.now()
   try {
     bindGameData(message.data)
-    const [importExport, playerMapper] = await Promise.all([
+    const [importExport, playerMapper, loadoutApplier] = await Promise.all([
       import('./services/importExportMapper.js'),
-      import('./services/playerMapper.js')
+      import('./services/playerMapper.js'),
+      import('./shared/loadoutApplier.js')
     ])
 
     const payload = message.payload || {}
     const imported = importExport.importSoloConfig(JSON.stringify(payload.snapshot || {}), null, null)
     const playerConfig = { ...(imported?.player || {}), selected: true }
+    if (payload.loadoutId) {
+      loadoutApplier.applyLoadoutToPlayer(playerConfig, payload.loadoutId)
+    }
+    if (payload.combatLoadout) {
+      loadoutApplier.applyCustomLoadoutToPlayer(playerConfig, payload.combatLoadout)
+    }
     const extra = {
       mooPass: Boolean(payload.extra?.mooPass),
       comExp: Number(payload.extra?.comExp) || 0,
@@ -179,6 +208,10 @@ async function handleBatch(message) {
       }
     }
     const playerRefs = playerConfigs.map((config) => ({ id: config.id, name: config.name }))
+    await applyLoadoutOverrides(playerConfigs, payload.loadoutId, payload.combatLoadout)
+    applyCombatScrollOverride(playerConfigs, payload.combatScrolls)
+    applyBoosterOverrides(playerConfigs, payload.guildBuffLevels, payload.houseRoomLevels, payload.achievementStates)
+    applyTriggerOverrides(playerConfigs, payload.triggerOverrides)
     const { buildSimulationExtraBuffs } = await import('./shared/simulationExtraBuffs.js')
     const extraBuffs = buildSimulationExtraBuffs(payload.extra || {})
 
@@ -520,6 +553,76 @@ function buildAnalytics(accumulator) {
   }
 }
 
+/**
+ * 页面手动覆盖的公会神殿 / 房屋房间等级：空对象沿用快照配置，
+ * 有值时在快照等级上逐键合并（未提及的条目保持快照值）。
+ */
+function applyBoosterOverrides(playerConfigs, guildBuffLevels, houseRoomLevels, achievementStates) {
+  const hasGuild = guildBuffLevels && typeof guildBuffLevels === 'object' && Object.keys(guildBuffLevels).length > 0
+  const hasRooms = houseRoomLevels && typeof houseRoomLevels === 'object' && Object.keys(houseRoomLevels).length > 0
+  const hasAchievements = achievementStates && typeof achievementStates === 'object' && Object.keys(achievementStates).length > 0
+  if (!hasGuild && !hasRooms && !hasAchievements) {
+    return
+  }
+  for (const player of playerConfigs) {
+    if (hasGuild) {
+      player.guildBuffs = { ...(player.guildBuffs || {}), ...guildBuffLevels }
+    }
+    if (hasRooms) {
+      player.houseRooms = { ...(player.houseRooms || {}), ...houseRoomLevels }
+    }
+    if (hasAchievements) {
+      player.achievements = { ...(player.achievements || {}), ...achievementStates }
+    }
+  }
+}
+
+/**
+ * 页面编辑的触发器覆盖：键存在即覆盖（空数组表示不触发），未出现的目标沿用快照 triggerMap。
+ * 技能/食物/饮品都属于角色自身配置，因此只作用于主玩家。
+ * 两条规则可能还没填完（缺依赖/条件/比较符），这里原样透传，由 playerMapper 的 sanitize 丢弃。
+ */
+function applyTriggerOverrides(playerConfigs, triggerOverrides) {
+  if (!triggerOverrides || typeof triggerOverrides !== 'object' || Array.isArray(triggerOverrides)) {
+    return
+  }
+  const entries = Object.entries(triggerOverrides).filter(([hrid]) => String(hrid || '').trim())
+  const player = playerConfigs[0]
+  if (entries.length === 0 || !player) {
+    return
+  }
+  const triggerMap = { ...(player.triggerMap || {}) }
+  for (const [hrid, rules] of entries) {
+    triggerMap[String(hrid)] = Array.isArray(rules)
+      ? rules.map((rule) => ({
+          dependencyHrid: String(rule?.dependencyHrid || ''),
+          conditionHrid: String(rule?.conditionHrid || ''),
+          comparatorHrid: String(rule?.comparatorHrid || ''),
+          value: Number(rule?.value) || 0
+        }))
+      : []
+  }
+  player.triggerMap = triggerMap
+}
+
+/**
+ * 页面选择的游戏内配装与手动槽位微调：只作用于主玩家，且必须先于触发器覆盖执行
+ * （套用配装会整体替换 triggerMap，页面随后的触发条件编辑再叠加）。
+ */
+async function applyLoadoutOverrides(playerConfigs, loadoutId, combatLoadout) {
+  const player = playerConfigs[0]
+  if (!player || (!loadoutId && !combatLoadout)) {
+    return
+  }
+  const loadoutApplier = await import('./shared/loadoutApplier.js')
+  if (loadoutId) {
+    loadoutApplier.applyLoadoutToPlayer(player, loadoutId)
+  }
+  if (combatLoadout) {
+    loadoutApplier.applyCustomLoadoutToPlayer(player, combatLoadout)
+  }
+}
+
 self.onmessage = async (event) => {
   const message = event.data || {}
   if (message.type === 'preview') {
@@ -576,6 +679,10 @@ self.onmessage = async (event) => {
       }
     }
     const playerRefs = playerConfigs.map((config) => ({ id: config.id, name: config.name }))
+    await applyLoadoutOverrides(playerConfigs, message.payload?.loadoutId, message.payload?.combatLoadout)
+    applyCombatScrollOverride(playerConfigs, message.payload?.combatScrolls)
+    applyBoosterOverrides(playerConfigs, message.payload?.guildBuffLevels, message.payload?.houseRoomLevels, message.payload?.achievementStates)
+    applyTriggerOverrides(playerConfigs, message.payload?.triggerOverrides)
     const mode = message.payload?.mode === 'labyrinth' ? 'labyrinth' : 'zone'
 
     // 与参考实现 worker 一致：区域/迷宫 / 额外 buff（社区经验/掉落、MooPass）必须挂到玩家上，
@@ -634,15 +741,16 @@ self.onmessage = async (event) => {
 
     const minutes = Math.max(1, Number(message.payload?.simulationMinutes) || 60)
     const simulationTimeLimit = minutes * 60 * NANOSECONDS_PER_SECOND
+    const rounds = normalizeRounds(message.payload?.rounds)
     const options = {
       minimalResult: false,
       // 与参考实现一致：单轮采集战斗事件（团灭回放需要），多轮关闭以控制内存
-      logCombatEvents: normalizeRounds(message.payload?.rounds) === 1,
-      enableHpMpVisualization: false,
+      logCombatEvents: rounds === 1,
+      // HP/MP 时序只在单轮采集：多轮会成倍放大结果体积，且曲线只对单轮有参考意义
+      enableHpMpVisualization: rounds === 1,
       combatScrollsEnabled: Boolean(message.payload?.combatScrollsEnabled)
     }
 
-    const rounds = normalizeRounds(message.payload?.rounds)
     // 多轮：固定基种子派生一组确定性种子（参考实现 HOME_MULTI_ROUND_SEED_BASE）；
     // 单轮：显式 seed 优先，否则随机采种（每场独立随机流）。
     const roundSeeds =
@@ -733,19 +841,20 @@ self.onmessage = async (event) => {
     }
 
     const breakdownByPlayer = {}
+    const noRngBreakdownByPlayer = {}
     const profitByPlayer = {}
     const analyticsByPlayer = {}
     for (const ref of playerRefs) {
       const hrid = `player${ref.id}`
       const breakdown = averageBreakdowns(perRoundBreakdownsByPlayer.get(hrid))
-      const noRng = perRoundNoRngByPlayer.get(hrid)
-      const expectedProfit = noRng.reduce((sum, item) => sum + (Number(item?.profit) || 0), 0) / (noRng.length || 1)
+      const noRngBreakdown = averageBreakdowns(perRoundNoRngByPlayer.get(hrid))
       breakdownByPlayer[hrid] = breakdown
+      noRngBreakdownByPlayer[hrid] = noRngBreakdown
       profitByPlayer[hrid] = {
         revenue: breakdown.revenue,
         expenses: breakdown.expenses,
         profit: breakdown.profit,
-        expectedProfit
+        expectedProfit: noRngBreakdown.profit
       }
       analyticsByPlayer[hrid] = buildAnalytics(analyticsAccumulators.get(hrid))
     }
@@ -789,6 +898,8 @@ self.onmessage = async (event) => {
       profitByPlayer,
       breakdown: breakdownByPlayer[primaryHrid],
       breakdownByPlayer,
+      noRngBreakdown: noRngBreakdownByPlayer[primaryHrid],
+      noRngBreakdownByPlayer,
       multiRound,
       analytics: analyticsByPlayer[primaryHrid],
       analyticsByPlayer,

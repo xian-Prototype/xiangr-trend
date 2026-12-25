@@ -2,16 +2,18 @@
 import type {
   CombatBatchRow,
   CombatBatchTarget,
+  CombatLoadoutOverride,
   CombatMode,
   CombatPreviewRow,
   CombatPriceMode,
   CombatSimulationResult,
-  CombatTaxMode
+  CombatTaxMode,
+  CombatTriggerRule
 } from "@/tools/vendor/combatClient"
 import { parseSnapshot } from "@/tools/calculator/assets"
 import { useMemory } from "@/tools/composables/useMemory"
 import { useGameStore } from "@/tools/stores/game"
-import { getCombatRuntime } from "@/tools/vendor/load"
+import { getCombatRuntime, getCombatTriggerRuntime } from "@/tools/vendor/load"
 import {
   cancelCombatPreview,
   cancelCombatSimulation,
@@ -20,7 +22,7 @@ import {
   runCombatSimulation
 } from "@/tools/vendor/combatClient"
 import combatStatNames from "@/tools/vendor/combat/shared/combatStatNames.json"
-import { readJSON } from "@/lib/storage"
+import { readJSON, writeJSON } from "@/lib/storage"
 import {
   appendPartySnapshot,
   CHARACTER_IMPORTED_EVENT,
@@ -53,6 +55,21 @@ interface CombatParams {
   comExp: number
   comDrop: number
   combatScrollsEnabled: boolean
+  /** 卷轴细项：键存在即启用，数量 null 表示无限；空对象表示沿用快照配置 */
+  scrollSelection: Record<string, number | null>
+  /** 批量范围里显式勾选的区域；空数组表示全选 */
+  batchZoneSelection: string[]
+  /** 公会神殿 / 房屋房间等级覆盖：空对象表示沿用角色快照 */
+  guildBuffLevels: Record<string, number>
+  houseRoomLevels: Record<string, number>
+  /** 成就完成状态覆盖：空对象表示沿用角色快照 */
+  achievementStates: Record<string, boolean>
+  /** 触发器覆盖：{ 目标hrid: 规则数组 }，空数组表示不触发；空对象表示沿用角色快照 */
+  triggerOverrides: Record<string, CombatTriggerRule[]>
+  /** 选中的游戏内配装 id；空字符串表示沿用快照当前配置 */
+  loadoutId: string
+  /** 手动微调的食物/饮品/技能槽；null 表示沿用配装或快照 */
+  combatLoadout: CombatLoadoutOverride | null
   dropMode: CombatPriceMode
   consumableMode: CombatPriceMode
   taxMode: CombatTaxMode
@@ -76,6 +93,14 @@ const DEFAULT_PARAMS: CombatParams = {
   comExp: 0,
   comDrop: 0,
   combatScrollsEnabled: false,
+  scrollSelection: {},
+  batchZoneSelection: [],
+  guildBuffLevels: {},
+  houseRoomLevels: {},
+  achievementStates: {},
+  triggerOverrides: {},
+  loadoutId: "",
+  combatLoadout: null,
   dropMode: "bid",
   consumableMode: "ask",
   taxMode: "market",
@@ -85,16 +110,40 @@ const DEFAULT_PARAMS: CombatParams = {
 const t = useTrans()
 const gameStore = useGameStore()
 
-const params = useMemory("combat-params", DEFAULT_PARAMS) as Ref<CombatParams>
-
-// 旧存档缺新键时补默认值（定价/迷宫/多轮都是后加字段）
-for (const [key, value] of Object.entries(DEFAULT_PARAMS)) {
-  if (params.value[key as keyof CombatParams] === undefined) {
-    (params.value as unknown as Record<string, unknown>)[key] = value
+/** 旧存档 / 导入存档缺新键时补默认值，并归一化嵌套结构 */
+function normalizeCombatParams(raw: Partial<CombatParams> | null | undefined): CombatParams {
+  const source = raw && typeof raw === "object" ? raw : {}
+  const next = { ...DEFAULT_PARAMS, ...source } as CombatParams
+  for (const [key, value] of Object.entries(DEFAULT_PARAMS)) {
+    if ((next as unknown as Record<string, unknown>)[key] === undefined) {
+      (next as unknown as Record<string, unknown>)[key] = value
+    }
   }
+  next.labyrinthCrates = { ...DEFAULT_PARAMS.labyrinthCrates, ...(next.labyrinthCrates || {}) }
+  next.labyrinthUpgrades = { ...(next.labyrinthUpgrades || {}) }
+  next.scrollSelection = { ...(next.scrollSelection || {}) }
+  next.batchZoneSelection = Array.isArray(next.batchZoneSelection) ? next.batchZoneSelection : []
+  next.guildBuffLevels = { ...(next.guildBuffLevels || {}) }
+  next.houseRoomLevels = { ...(next.houseRoomLevels || {}) }
+  next.achievementStates = { ...(next.achievementStates || {}) }
+  next.triggerOverrides = { ...(next.triggerOverrides || {}) }
+  next.loadoutId = typeof next.loadoutId === "string" ? next.loadoutId : ""
+  const rawLoadout = next.combatLoadout
+  next.combatLoadout = rawLoadout && typeof rawLoadout === "object"
+    ? {
+        food: [0, 1, 2].map(index => String(rawLoadout.food?.[index] || "")),
+        drinks: [0, 1, 2].map(index => String(rawLoadout.drinks?.[index] || "")),
+        abilities: [0, 1, 2, 3, 4].map(index => ({
+          abilityHrid: String(rawLoadout.abilities?.[index]?.abilityHrid || ""),
+          level: Math.max(1, Math.floor(Number(rawLoadout.abilities?.[index]?.level) || 1))
+        }))
+      }
+    : null
+  return next
 }
-params.value.labyrinthCrates = { ...DEFAULT_PARAMS.labyrinthCrates, ...(params.value.labyrinthCrates || {}) }
-params.value.labyrinthUpgrades = { ...(params.value.labyrinthUpgrades || {}) }
+
+const params = useMemory("combat-params", DEFAULT_PARAMS) as Ref<CombatParams>
+params.value = normalizeCombatParams(params.value)
 
 type CombatAction = { hrid: string, name: string, maxDifficulty: number, maxSpawnCount: number }
 
@@ -108,6 +157,17 @@ const crateOptions = shallowRef<Record<"coffee" | "food" | "tea", Array<{ hrid: 
   tea: []
 })
 const upgradeTypes = shallowRef<Array<{ key: string, maxLevel: number }>>([])
+/** 可配置的战斗卷轴目录（来自官方 items + personalBuffTypes 投影） */
+const scrollOptions = shallowRef<Array<{ hrid: string, name: string }>>([])
+/** 公会神殿与房屋房间的等级上限目录（用于手动覆盖编辑） */
+const guildBuffOptions = shallowRef<Array<{ hrid: string, name: string, labelHrid: string, maxLevel: number }>>([])
+const houseRoomOptions = shallowRef<Array<{ hrid: string, name: string, labelHrid: string, maxLevel: number }>>([])
+/** 成就阶级与条目（参考实现成就弹窗同口径：按阶级分组，阶内按 sortIndex） */
+const achievementTiers = shallowRef<Array<{
+  tierHrid: string,
+  tierName: string,
+  details: Array<{ hrid: string, name: string }>
+}>>([])
 const roomLevelMin = ref(20)
 const roomLevelMax = ref(220)
 const loadError = ref("")
@@ -185,6 +245,20 @@ function applyAutoExtra() {
   }
 }
 
+/** 触发器编辑：依赖/条件/比较符目录（bridge 绑定后才能导入） */
+const triggerMapper = shallowRef<Record<string, any> | null>(null)
+const combatImporter = shallowRef<Record<string, any> | null>(null)
+const loadoutApplier = shallowRef<Record<string, any> | null>(null)
+/** 角色当前装备的技能 / 食物 / 饮品（触发目标，已计入配装与手动微调） */
+const triggerTargets = shallowRef<Array<{ hrid: string, kind: "ability" | "food" | "drink" }>>([])
+/** 生效配置自带的 triggerMap（含已套用配装的触发器），作为未覆盖目标的基线 */
+const triggerSnapshotMap = shallowRef<Record<string, CombatTriggerRule[]>>({})
+const expandedTriggerTargets = ref<Record<string, boolean>>({})
+/** 游戏内可选配装（仅战斗配装与通用配装） */
+const loadoutOptions = shallowRef<Array<{ value: string, label: string }>>([])
+/** 食物/饮品/技能槽编辑草稿（始终等于当前生效配置） */
+const loadoutDraft = ref<CombatLoadoutOverride | null>(null)
+
 function reloadSnapshotOnly() {
   snapshot.value = loadSnapshot()
 }
@@ -192,6 +266,7 @@ function reloadSnapshotOnly() {
 function refreshSnapshot() {
   reloadSnapshotOnly()
   applyAutoExtra()
+  rebuildCombatPlayer()
 }
 
 refreshSnapshot()
@@ -497,6 +572,668 @@ function setUpgrade(key: string, value: string) {
   params.value.labyrinthUpgrades[key] = Math.max(0, Math.floor(Number(value) || 0))
 }
 
+/** 卷轴细项：勾选即覆盖快照里的卷轴；全部不勾选时沿用快照配置 */
+function isScrollSelected(hrid: string) {
+  return Object.prototype.hasOwnProperty.call(params.value.scrollSelection || {}, hrid)
+}
+
+function scrollQuantityOf(hrid: string) {
+  return params.value.scrollSelection?.[hrid] ?? null
+}
+
+function toggleScroll(hrid: string) {
+  const next = { ...(params.value.scrollSelection || {}) }
+  if (Object.prototype.hasOwnProperty.call(next, hrid)) {
+    delete next[hrid]
+  } else {
+    next[hrid] = null
+  }
+  params.value.scrollSelection = next
+}
+
+function setScrollQuantity(hrid: string, event: Event) {
+  const raw = (event.target as HTMLInputElement).value.trim()
+  const parsed = Number(raw)
+  const next = { ...(params.value.scrollSelection || {}) }
+  next[hrid] = raw === "" || !Number.isFinite(parsed) || parsed <= 0 ? null : Math.floor(parsed)
+  params.value.scrollSelection = next
+}
+
+function clearScrollSelection() {
+  params.value.scrollSelection = {}
+}
+
+/** 公会神殿 / 房屋房间：只记录用户改过的条目，未改的沿用快照等级 */
+function boosterLabel(option: { name: string, labelHrid: string }) {
+  const translated = t(option.labelHrid)
+  // 官方文案表缺失该 hrid 时（未来新增房间）回退到英文名，绝不显示裸 hrid
+  return translated === option.labelHrid ? t(option.name) : translated
+}
+
+function boosterLevelOf(kind: "guild" | "room", hrid: string) {
+  const map = kind === "guild" ? params.value.guildBuffLevels : params.value.houseRoomLevels
+  if (Object.prototype.hasOwnProperty.call(map || {}, hrid)) {
+    const value = Number(map[hrid])
+    return Number.isFinite(value) ? value : 0
+  }
+  const source = (kind === "guild" ? snapshot.value?.guildBuffs : snapshot.value?.houseRooms) as Record<string, any> | undefined
+  const raw = source?.[hrid]
+  const value = Number(raw?.level ?? raw)
+  return Number.isFinite(value) ? value : 0
+}
+
+function isBoosterOverridden(kind: "guild" | "room", hrid: string) {
+  const map = kind === "guild" ? params.value.guildBuffLevels : params.value.houseRoomLevels
+  return Object.prototype.hasOwnProperty.call(map || {}, hrid)
+}
+
+function setBoosterLevel(kind: "guild" | "room", hrid: string, event: Event, maxLevel: number) {
+  const raw = (event.target as HTMLInputElement).value.trim()
+  const parsed = Math.floor(Number(raw) || 0)
+  const next = { ...(kind === "guild" ? params.value.guildBuffLevels : params.value.houseRoomLevels) }
+  if (raw === "") {
+    delete next[hrid]
+  } else {
+    next[hrid] = Math.min(Math.max(0, Number(maxLevel) || 0), Math.max(0, parsed))
+  }
+  if (kind === "guild") {
+    params.value.guildBuffLevels = next
+  } else {
+    params.value.houseRoomLevels = next
+  }
+}
+
+function clearBoosterOverrides() {
+  params.value.guildBuffLevels = {}
+  params.value.houseRoomLevels = {}
+  params.value.achievementStates = {}
+}
+
+/** 成就：未改动的条目沿用快照完成状态 */
+function isAchievementOn(hrid: string) {
+  const map = params.value.achievementStates || {}
+  if (Object.prototype.hasOwnProperty.call(map, hrid)) {
+    return Boolean(map[hrid])
+  }
+  return Boolean((snapshot.value?.achievements || {})[hrid])
+}
+
+function setAchievement(hrid: string, value: boolean) {
+  params.value.achievementStates = { ...(params.value.achievementStates || {}), [hrid]: value }
+}
+
+function toggleAchievement(hrid: string) {
+  setAchievement(hrid, !isAchievementOn(hrid))
+}
+
+function setTierAchievements(tier: { details: Array<{ hrid: string }> }, value: boolean) {
+  const next = { ...(params.value.achievementStates || {}) }
+  for (const detail of tier.details) {
+    next[detail.hrid] = value
+  }
+  params.value.achievementStates = next
+}
+
+function achievementCheckedCount(tier: { details: Array<{ hrid: string }> }) {
+  return tier.details.filter(detail => isAchievementOn(detail.hrid)).length
+}
+
+const TRIGGER_KIND_LABELS: Record<"ability" | "food" | "drink", string> = {
+  ability: "技能",
+  food: "食物",
+  drink: "饮品"
+}
+
+const triggerMaxRules = computed(() => Number(triggerMapper.value?.MAX_TRIGGER_COUNT) || 4)
+
+/**
+ * 当前「生效玩家配置」：快照归一 → 套用选中配装 → 套用手动槽位微调。
+ * 与 Worker 的 applyLoadoutOverrides 同口径（共用 loadoutApplier），页面展示与模拟结果一致。
+ */
+function computeEffectivePlayer(): Record<string, any> | null {
+  const importer = combatImporter.value
+  if (!importer || !snapshot.value) {
+    return null
+  }
+  let player: Record<string, any> | null = null
+  try {
+    const imported = importer.importSoloConfig(JSON.stringify(snapshot.value), null, null)
+    player = (imported?.player || null) as Record<string, any> | null
+  } catch (error) {
+    player = null
+  }
+  if (!player) {
+    return null
+  }
+  const applier = loadoutApplier.value
+  if (applier) {
+    if (params.value.loadoutId) {
+      applier.applyLoadoutToPlayer(player, params.value.loadoutId)
+    }
+    if (params.value.combatLoadout) {
+      applier.applyCustomLoadoutToPlayer(player, params.value.combatLoadout)
+    }
+  }
+  return player
+}
+
+/** 重建配装下拉、槽位草稿与触发目标（快照/配装变化后调用） */
+function rebuildCombatPlayer() {
+  const player = computeEffectivePlayer()
+  if (!player) {
+    loadoutOptions.value = []
+    loadoutDraft.value = null
+    triggerTargets.value = []
+    triggerSnapshotMap.value = {}
+    return
+  }
+
+  const applier = loadoutApplier.value
+  const allLoadouts = (Array.isArray(player.loadouts) ? player.loadouts : [])
+    .filter((entry: Record<string, any>) => String(entry?.id || "") && String(entry?.name || ""))
+  // 游戏内配装池包含生活技能配装，只列战斗配装与通用配装（与参考实现同口径）
+  const loadouts = applier
+    ? allLoadouts.filter((entry: Record<string, any>) => applier.isCombatLoadoutEntry(entry))
+    : allLoadouts
+  loadoutOptions.value = loadouts.map((entry: Record<string, any>) => ({
+    value: String(entry.id),
+    label: String(entry.name)
+  }))
+  // 角色或配装列表变化后，旧的配装 id 可能已不存在
+  if (params.value.loadoutId && !loadoutOptions.value.some(option => option.value === params.value.loadoutId)) {
+    params.value.loadoutId = ""
+    if (params.value.combatLoadout) {
+      params.value.combatLoadout = null
+      return rebuildCombatPlayer()
+    }
+  }
+
+  loadoutDraft.value = {
+    food: [0, 1, 2].map(index => String(player.food?.[index] || "")),
+    drinks: [0, 1, 2].map(index => String(player.drinks?.[index] || "")),
+    abilities: [0, 1, 2, 3, 4].map(index => ({
+      abilityHrid: String(player.abilities?.[index]?.abilityHrid || ""),
+      level: Math.max(1, Math.floor(Number(player.abilities?.[index]?.level) || 1))
+    }))
+  }
+
+  const list: Array<{ hrid: string, kind: "ability" | "food" | "drink" }> = []
+  const seen = new Set<string>()
+  const push = (rawHrid: unknown, kind: "ability" | "food" | "drink") => {
+    const hrid = String(rawHrid || "").trim()
+    if (!hrid || seen.has(hrid)) {
+      return
+    }
+    seen.add(hrid)
+    list.push({ hrid, kind })
+  }
+  for (const entry of Array.isArray(player.abilities) ? player.abilities : []) {
+    push(entry?.abilityHrid, "ability")
+  }
+  for (const hrid of Array.isArray(player.food) ? player.food : []) {
+    push(hrid, "food")
+  }
+  for (const hrid of Array.isArray(player.drinks) ? player.drinks : []) {
+    push(hrid, "drink")
+  }
+  triggerSnapshotMap.value = player.triggerMap && typeof player.triggerMap === "object"
+    ? player.triggerMap as Record<string, CombatTriggerRule[]>
+    : {}
+  triggerTargets.value = list
+}
+
+function triggerKindLabel(kind: "ability" | "food" | "drink") {
+  return t(TRIGGER_KIND_LABELS[kind])
+}
+
+function triggerTargetName(target: { hrid: string, kind: "ability" | "food" | "drink" }) {
+  const index = combatIndex.value as Record<string, any> | null
+  const abilityName = index?.abilityDetailIndex?.[target.hrid]?.name
+  const itemName = gameStore.gameData?.itemDetailMap?.[target.hrid]?.name
+  const raw = target.kind === "ability" ? (abilityName || itemName) : (itemName || abilityName)
+  return raw ? t(String(raw)) : target.hrid
+}
+
+function hasTriggerOverride(hrid: string) {
+  return Object.prototype.hasOwnProperty.call(params.value.triggerOverrides || {}, hrid)
+}
+
+/** 页面上实际展示的规则：覆盖优先，否则取快照生效规则（含默认触发） */
+function effectiveTriggerRules(hrid: string): CombatTriggerRule[] {
+  const overrides = params.value.triggerOverrides || {}
+  if (Object.prototype.hasOwnProperty.call(overrides, hrid)) {
+    const list = overrides[hrid]
+    return Array.isArray(list) ? list : []
+  }
+  const mapper = triggerMapper.value
+  if (!mapper) {
+    return []
+  }
+  const state = mapper.getEffectiveTriggerState(triggerSnapshotMap.value, hrid)
+  return (state?.triggers || []) as CombatTriggerRule[]
+}
+
+function triggerTargetState(hrid: string): "default" | "custom" | "disabled" {
+  if (hasTriggerOverride(hrid)) {
+    return effectiveTriggerRules(hrid).length > 0 ? "custom" : "disabled"
+  }
+  const mapper = triggerMapper.value
+  if (!mapper) {
+    return "default"
+  }
+  const state = mapper.getEffectiveTriggerState(triggerSnapshotMap.value, hrid)
+  return state?.state === "custom" || state?.state === "disabled" ? state.state : "default"
+}
+
+function triggerStateLabel(hrid: string) {
+  const state = triggerTargetState(hrid)
+  if (state === "custom") {
+    return t("自定义")
+  }
+  if (state === "disabled") {
+    return t("无触发")
+  }
+  return t("默认")
+}
+
+function setTriggerRules(hrid: string, rules: CombatTriggerRule[]) {
+  params.value.triggerOverrides = {
+    ...(params.value.triggerOverrides || {}),
+    [hrid]: rules.map(rule => ({ ...rule }))
+  }
+}
+
+/** 第一次编辑时把当前生效规则落成覆盖，之后再改就只动覆盖 */
+function ensureTriggerOverride(hrid: string) {
+  if (hasTriggerOverride(hrid)) {
+    return
+  }
+  setTriggerRules(hrid, effectiveTriggerRules(hrid).map(rule => ({ ...rule })))
+}
+
+function updateTriggerRule(hrid: string, index: number, patch: Partial<CombatTriggerRule>) {
+  ensureTriggerOverride(hrid)
+  const next = effectiveTriggerRules(hrid).map(rule => ({ ...rule }))
+  if (!next[index]) {
+    return
+  }
+  next[index] = { ...next[index], ...patch }
+  setTriggerRules(hrid, next)
+}
+
+function addTriggerRule(hrid: string) {
+  ensureTriggerOverride(hrid)
+  const current = effectiveTriggerRules(hrid)
+  if (current.length >= triggerMaxRules.value) {
+    return
+  }
+  setTriggerRules(hrid, [...current.map(rule => ({ ...rule })), { dependencyHrid: "", conditionHrid: "", comparatorHrid: "", value: 0 }])
+  expandedTriggerTargets.value = { ...expandedTriggerTargets.value, [hrid]: true }
+}
+
+function removeTriggerRule(hrid: string, index: number) {
+  ensureTriggerOverride(hrid)
+  const next = effectiveTriggerRules(hrid).map(rule => ({ ...rule }))
+  next.splice(index, 1)
+  setTriggerRules(hrid, next)
+}
+
+function setTriggerDependency(hrid: string, index: number, value: string) {
+  updateTriggerRule(hrid, index, { dependencyHrid: String(value || ""), conditionHrid: "", comparatorHrid: "", value: 0 })
+}
+
+function setTriggerCondition(hrid: string, index: number, value: string) {
+  updateTriggerRule(hrid, index, { conditionHrid: String(value || ""), comparatorHrid: "", value: 0 })
+}
+
+function setTriggerComparator(hrid: string, index: number, value: string) {
+  const comparatorHrid = String(value || "")
+  updateTriggerRule(hrid, index, {
+    comparatorHrid,
+    ...(triggerValueRequired(comparatorHrid) ? {} : { value: 0 })
+  })
+}
+
+function setTriggerValue(hrid: string, index: number, event: Event) {
+  const raw = (event.target as HTMLInputElement).value.trim()
+  const parsed = Number(raw)
+  updateTriggerRule(hrid, index, { value: raw !== "" && Number.isFinite(parsed) ? parsed : 0 })
+}
+
+/** 恢复默认＝删掉该目标的覆盖，回到快照配置 */
+function resetTriggerTarget(hrid: string) {
+  const next = { ...(params.value.triggerOverrides || {}) }
+  delete next[hrid]
+  params.value.triggerOverrides = next
+}
+
+function disableTriggerTarget(hrid: string) {
+  setTriggerRules(hrid, [])
+}
+
+function clearTriggerOverrides() {
+  params.value.triggerOverrides = {}
+}
+
+function toggleTriggerTarget(hrid: string) {
+  expandedTriggerTargets.value = { ...expandedTriggerTargets.value, [hrid]: !expandedTriggerTargets.value[hrid] }
+}
+
+const triggerDependencySelectOptions = computed(() => {
+  const mapper = triggerMapper.value
+  const options = [{ value: "", label: t("请选择") }]
+  if (!mapper) {
+    return options
+  }
+  for (const dependency of mapper.getTriggerDependencies() as Array<{ hrid: string, name: string }>) {
+    options.push({ value: String(dependency.hrid), label: t(String(dependency.name)) })
+  }
+  return options
+})
+
+function triggerConditionOptions(dependencyHrid: string) {
+  const mapper = triggerMapper.value
+  const options = [{ value: "", label: t("请选择") }]
+  if (!mapper || !dependencyHrid) {
+    return options
+  }
+  for (const condition of mapper.getTriggerConditionsForDependency(dependencyHrid) as Array<{ hrid: string, name: string }>) {
+    options.push({ value: String(condition.hrid), label: t(String(condition.name)) })
+  }
+  return options
+}
+
+function triggerComparatorOptions(conditionHrid: string) {
+  const mapper = triggerMapper.value
+  const options = [{ value: "", label: t("请选择") }]
+  if (!mapper || !conditionHrid) {
+    return options
+  }
+  for (const comparator of mapper.getTriggerComparatorsForCondition(conditionHrid) as Array<{ hrid: string, name: string }>) {
+    options.push({ value: String(comparator.hrid), label: t(String(comparator.name)) })
+  }
+  return options
+}
+
+function triggerValueRequired(comparatorHrid: string) {
+  return Boolean(triggerMapper.value?.isComparatorValueRequired(comparatorHrid))
+}
+
+// —— 配装与技能槽 ——
+
+function loadoutItemOption(item: Record<string, any>) {
+  const name = t(String(item?.name || item?.hrid || ""))
+  const level = Number(item?.itemLevel) || 0
+  return {
+    value: String(item?.hrid || ""),
+    label: level > 0 ? `${t("Lv")}${level} ${name}` : name
+  }
+}
+
+const loadoutFoodOptions = computed(() => {
+  const index = combatIndex.value as Record<string, any> | null
+  return [
+    { value: "", label: t("无") },
+    ...((index?.foodOptions || []) as Record<string, any>[]).map(loadoutItemOption)
+  ]
+})
+
+const loadoutDrinkOptions = computed(() => {
+  const index = combatIndex.value as Record<string, any> | null
+  return [
+    { value: "", label: t("无") },
+    ...((index?.drinkOptions || []) as Record<string, any>[]).map(loadoutItemOption)
+  ]
+})
+
+const loadoutAbilityOptions = computed(() => {
+  const index = combatIndex.value as Record<string, any> | null
+  return [
+    { value: "", label: t("无") },
+    ...((index?.abilityOptions || []) as Record<string, any>[]).map((ability: Record<string, any>) => ({
+      value: String(ability?.hrid || ""),
+      label: t(String(ability?.name || ability?.hrid || ""))
+    }))
+  ]
+})
+
+const loadoutSpecialAbilityOptions = computed(() => {
+  const index = combatIndex.value as Record<string, any> | null
+  return [
+    { value: "", label: t("无") },
+    ...((index?.specialAbilityOptions || []) as Record<string, any>[]).map((ability: Record<string, any>) => ({
+      value: String(ability?.hrid || ""),
+      label: t(String(ability?.name || ability?.hrid || ""))
+    }))
+  ]
+})
+
+function loadoutAbilityOptionsForSlot(slotIndex: number) {
+  return slotIndex === 0 ? loadoutSpecialAbilityOptions.value : loadoutAbilityOptions.value
+}
+
+const loadoutSelectOptions = computed(() => [
+  { value: "", label: t("快照当前配置") },
+  ...loadoutOptions.value
+])
+
+/** 切换游戏内配装：整体覆盖装备/食物/饮品/技能/触发器，旧触发覆盖随之失效 */
+function setLoadoutId(value: string) {
+  params.value.loadoutId = value
+  params.value.combatLoadout = null
+  params.value.triggerOverrides = {}
+  rebuildCombatPlayer()
+  schedulePreview()
+}
+
+function resetLoadout() {
+  params.value.loadoutId = ""
+  params.value.combatLoadout = null
+  params.value.triggerOverrides = {}
+  rebuildCombatPlayer()
+  schedulePreview()
+}
+
+function writeLoadoutDraft(next: CombatLoadoutOverride, rebuild: boolean) {
+  loadoutDraft.value = {
+    food: [...next.food],
+    drinks: [...next.drinks],
+    abilities: next.abilities.map(entry => ({ ...entry }))
+  }
+  params.value.combatLoadout = {
+    food: [...next.food],
+    drinks: [...next.drinks],
+    abilities: next.abilities.map(entry => ({ ...entry }))
+  }
+  if (rebuild) {
+    // 技能/食物/饮品替换会改变触发目标，需要重算目标列表
+    rebuildCombatPlayer()
+  }
+  schedulePreview()
+}
+
+function cloneLoadoutDraft(): CombatLoadoutOverride | null {
+  const draft = loadoutDraft.value
+  if (!draft) {
+    return null
+  }
+  return {
+    food: [...draft.food],
+    drinks: [...draft.drinks],
+    abilities: draft.abilities.map(entry => ({ ...entry }))
+  }
+}
+
+function setLoadoutFood(index: number, value: string) {
+  const next = cloneLoadoutDraft()
+  if (!next) {
+    return
+  }
+  next.food[index] = String(value || "")
+  writeLoadoutDraft(next, true)
+}
+
+function setLoadoutDrink(index: number, value: string) {
+  const next = cloneLoadoutDraft()
+  if (!next) {
+    return
+  }
+  next.drinks[index] = String(value || "")
+  writeLoadoutDraft(next, true)
+}
+
+function setLoadoutAbility(index: number, value: string) {
+  const next = cloneLoadoutDraft()
+  if (!next) {
+    return
+  }
+  next.abilities[index] = { abilityHrid: String(value || ""), level: next.abilities[index]?.level || 1 }
+  writeLoadoutDraft(next, true)
+}
+
+function setLoadoutAbilityLevel(index: number, event: Event) {
+  const next = cloneLoadoutDraft()
+  if (!next) {
+    return
+  }
+  const parsed = Math.floor(Number((event.target as HTMLInputElement).value))
+  next.abilities[index] = {
+    abilityHrid: next.abilities[index]?.abilityHrid || "",
+    level: Math.min(400, Math.max(1, Number.isFinite(parsed) ? parsed : 1))
+  }
+  // 等级不影响触发目标，无需重建目标列表
+  writeLoadoutDraft(next, false)
+}
+
+// —— 参数存档（命名存档 + JSON 导入导出） ——
+
+interface CombatPreset {
+  id: string
+  name: string
+  savedAt: number
+  params: CombatParams
+}
+
+const PRESET_STORAGE_KEY = "xiangr-trend:combat-presets"
+const PRESET_LIMIT = 20
+
+const presets = ref<CombatPreset[]>(readJSON<CombatPreset[]>(PRESET_STORAGE_KEY, []))
+const presetName = ref("")
+const presetMessage = ref("")
+const presetFileInput = ref<HTMLInputElement | null>(null)
+
+function snapshotParams(): CombatParams {
+  return JSON.parse(JSON.stringify(params.value)) as CombatParams
+}
+
+function savePreset() {
+  const name = presetName.value.trim() || new Date().toLocaleString()
+  const preset: CombatPreset = {
+    id: `preset-${Date.now()}`,
+    name,
+    savedAt: Date.now(),
+    params: snapshotParams()
+  }
+  presets.value = [preset, ...presets.value.filter(item => item.name !== name)].slice(0, PRESET_LIMIT)
+  writeJSON(PRESET_STORAGE_KEY, presets.value)
+  presetName.value = ""
+  presetMessage.value = t("已保存存档")
+}
+
+function applyPreset(preset: CombatPreset) {
+  params.value = normalizeCombatParams(preset.params)
+  rebuildCombatPlayer()
+  schedulePreview()
+  presetMessage.value = t("已应用存档")
+}
+
+function removePreset(id: string) {
+  presets.value = presets.value.filter(item => item.id !== id)
+  writeJSON(PRESET_STORAGE_KEY, presets.value)
+}
+
+function presetTimeLabel(savedAt: number) {
+  const time = Number(savedAt)
+  return Number.isFinite(time) && time > 0 ? new Date(time).toLocaleString() : ""
+}
+
+function exportPresetFile() {
+  const payload = {
+    version: 1,
+    format: "xiangr-combat-preset",
+    exportedAt: new Date().toISOString(),
+    params: snapshotParams()
+  }
+  const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" })
+  const url = URL.createObjectURL(blob)
+  const link = document.createElement("a")
+  link.href = url
+  link.download = `xiangr-combat-${new Date().toISOString().slice(0, 10)}.json`
+  link.click()
+  URL.revokeObjectURL(url)
+}
+
+function pickPresetFile() {
+  presetFileInput.value?.click()
+}
+
+async function onPresetFileChange(event: Event) {
+  const input = event.target as HTMLInputElement
+  const file = input.files?.[0]
+  input.value = ""
+  if (!file) {
+    return
+  }
+  try {
+    const parsed = JSON.parse(await file.text())
+    const raw = parsed?.params ?? parsed
+    if (!raw || typeof raw !== "object") {
+      throw new Error("invalid")
+    }
+    params.value = normalizeCombatParams(raw as Partial<CombatParams>)
+    rebuildCombatPlayer()
+    schedulePreview()
+    presetMessage.value = t("已导入存档")
+  } catch (error) {
+    presetMessage.value = t("读取存档失败")
+  }
+}
+
+/** 批量范围里可勾选的区域（组队区域 / 单人区域 / 迷宫） */
+const scopeZoneList = computed(() => {
+  if (params.value.mode === "labyrinth") {
+    return labyrinths.value.map(entry => ({ hrid: entry.hrid, name: entry.name }))
+  }
+  if (params.value.runScope === "single") {
+    return []
+  }
+  const list = params.value.runScope === "all_group_zones"
+    ? zones.value.filter(zone => zone.maxSpawnCount > 1)
+    : zones.value.filter(zone => zone.maxSpawnCount === 1)
+  return list.map(zone => ({ hrid: zone.hrid, name: zone.name }))
+})
+
+function isBatchZoneSelected(hrid: string) {
+  const selection = params.value.batchZoneSelection || []
+  return selection.length === 0 || selection.includes(hrid)
+}
+
+function toggleBatchZone(hrid: string) {
+  const all = scopeZoneList.value.map(zone => zone.hrid)
+  const current = (params.value.batchZoneSelection || []).length === 0 ? all : [...params.value.batchZoneSelection]
+  const next = current.includes(hrid) ? current.filter(item => item !== hrid) : [...current, hrid]
+  params.value.batchZoneSelection = next.length === all.length ? [] : next
+}
+
+function selectAllBatchZones() {
+  params.value.batchZoneSelection = []
+}
+
+// 切换范围/模式后旧勾选会失效，直接回到全选
+watch([() => params.value.mode, () => params.value.runScope], () => {
+  params.value.batchZoneSelection = []
+})
+
 // 战斗属性面板：与参考实现 HomeCombatAttributesPanel 相同的 5 个分组
 const PREVIEW_SECTIONS = [
   {
@@ -655,6 +1392,8 @@ function buildPreviewOptions() {
     },
     labyrinthUpgrades: { ...(params.value.labyrinthUpgrades || {}) },
     combatScrollsEnabled: Boolean(params.value.combatScrollsEnabled),
+    loadoutId: params.value.loadoutId,
+    combatLoadout: params.value.combatLoadout,
     snapshot: snapshot.value,
     extra: {
       mooPass: Boolean(params.value.mooPass),
@@ -716,7 +1455,9 @@ watch(
     () => params.value.comExp,
     () => params.value.comDrop,
     () => params.value.mooPass,
-    () => params.value.combatScrollsEnabled
+    () => params.value.combatScrollsEnabled,
+    () => params.value.loadoutId,
+    () => params.value.combatLoadout
   ],
   schedulePreview,
   { deep: true }
@@ -749,8 +1490,12 @@ watch(currentLabyrinth, (entry) => {
 
 onMounted(async () => {
   try {
-    const runtime = await getCombatRuntime()
+    const [runtime, triggerRuntime] = await Promise.all([getCombatRuntime(), getCombatTriggerRuntime()])
     combatIndex.value = runtime.gameDataIndex
+    triggerMapper.value = triggerRuntime.triggerMapper
+    combatImporter.value = triggerRuntime.importExport
+    loadoutApplier.value = triggerRuntime.loadoutApplier
+    rebuildCombatPlayer()
     zones.value = runtime.zones.map(zone => ({
       hrid: String(zone.hrid || ""),
       name: String(zone.name || zone.hrid || ""),
@@ -782,6 +1527,34 @@ onMounted(async () => {
     params.value.labyrinthUpgrades = upgrades
     roomLevelMin.value = runtime.roomLevelMin
     roomLevelMax.value = runtime.roomLevelMax
+    scrollOptions.value = (runtime.combatScrolls || []).map(scroll => ({
+      hrid: String(scroll.hrid || ""),
+      name: String(scroll.name || scroll.hrid || "")
+    }))
+    guildBuffOptions.value = (runtime.guildBuffs || []).map((buff: { hrid?: string, name?: string, labelHrid?: string, maxLevel?: number }) => ({
+      hrid: String(buff.hrid || ""),
+      name: String(buff.name || buff.hrid || ""),
+      labelHrid: String(buff.labelHrid || buff.hrid || ""),
+      maxLevel: Number(buff.maxLevel) || 0
+    }))
+    houseRoomOptions.value = (runtime.houseRooms || []).map((room: { hrid?: string, name?: string, labelHrid?: string, maxLevel?: number }) => ({
+      hrid: String(room.hrid || ""),
+      name: String(room.name || room.hrid || ""),
+      labelHrid: String(room.labelHrid || room.hrid || ""),
+      maxLevel: Number(room.maxLevel) || 0
+    }))
+    achievementTiers.value = (runtime.achievementTiers || []).map((tier: {
+      tierHrid?: string,
+      tierName?: string,
+      details?: Array<{ hrid?: string, name?: string }>
+    }) => ({
+      tierHrid: String(tier.tierHrid || ""),
+      tierName: String(tier.tierName || tier.tierHrid || ""),
+      details: (tier.details || []).map(detail => ({
+        hrid: String(detail.hrid || ""),
+        name: String(detail.name || detail.hrid || "")
+      }))
+    }))
     if (!Number.isFinite(Number(params.value.roomLevel)) || Number(params.value.roomLevel) <= 0) {
       params.value.roomLevel = runtime.roomLevelDefault
     }
@@ -838,6 +1611,200 @@ function itemNameOf(hrid: string) {
 
 const revenueRows = computed(() => selectedBreakdown.value?.revenueItems || [])
 const expenseRows = computed(() => selectedBreakdown.value?.expenseItems || [])
+
+/** 去随机（期望值）明细：与参考实现 buildNoRngProfitBreakdown 同源 */
+const selectedNoRngBreakdown = computed(() =>
+  outcome.value?.noRngBreakdownByPlayer?.[selectedPlayerHrid.value] || outcome.value?.noRngBreakdown || null
+)
+
+const DETAIL_ROW_LIMIT = 12
+
+const noRngDropRows = computed(() => (selectedNoRngBreakdown.value?.revenueItems || []).slice(0, DETAIL_ROW_LIMIT))
+const dropTotalRows = computed(() => revenueRows.value.slice(0, DETAIL_ROW_LIMIT))
+
+/** 引擎原始结果（timeSeriesData / deaths / scrollUsage 等参考实现直接读取的字段） */
+const simResult = computed(() => (outcome.value?.result || {}) as Record<string, any>)
+
+function formatSpeed(count: number, spanHours: number) {
+  return spanHours > 0 ? `${Format.number(count / spanHours)}/h` : "-"
+}
+
+function formatMinutes(nanoseconds: number) {
+  const minutes = Number(nanoseconds) / 1e9 / 60
+  return minutes > 0 ? `${minutes.toFixed(1)}m` : "-"
+}
+
+/** 击杀效率：副本看波次/完成数/耗时，普通区域看遭遇/h（参考实现 Kills Per Hour 区块） */
+const killMetricRows = computed(() => {
+  const result = simResult.value
+  if (!outcome.value || !result) {
+    return []
+  }
+  const rows: Array<{ label: string, value: string }> = []
+  const hours = simulatedHours.value
+  if (result.isDungeon) {
+    const completed = Math.max(0, Number(result.dungeonsCompleted) || 0)
+    rows.push({ label: t("最大波次"), value: Format.number(Number(result.maxWaveReached) || 0) })
+    rows.push({ label: t("完成副本数"), value: Format.number(completed) })
+    if (Number(result.dungeonsFailed) > 0) {
+      rows.push({ label: t("失败副本数"), value: Format.number(Number(result.dungeonsFailed)) })
+    }
+    if (Number(result.maxEnrageStack) > 0) {
+      rows.push({ label: t("最大激怒层数"), value: Format.number(Number(result.maxEnrageStack)) })
+    }
+    const finishNs = Number(result.lastDungeonFinishTime) || 0
+    const dungeonHours = finishNs > 0 ? finishNs / 1e9 / 3600 : hours
+    if (completed > 0 && dungeonHours > 0) {
+      rows.push({ label: t("平均耗时"), value: `${((dungeonHours * 60) / completed).toFixed(1)}m` })
+    }
+    const minDungeonNs = Number(result.minDungenonTime) || 0
+    if (minDungeonNs > 0) {
+      rows.push({ label: t("最短耗时"), value: formatMinutes(minDungeonNs) })
+    }
+  } else {
+    const finishNs = Number(result.lastEncounterFinishTime) || 0
+    const encounterHours = finishNs > 0 ? finishNs / 1e9 / 3600 : hours
+    rows.push({ label: t("遭遇每小时"), value: formatSpeed(Number(result.encounters) || 0, encounterHours) })
+  }
+
+  const gap = Number(result.debuffOnLevelGap?.[selectedPlayerHrid.value] || 0)
+  if (Math.abs(gap) > 1e-9) {
+    rows.push({ label: t("等级差减益"), value: `${(gap * 100).toFixed(1)}%` })
+  }
+  return rows
+})
+
+/** 每个怪物的死亡/击杀速度（参考实现 monsterKillRows） */
+const monsterKillRows = computed(() => {
+  const deaths = (simResult.value?.deaths || {}) as Record<string, number>
+  const hours = simulatedHours.value
+  return Object.entries(deaths)
+    .filter(([hrid]) => !/^player\d+$/.test(String(hrid)))
+    .map(([hrid, count]) => ({
+      id: hrid,
+      label: monsterLabel(hrid),
+      value: formatSpeed(Number(count) || 0, hours)
+    }))
+    .sort((left, right) => left.label.localeCompare(right.label))
+    .slice(0, DETAIL_ROW_LIMIT)
+})
+
+function formatScrollDuration(nanoseconds: number) {
+  const seconds = Math.max(0, Number(nanoseconds) || 0) / 1e9
+  if (seconds >= 3600) {
+    return `${(seconds / 3600).toFixed(1)}h`
+  }
+  if (seconds >= 60) {
+    return `${(seconds / 60).toFixed(1)}m`
+  }
+  return `${seconds.toFixed(0)}s`
+}
+
+/** 卷轴使用：引擎在 scrollUsage.byPlayer[player1][itemHrid] 上记录开启次数与生效时长 */
+const scrollUsage = computed(() => (simResult.value?.scrollUsage || null) as Record<string, any> | null)
+
+const scrollUsageRows = computed(() => {
+  const byItem = (scrollUsage.value?.byPlayer?.[selectedPlayerHrid.value] || {}) as Record<string, any>
+  return Object.entries(byItem)
+    .map(([itemHrid, raw]) => {
+      const entry = (raw || {}) as Record<string, any>
+      const configured = Number(entry.configuredQuantity)
+      const opened = Math.max(0, Math.floor(Number(entry.openedCount) || 0))
+      const unlimited = entry.unlimited === true || !Number.isFinite(configured) || configured <= 0
+      return {
+        itemHrid,
+        name: itemNameOf(itemHrid),
+        opened,
+        activeText: formatScrollDuration(entry.activeDurationNs),
+        stockText: unlimited ? t("库存无限") : t("库存：{0}/{1}", [String(opened), String(configured)])
+      }
+    })
+    .filter(row => row.itemHrid)
+})
+
+const scrollUsageDisabled = computed(() => scrollUsage.value?.disabled === true)
+const scrollUsageIgnored = computed(() => scrollUsage.value?.allowed === false)
+const showScrollUsage = computed(() =>
+  Boolean(outcome.value) && (scrollUsageDisabled.value || scrollUsageIgnored.value || scrollUsageRows.value.length > 0)
+)
+
+const CHART_COLORS = ["#14b8a6", "#f59e0b", "#60a5fa", "#f472b6", "#a78bfa"]
+const CHART_MAX_POINTS = 200
+
+/** HP/MP 曲线：引擎单轮才采样 timeSeriesData，这里按等距抽样后归一化到 0–100 视口 */
+function buildChartSeries(kind: "hp" | "mp") {
+  const raw = simResult.value?.timeSeriesData
+  const timestamps: number[] = Array.isArray(raw?.timestamps) ? raw.timestamps.map((value: unknown) => Number(value) || 0) : []
+  if (timestamps.length < 2) {
+    return []
+  }
+  const players = (raw?.players || {}) as Record<string, Record<string, number[]>>
+  const total = timestamps[timestamps.length - 1] || 0
+  const count = Math.min(CHART_MAX_POINTS, timestamps.length)
+  const stride = count > 1 ? (timestamps.length - 1) / (count - 1) : 1
+  const indices: number[] = []
+  for (let index = 0; index < count; index += 1) {
+    indices.push(Math.min(timestamps.length - 1, Math.round(index * stride)))
+  }
+
+  return Object.entries(players).map(([hrid, series], playerIndex) => {
+    const values = indices.map(index => Number(series?.[kind]?.[index]))
+    const peak = Math.max(1, ...values.filter(value => Number.isFinite(value) && value > 0))
+    const points = indices.map((index, position) => {
+      const x = total > 0 ? (timestamps[index] / total) * 100 : (position / Math.max(1, count - 1)) * 100
+      const value = Number.isFinite(values[position]) ? Math.max(0, values[position]) : 0
+      const y = 100 - Math.min(100, (value / peak) * 100)
+      return `${x.toFixed(2)},${y.toFixed(2)}`
+    }).join(" ")
+    const row = outcome.value?.summaryRows?.find(item => item.playerHrid === hrid)
+    return {
+      hrid,
+      name: row?.playerName || hrid,
+      color: CHART_COLORS[playerIndex % CHART_COLORS.length],
+      points,
+      peak
+    }
+  })
+}
+
+const hpSeries = computed(() => buildChartSeries("hp"))
+const mpSeries = computed(() => buildChartSeries("mp"))
+
+/** 批量结果顶部统计与 CSV 导出（参考实现 Batch Results 头部的 Targets/Rows/Best Profit） */
+const batchBestRow = computed(() => batchSortedRows.value[0] || null)
+
+function csvCell(value: unknown) {
+  const text = String(value ?? "")
+  return /[",\n]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text
+}
+
+function exportBatchCsv() {
+  const rows = batchSortedRows.value
+  if (rows.length === 0) {
+    return
+  }
+  const header = [t("玩家"), t("目标"), t("难度"), t("战斗次数/H"), t("死亡/H"), t("XP/H"), t("收益/H")]
+  const lines = [header.map(csvCell).join(",")]
+  for (const row of rows) {
+    lines.push([
+      row.playerName,
+      batchTargetLabel(row),
+      batchTargetDifficulty(row),
+      row.encountersPerHour,
+      row.deathsPerHour,
+      row.totalXpPerHour,
+      row.profitPerHour
+    ].map(csvCell).join(","))
+  }
+  const blob = new Blob([`\ufeff${lines.join("\n")}`], { type: "text/csv;charset=utf-8" })
+  const url = URL.createObjectURL(blob)
+  const anchor = document.createElement("a")
+  anchor.href = url
+  anchor.download = `xiangr-combat-batch-${Date.now()}.csv`
+  anchor.click()
+  URL.revokeObjectURL(url)
+}
+
 
 const SKILL_ROWS = [
   { key: "staminaXpPerHour", label: "体力" },
@@ -1060,15 +2027,17 @@ function buildBatchTargets(): CombatBatchTarget[] {
     }
     const crates = Object.values(params.value.labyrinthCrates || {}).filter(Boolean) as string[]
     const shopUpgrades = { ...(params.value.labyrinthUpgrades || {}) }
-    return labyrinths.value.flatMap(entry =>
-      levels.map(level => ({
-        mode: "labyrinth" as const,
-        labyrinthHrid: entry.hrid,
-        roomLevel: level,
-        crates,
-        shopUpgrades
-      }))
-    )
+    return labyrinths.value
+      .filter(entry => isBatchZoneSelected(entry.hrid))
+      .flatMap(entry =>
+        levels.map(level => ({
+          mode: "labyrinth" as const,
+          labyrinthHrid: entry.hrid,
+          roomLevel: level,
+          crates,
+          shopUpgrades
+        }))
+      )
   }
 
   if (params.value.runScope === "single") {
@@ -1077,13 +2046,15 @@ function buildBatchTargets(): CombatBatchTarget[] {
   const list = params.value.runScope === "all_group_zones"
     ? zones.value.filter(zone => zone.maxSpawnCount > 1)
     : zones.value.filter(zone => zone.maxSpawnCount === 1)
-  return list.flatMap(zone =>
-    Array.from({ length: Math.max(0, zone.maxDifficulty) + 1 }, (_, tier) => ({
-      mode: "zone" as const,
-      zoneHrid: zone.hrid,
-      difficultyTier: tier
-    }))
-  )
+  return list
+    .filter(zone => isBatchZoneSelected(zone.hrid))
+    .flatMap(zone =>
+      Array.from({ length: Math.max(0, zone.maxDifficulty) + 1 }, (_, tier) => ({
+        mode: "zone" as const,
+        zoneHrid: zone.hrid,
+        difficultyTier: tier
+      }))
+    )
 }
 
 const batchTargets = computed(() => buildBatchTargets())
@@ -1164,6 +2135,13 @@ async function startBatch() {
         nonTradableValuation: params.value.nonTradableValuation !== false
       },
       combatScrollsEnabled: Boolean(params.value.combatScrollsEnabled),
+      combatScrolls: params.value.combatScrollsEnabled ? { ...(params.value.scrollSelection || {}) } : {},
+      guildBuffLevels: { ...(params.value.guildBuffLevels || {}) },
+      houseRoomLevels: { ...(params.value.houseRoomLevels || {}) },
+      achievementStates: { ...(params.value.achievementStates || {}) },
+      triggerOverrides: { ...(params.value.triggerOverrides || {}) },
+      loadoutId: params.value.loadoutId,
+      combatLoadout: params.value.combatLoadout,
       simulationMinutes: Math.min(1440, Math.max(1, Math.floor(Number(params.value.simulationMinutes) || 60))),
       seed: Number.isFinite(seedValue) && seedValue > 0 ? Math.floor(seedValue) : undefined,
       onProgress: (done, total, newRows) => {
@@ -1227,6 +2205,13 @@ async function start() {
       rounds: Math.min(100, Math.max(1, Math.floor(Number(params.value.rounds) || 1))),
       seed: Number.isFinite(seedValue) && seedValue > 0 ? Math.floor(seedValue) : undefined,
       combatScrollsEnabled: Boolean(params.value.combatScrollsEnabled),
+      combatScrolls: params.value.combatScrollsEnabled ? { ...(params.value.scrollSelection || {}) } : {},
+      guildBuffLevels: { ...(params.value.guildBuffLevels || {}) },
+      houseRoomLevels: { ...(params.value.houseRoomLevels || {}) },
+      achievementStates: { ...(params.value.achievementStates || {}) },
+      triggerOverrides: { ...(params.value.triggerOverrides || {}) },
+      loadoutId: params.value.loadoutId,
+      combatLoadout: params.value.combatLoadout,
       snapshot: snapshot.value,
       partySnapshots: partySnapshots.value,
       extra: {
@@ -1379,6 +2364,59 @@ function errorText(code: string) {
         </div>
       </form>
 
+      <div v-if="params.combatScrollsEnabled && scrollOptions.length > 0" class="scroll-extra">
+        <div class="scroll-extra-head">
+          <span class="tool-label party-label">
+            <span>{{ t("卷轴细项") }}</span>
+            <HelpTip :text="t('未勾选时沿用角色快照中的卷轴配置；数量留空表示无限')" />
+          </span>
+          <button type="button" class="tool-btn is-ghost" @click="clearScrollSelection">
+            {{ t("沿用快照") }}
+          </button>
+        </div>
+        <div class="scroll-grid">
+          <label v-for="scroll in scrollOptions" :key="scroll.hrid" class="scroll-item">
+            <input
+              type="checkbox"
+              class="scroll-check"
+              :checked="isScrollSelected(scroll.hrid)"
+              @change="toggleScroll(scroll.hrid)"
+            >
+            <span class="scroll-name">{{ t(scroll.name) }}</span>
+            <input
+              v-if="isScrollSelected(scroll.hrid)"
+              class="tool-input is-sm scroll-qty"
+              type="number"
+              min="1"
+              step="1"
+              :placeholder="t('无限')"
+              :value="scrollQuantityOf(scroll.hrid) ?? ''"
+              @input="setScrollQuantity(scroll.hrid, $event)"
+            >
+          </label>
+        </div>
+      </div>
+
+      <div v-if="params.runScope !== 'single' && scopeZoneList.length > 0" class="batch-zones">
+        <div class="scroll-extra-head">
+          <span class="tool-label">{{ t("扫描区域") }}</span>
+          <button type="button" class="tool-btn is-ghost" @click="selectAllBatchZones">
+            {{ t("全选") }}
+          </button>
+        </div>
+        <div class="zone-grid">
+          <label v-for="zone in scopeZoneList" :key="zone.hrid" class="zone-item">
+            <input
+              type="checkbox"
+              class="scroll-check"
+              :checked="isBatchZoneSelected(zone.hrid)"
+              @change="toggleBatchZone(zone.hrid)"
+            >
+            <span class="scroll-name">{{ t(zone.name) }}</span>
+          </label>
+        </div>
+      </div>
+
       <div v-if="params.mode === 'labyrinth'" class="labyrinth-extra">
         <div class="labyrinth-block">
           <span class="tool-label">{{ t("补给箱") }}</span>
@@ -1486,10 +2524,31 @@ function errorText(code: string) {
                 @click="toggleCard('batch')"
               />
             </h2>
-            <span class="tool-tag">
-              {{ batchActionName }}
-            </span>
+            <div class="batch-head-actions">
+              <span class="tool-tag">
+                {{ batchActionName }}
+              </span>
+              <button
+                v-if="batchSortedRows.length > 0"
+                type="button"
+                class="tool-btn is-ghost"
+                @click="exportBatchCsv"
+              >
+                {{ t("导出 CSV") }}
+              </button>
+            </div>
           </div>
+
+          <p v-if="batchSortedRows.length > 0" class="batch-stats">
+            <span>{{ t("目标数") }} <strong>{{ batchTargets.length }}</strong></span>
+            <span>{{ t("行数") }} <strong>{{ batchSortedRows.length }}</strong></span>
+            <span>
+              {{ t("最佳收益/H") }}
+              <strong :class="(batchBestRow?.profitPerHour || 0) >= 0 ? 'is-up' : 'is-down'">
+                {{ Format.money(batchBestRow?.profitPerHour || 0) }}
+              </strong>
+            </span>
+          </p>
 
           <p class="combat-note">
             {{ t("进度") }}: {{ batchDone }}/{{ batchTotal }}
@@ -1713,6 +2772,138 @@ function errorText(code: string) {
             </div>
           </div>
         </section>
+
+        <section v-if="outcome && (killMetricRows.length > 0 || monsterKillRows.length > 0)" class="tool-card" :class="{ 'is-collapsed': collapsed.kills }">
+          <div class="tool-card-head">
+            <h2 class="tool-card-title">
+              {{ t("击杀效率") }}
+              <button
+                type="button"
+                class="card-toggle"
+                :class="{ 'is-collapsed': collapsed.kills }"
+                :aria-expanded="!collapsed.kills"
+                :title="collapsed.kills ? t('展开') : t('折叠')"
+                @click="toggleCard('kills')"
+              />
+            </h2>
+          </div>
+
+          <div class="metric-list">
+            <div v-for="row in killMetricRows" :key="row.label" class="metric-row">
+              <span class="metric-name">{{ row.label }}</span>
+              <strong class="metric-value">{{ row.value }}</strong>
+            </div>
+            <div v-for="row in monsterKillRows" :key="`monster-${row.id}`" class="metric-row is-muted">
+              <span class="metric-name">{{ row.label }}</span>
+              <strong class="metric-value">{{ row.value }}</strong>
+            </div>
+          </div>
+        </section>
+
+        <section v-if="showScrollUsage" class="tool-card" :class="{ 'is-collapsed': collapsed.scrolls }">
+          <div class="tool-card-head">
+            <h2 class="tool-card-title">
+              {{ t("卷轴使用") }}
+              <button
+                type="button"
+                class="card-toggle"
+                :class="{ 'is-collapsed': collapsed.scrolls }"
+                :aria-expanded="!collapsed.scrolls"
+                :title="collapsed.scrolls ? t('展开') : t('折叠')"
+                @click="toggleCard('scrolls')"
+              />
+            </h2>
+          </div>
+
+          <p v-if="scrollUsageDisabled" class="combat-note">
+            {{ t("本次模拟已暂停卷轴效果，配置未被修改") }}
+          </p>
+          <p v-else-if="scrollUsageIgnored" class="combat-note">
+            {{ t("当前战斗类型不接受卷轴增益，卷轴配置已忽略") }}
+          </p>
+          <div v-else class="summary-table-wrap">
+            <table class="summary-table">
+              <thead>
+                <tr>
+                  <th class="col-name">
+                    {{ t("物品") }}
+                  </th>
+                  <th>{{ t("库存") }}</th>
+                  <th>{{ t("开启次数") }}</th>
+                  <th>{{ t("生效时长") }}</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr v-for="row in scrollUsageRows" :key="row.itemHrid">
+                  <td class="col-name">
+                    <div class="item-cell">
+                      <ToolItemIcon :hrid="row.itemHrid" :size="18" />
+                      <span>{{ row.name }}</span>
+                    </div>
+                  </td>
+                  <td>{{ row.stockText }}</td>
+                  <td>{{ Format.number(row.opened) }}</td>
+                  <td>{{ row.activeText }}</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+          <p v-if="!scrollUsageDisabled" class="combat-note">
+            {{ t("卷轴为不可交易物，不计入支出与收益") }}
+          </p>
+        </section>
+
+        <section v-if="hpSeries.length > 0 || mpSeries.length > 0" class="tool-card" :class="{ 'is-collapsed': collapsed.series }">
+          <div class="tool-card-head">
+            <h2 class="tool-card-title">
+              {{ t("过程曲线") }}
+              <button
+                type="button"
+                class="card-toggle"
+                :class="{ 'is-collapsed': collapsed.series }"
+                :aria-expanded="!collapsed.series"
+                :title="collapsed.series ? t('展开') : t('折叠')"
+                @click="toggleCard('series')"
+              />
+            </h2>
+          </div>
+
+          <div class="chart-grid">
+            <div v-for="chart in [
+              { key: 'hp', label: t('生命值曲线'), series: hpSeries },
+              { key: 'mp', label: t('法力值曲线'), series: mpSeries }
+            ]" :key="chart.key" class="chart-block">
+              <h3 class="stat-section-title">
+                {{ chart.label }}
+              </h3>
+              <div v-if="chart.series.length === 0" class="combat-note">
+                {{ t("无数据") }}
+              </div>
+              <template v-else>
+                <svg class="chart-canvas" viewBox="0 0 100 100" preserveAspectRatio="none">
+                  <polyline
+                    v-for="line in chart.series"
+                    :key="line.hrid"
+                    :points="line.points"
+                    fill="none"
+                    :stroke="line.color"
+                    stroke-width="1"
+                    vector-effect="non-scaling-stroke"
+                  />
+                </svg>
+                <div class="chart-legend">
+                  <span v-for="line in chart.series" :key="`legend-${line.hrid}`" class="chart-legend-item">
+                    <i :style="{ background: line.color }" />
+                    {{ line.name }} · {{ Format.number(line.peak) }}
+                  </span>
+                </div>
+              </template>
+            </div>
+          </div>
+          <p class="combat-note">
+            {{ t("曲线按模拟时间归一化，仅单轮模拟采集") }}
+          </p>
+        </section>
         </template>
 
         <template v-if="activeResultTab === 'income'">
@@ -1810,6 +3001,99 @@ function errorText(code: string) {
               </tbody>
             </table>
           </div>
+        </section>
+
+        <section v-if="outcome" class="tool-card" :class="{ 'is-collapsed': collapsed.drops }">
+          <div class="tool-card-head">
+            <h2 class="tool-card-title">
+              {{ t("掉落总量") }}
+              <button
+                type="button"
+                class="card-toggle"
+                :class="{ 'is-collapsed': collapsed.drops }"
+                :aria-expanded="!collapsed.drops"
+                :title="collapsed.drops ? t('展开') : t('折叠')"
+                @click="toggleCard('drops')"
+              />
+            </h2>
+          </div>
+
+          <div v-if="dropTotalRows.length === 0" class="combat-note">
+            {{ t("无数据") }}
+          </div>
+          <div v-else class="summary-table-wrap">
+            <table class="summary-table">
+              <thead>
+                <tr>
+                  <th class="col-name">
+                    {{ t("物品") }}
+                  </th>
+                  <th>{{ t("数量") }}</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr v-for="row in dropTotalRows" :key="`drop-${row.itemHrid}`">
+                  <td class="col-name">
+                    <div class="item-cell">
+                      <ToolItemIcon :hrid="row.itemHrid" :size="18" />
+                      <span>{{ itemNameOf(row.itemHrid) }}</span>
+                    </div>
+                  </td>
+                  <td>{{ Format.number(row.amount) }}</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+          <p v-if="revenueRows.length > DETAIL_ROW_LIMIT" class="combat-note">
+            {{ t("仅显示前 12 条") }}
+          </p>
+        </section>
+
+        <section v-if="outcome" class="tool-card" :class="{ 'is-collapsed': collapsed.noRngDrops }">
+          <div class="tool-card-head">
+            <h2 class="tool-card-title">
+              {{ t("去随机掉落") }}
+              <button
+                type="button"
+                class="card-toggle"
+                :class="{ 'is-collapsed': collapsed.noRngDrops }"
+                :aria-expanded="!collapsed.noRngDrops"
+                :title="collapsed.noRngDrops ? t('展开') : t('折叠')"
+                @click="toggleCard('noRngDrops')"
+              />
+            </h2>
+            <span class="tool-tag">{{ Format.money(expectedProfit) }}</span>
+          </div>
+
+          <div v-if="noRngDropRows.length === 0" class="combat-note">
+            {{ t("无数据") }}
+          </div>
+          <div v-else class="summary-table-wrap">
+            <table class="summary-table">
+              <thead>
+                <tr>
+                  <th class="col-name">
+                    {{ t("物品") }}
+                  </th>
+                  <th>{{ t("数量") }}</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr v-for="row in noRngDropRows" :key="`no-rng-${row.itemHrid}`">
+                  <td class="col-name">
+                    <div class="item-cell">
+                      <ToolItemIcon :hrid="row.itemHrid" :size="18" />
+                      <span>{{ itemNameOf(row.itemHrid) }}</span>
+                    </div>
+                  </td>
+                  <td>{{ Format.number(row.amount) }}</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+          <p class="combat-note">
+            {{ t("按期望值折算，不含随机波动") }}
+          </p>
         </section>
 
         <section v-if="outcome && skillRows.length > 0" class="tool-card" :class="{ 'is-collapsed': collapsed.skill }">
@@ -2333,6 +3617,376 @@ function errorText(code: string) {
       </div>
     </section>
 
+    <section class="tool-card" :class="{ 'is-collapsed': collapsed.boosters }">
+      <div class="tool-card-head">
+        <h2 class="tool-card-title">
+          {{ t("角色加成覆盖") }}
+          <HelpTip :text="t('改动过的条目会覆盖快照等级，留空则沿用快照')" />
+          <button
+            type="button"
+            class="card-toggle"
+            :class="{ 'is-collapsed': collapsed.boosters }"
+            :aria-expanded="!collapsed.boosters"
+            :title="collapsed.boosters ? t('展开') : t('折叠')"
+            @click="toggleCard('boosters')"
+          />
+        </h2>
+        <button type="button" class="tool-btn is-ghost" @click="clearBoosterOverrides">
+          {{ t("重置覆盖") }}
+        </button>
+      </div>
+
+      <div class="booster-grid">
+        <div class="booster-block">
+          <h3 class="stat-section-title">
+            {{ t("公会神殿") }}
+          </h3>
+          <div v-if="guildBuffOptions.length === 0" class="combat-note">
+            {{ t("无数据") }}
+          </div>
+          <div v-else class="booster-list">
+            <label
+              v-for="buff in guildBuffOptions"
+              :key="buff.hrid"
+              class="booster-item"
+              :class="{ 'is-overridden': isBoosterOverridden('guild', buff.hrid) }"
+            >
+              <span class="scroll-name">{{ boosterLabel(buff) }}</span>
+              <input
+                class="tool-input is-sm booster-input"
+                type="number"
+                min="0"
+                :max="buff.maxLevel"
+                step="1"
+                :value="boosterLevelOf('guild', buff.hrid)"
+                @input="setBoosterLevel('guild', buff.hrid, $event, buff.maxLevel)"
+              >
+            </label>
+          </div>
+        </div>
+
+        <div class="booster-block">
+          <h3 class="stat-section-title">
+            {{ t("房屋房间") }}
+          </h3>
+          <div v-if="houseRoomOptions.length === 0" class="combat-note">
+            {{ t("无数据") }}
+          </div>
+          <div v-else class="booster-list">
+            <label
+              v-for="room in houseRoomOptions"
+              :key="room.hrid"
+              class="booster-item"
+              :class="{ 'is-overridden': isBoosterOverridden('room', room.hrid) }"
+            >
+              <span class="scroll-name">{{ boosterLabel(room) }}</span>
+              <input
+                class="tool-input is-sm booster-input"
+                type="number"
+                min="0"
+                :max="room.maxLevel"
+                step="1"
+                :value="boosterLevelOf('room', room.hrid)"
+                @input="setBoosterLevel('room', room.hrid, $event, room.maxLevel)"
+              >
+            </label>
+          </div>
+        </div>
+      </div>
+
+      <div class="booster-block is-wide achievement-block">
+        <h3 class="stat-section-title">
+          {{ t("成就") }}
+        </h3>
+        <div v-if="achievementTiers.length === 0" class="combat-note">
+          {{ t("无数据") }}
+        </div>
+        <template v-else>
+          <div v-for="tier in achievementTiers" :key="tier.tierHrid" class="achievement-tier">
+          <div class="achievement-tier-head">
+            <span class="achievement-tier-name">{{ t(tier.tierHrid) === tier.tierHrid ? t(tier.tierName) : t(tier.tierHrid) }}</span>
+            <span class="achievement-count">{{ achievementCheckedCount(tier) }}/{{ tier.details.length }}</span>
+            <button type="button" class="tool-btn is-ghost" @click="setTierAchievements(tier, true)">
+              {{ t("全选") }}
+            </button>
+            <button type="button" class="tool-btn is-ghost" @click="setTierAchievements(tier, false)">
+              {{ t("清空") }}
+            </button>
+          </div>
+          <div class="achievement-grid">
+            <label v-for="detail in tier.details" :key="detail.hrid" class="achievement-item">
+              <input
+                type="checkbox"
+                class="scroll-check"
+                :checked="isAchievementOn(detail.hrid)"
+                @change="toggleAchievement(detail.hrid)"
+              >
+              <span class="scroll-name">{{ t(detail.name) }}</span>
+            </label>
+          </div>
+        </div>
+        </template>
+      </div>
+    </section>
+
+    <section class="tool-card" :class="{ 'is-collapsed': collapsed.loadout }">
+      <div class="tool-card-head">
+        <h2 class="tool-card-title">
+          {{ t("配装与技能") }}
+          <HelpTip :text="t('#配装说明')" />
+          <button
+            type="button"
+            class="card-toggle"
+            :class="{ 'is-collapsed': collapsed.loadout }"
+            :aria-expanded="!collapsed.loadout"
+            :title="collapsed.loadout ? t('展开') : t('折叠')"
+            @click="toggleCard('loadout')"
+          />
+        </h2>
+        <button type="button" class="tool-btn is-ghost" @click="resetLoadout">
+          {{ t("恢复快照配置") }}
+        </button>
+      </div>
+
+      <div class="loadout-bar">
+        <label class="tool-field">
+          <span class="tool-label">{{ t("游戏内配装") }}</span>
+          <ToolSelect
+            :model-value="params.loadoutId"
+            :options="loadoutSelectOptions"
+            @update:model-value="setLoadoutId"
+          />
+        </label>
+      </div>
+
+      <p class="combat-note">
+        {{ t("应用配装会整体覆盖装备、食物、饮品、技能与触发器；下方可继续微调") }}
+      </p>
+
+      <div v-if="loadoutDraft" class="loadout-grid">
+        <div class="loadout-block">
+          <h3 class="stat-section-title">
+            {{ t("食物") }}
+          </h3>
+          <label v-for="index in 3" :key="`food-${index}`" class="tool-field">
+            <span class="tool-label">{{ t("食物 {0}", [index]) }}</span>
+            <ToolSelect
+              :model-value="loadoutDraft.food[index - 1]"
+              :options="loadoutFoodOptions"
+              @update:model-value="setLoadoutFood(index - 1, $event)"
+            />
+          </label>
+        </div>
+
+        <div class="loadout-block">
+          <h3 class="stat-section-title">
+            {{ t("饮品") }}
+          </h3>
+          <label v-for="index in 3" :key="`drink-${index}`" class="tool-field">
+            <span class="tool-label">{{ t("饮品 {0}", [index]) }}</span>
+            <ToolSelect
+              :model-value="loadoutDraft.drinks[index - 1]"
+              :options="loadoutDrinkOptions"
+              @update:model-value="setLoadoutDrink(index - 1, $event)"
+            />
+          </label>
+        </div>
+
+        <div class="loadout-block is-wide">
+          <h3 class="stat-section-title">
+            {{ t("技能") }}
+          </h3>
+          <div v-for="index in 5" :key="`ability-${index}`" class="loadout-ability-row">
+            <span class="loadout-slot-label">{{ t("技能槽 {0}", [index]) }}</span>
+            <ToolSelect
+              :model-value="loadoutDraft.abilities[index - 1]?.abilityHrid || ''"
+              :options="loadoutAbilityOptionsForSlot(index - 1)"
+              @update:model-value="setLoadoutAbility(index - 1, $event)"
+            />
+            <label class="tool-field loadout-level">
+              <span class="tool-label">{{ t("Lv") }}</span>
+              <input
+                class="tool-input is-sm"
+                type="number"
+                min="1"
+                max="400"
+                :value="loadoutDraft.abilities[index - 1]?.level || 1"
+                @change="setLoadoutAbilityLevel(index - 1, $event)"
+              >
+            </label>
+          </div>
+        </div>
+      </div>
+      <p v-else class="combat-note">
+        {{ t("无数据") }}
+      </p>
+    </section>
+
+    <section class="tool-card" :class="{ 'is-collapsed': collapsed.triggers }">
+      <div class="tool-card-head">
+        <h2 class="tool-card-title">
+          {{ t("触发器") }}
+          <HelpTip :text="t('#触发器说明')" />
+          <button
+            type="button"
+            class="card-toggle"
+            :class="{ 'is-collapsed': collapsed.triggers }"
+            :aria-expanded="!collapsed.triggers"
+            :title="collapsed.triggers ? t('展开') : t('折叠')"
+            @click="toggleCard('triggers')"
+          />
+        </h2>
+        <button type="button" class="tool-btn is-ghost" @click="clearTriggerOverrides">
+          {{ t("清除触发器覆盖") }}
+        </button>
+      </div>
+
+      <p v-if="triggerTargets.length === 0" class="combat-note">
+        {{ t("当前角色快照没有可编辑的触发目标") }}
+      </p>
+      <div v-else class="trigger-list">
+        <div v-for="target in triggerTargets" :key="target.hrid" class="trigger-target">
+          <div class="trigger-target-head">
+            <span class="trigger-kind">{{ triggerKindLabel(target.kind) }}</span>
+            <span class="trigger-name">{{ triggerTargetName(target) }}</span>
+            <span class="trigger-state" :class="`is-${triggerTargetState(target.hrid)}`">
+              {{ triggerStateLabel(target.hrid) }}
+            </span>
+            <span class="trigger-rule-count">{{ effectiveTriggerRules(target.hrid).length }}/{{ triggerMaxRules }}</span>
+            <button type="button" class="tool-btn is-ghost" @click="toggleTriggerTarget(target.hrid)">
+              {{ expandedTriggerTargets[target.hrid] ? t("收起") : t("编辑") }}
+            </button>
+          </div>
+
+          <div v-if="expandedTriggerTargets[target.hrid]" class="trigger-editor">
+            <p class="combat-note">
+              {{ t("每行都需选好依赖、条件与比较符；未填完的规则不会生效") }}
+            </p>
+            <div v-for="(rule, index) in effectiveTriggerRules(target.hrid)" :key="index" class="trigger-rule">
+              <span class="trigger-rule-index">{{ t("条件 {0}", [index + 1]) }}</span>
+              <label class="tool-field">
+                <span class="tool-label">{{ t("依赖") }}</span>
+                <ToolSelect
+                  :model-value="rule.dependencyHrid"
+                  :options="triggerDependencySelectOptions"
+                  @update:model-value="setTriggerDependency(target.hrid, index, $event)"
+                />
+              </label>
+              <label class="tool-field">
+                <span class="tool-label">{{ t("条件") }}</span>
+                <ToolSelect
+                  :model-value="rule.conditionHrid"
+                  :options="triggerConditionOptions(rule.dependencyHrid)"
+                  :disabled="!rule.dependencyHrid"
+                  @update:model-value="setTriggerCondition(target.hrid, index, $event)"
+                />
+              </label>
+              <label class="tool-field">
+                <span class="tool-label">{{ t("比较符") }}</span>
+                <ToolSelect
+                  :model-value="rule.comparatorHrid"
+                  :options="triggerComparatorOptions(rule.conditionHrid)"
+                  :disabled="!rule.conditionHrid"
+                  @update:model-value="setTriggerComparator(target.hrid, index, $event)"
+                />
+              </label>
+              <label class="tool-field">
+                <span class="tool-label">{{ t("数值") }}</span>
+                <input
+                  class="tool-input is-sm"
+                  type="number"
+                  step="any"
+                  :disabled="!triggerValueRequired(rule.comparatorHrid)"
+                  :value="rule.value"
+                  @input="setTriggerValue(target.hrid, index, $event)"
+                >
+              </label>
+              <button type="button" class="tool-btn is-ghost trigger-rule-remove" @click="removeTriggerRule(target.hrid, index)">
+                {{ t("删除") }}
+              </button>
+            </div>
+
+            <p v-if="effectiveTriggerRules(target.hrid).length === 0" class="combat-note">
+              {{ t("无触发") }}
+            </p>
+
+            <div class="trigger-actions">
+              <button
+                type="button"
+                class="tool-btn is-ghost"
+                :disabled="effectiveTriggerRules(target.hrid).length >= triggerMaxRules"
+                @click="addTriggerRule(target.hrid)"
+              >
+                {{ t("添加条件") }}
+              </button>
+              <button type="button" class="tool-btn is-ghost" @click="resetTriggerTarget(target.hrid)">
+                {{ t("恢复默认") }}
+              </button>
+              <button type="button" class="tool-btn is-ghost" @click="disableTriggerTarget(target.hrid)">
+                {{ t("无触发") }}
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="tool-card" :class="{ 'is-collapsed': collapsed.presets }">
+      <div class="tool-card-head">
+        <h2 class="tool-card-title">
+          {{ t("参数存档") }}
+          <HelpTip :text="t('#参数存档说明')" />
+          <button
+            type="button"
+            class="card-toggle"
+            :class="{ 'is-collapsed': collapsed.presets }"
+            :aria-expanded="!collapsed.presets"
+            :title="collapsed.presets ? t('展开') : t('折叠')"
+            @click="toggleCard('presets')"
+          />
+        </h2>
+      </div>
+
+      <div class="preset-bar">
+        <input v-model="presetName" class="tool-input" type="text" :placeholder="t('存档名称')">
+        <button type="button" class="tool-btn is-ghost" @click="savePreset">
+          {{ t("保存当前参数") }}
+        </button>
+        <button type="button" class="tool-btn is-ghost" @click="exportPresetFile">
+          {{ t("导出 JSON") }}
+        </button>
+        <button type="button" class="tool-btn is-ghost" @click="pickPresetFile">
+          {{ t("导入 JSON") }}
+        </button>
+        <input
+          ref="presetFileInput"
+          class="preset-file"
+          type="file"
+          accept="application/json,.json"
+          @change="onPresetFileChange"
+        >
+      </div>
+      <p v-if="presetMessage" class="combat-note">
+        {{ presetMessage }}
+      </p>
+
+      <p v-if="presets.length === 0" class="combat-note">
+        {{ t("暂无存档") }}
+      </p>
+      <div v-else class="preset-list">
+        <div v-for="preset in presets" :key="preset.id" class="preset-item">
+          <span class="preset-name">{{ preset.name }}</span>
+          <span class="preset-time">{{ presetTimeLabel(preset.savedAt) }}</span>
+          <button type="button" class="tool-btn is-ghost" @click="applyPreset(preset)">
+            {{ t("应用") }}
+          </button>
+          <button type="button" class="tool-btn is-ghost" @click="removePreset(preset.id)">
+            {{ t("删除") }}
+          </button>
+        </div>
+      </div>
+    </section>
+
     <section class="tool-card" :class="{ 'is-collapsed': collapsed.attributes }">
       <div class="tool-card-head">
         <h2 class="tool-card-title">
@@ -2476,6 +4130,105 @@ function errorText(code: string) {
   gap: clamp(16px, 2vw, 24px);
 }
 
+.batch-head-actions {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+}
+
+.batch-stats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 20px;
+  margin-bottom: 10px;
+  color: var(--text-3);
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  letter-spacing: 0.04em;
+}
+
+.batch-stats strong {
+  margin-left: 4px;
+  color: var(--text);
+  font-weight: 600;
+}
+
+.metric-list {
+  display: grid;
+  gap: 6px;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+}
+
+.metric-row {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  justify-content: space-between;
+  padding: 7px 12px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--text) 2%, transparent);
+}
+
+.metric-name {
+  overflow: hidden;
+  color: var(--text-2);
+  font-size: 12.5px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.metric-value {
+  color: var(--text);
+  font-family: var(--font-mono);
+  font-size: 12.5px;
+  font-variant-numeric: tabular-nums;
+}
+
+.metric-row.is-muted .metric-name {
+  color: var(--text-3);
+}
+
+.chart-grid {
+  display: grid;
+  gap: 14px;
+  grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+}
+
+.chart-block {
+  min-width: 0;
+}
+
+.chart-canvas {
+  display: block;
+  width: 100%;
+  height: 180px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--text) 2%, transparent);
+}
+
+.chart-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+  margin-top: 8px;
+  color: var(--text-2);
+  font-size: 11.5px;
+}
+
+.chart-legend-item {
+  display: inline-flex;
+  gap: 6px;
+  align-items: center;
+}
+
+.chart-legend-item i {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+}
+
 .result-tabs {
   display: inline-flex;
   flex-wrap: wrap;
@@ -2532,6 +4285,361 @@ function errorText(code: string) {
   margin-top: 14px;
   padding-top: 14px;
   border-top: 1px dashed var(--tool-border, #2a2f3a);
+}
+
+/* 卷轴细项与区域勾选：与迷宫附加区同一条分隔线风格 */
+.scroll-extra,
+.batch-zones {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: 14px;
+  padding-top: 14px;
+  border-top: 1px dashed var(--tool-border, #2a2f3a);
+}
+
+.scroll-extra-head {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.scroll-grid,
+.zone-grid {
+  display: grid;
+  gap: 8px;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+}
+
+.scroll-item,
+.zone-item {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  min-width: 0;
+  padding: 6px 10px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  cursor: pointer;
+}
+
+.scroll-check {
+  flex: none;
+  width: 14px;
+  height: 14px;
+  accent-color: var(--brass);
+  cursor: pointer;
+}
+
+.scroll-name {
+  overflow: hidden;
+  color: var(--text-2);
+  font-size: 12.5px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.scroll-qty {
+  width: 72px;
+  margin-left: auto;
+  text-align: right;
+}
+
+/* 公会神殿 / 房屋房间等级覆盖 */
+.booster-grid {
+  display: grid;
+  gap: 16px;
+  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+}
+
+.booster-block {
+  min-width: 0;
+}
+
+.booster-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-height: 320px;
+  overflow-y: auto;
+}
+
+.booster-item {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  justify-content: space-between;
+  padding: 5px 10px;
+  border: 1px solid transparent;
+  border-radius: 9px;
+  background: color-mix(in srgb, var(--text) 2%, transparent);
+}
+
+.booster-item.is-overridden {
+  border-color: color-mix(in srgb, var(--brass) 45%, transparent);
+  background: color-mix(in srgb, var(--brass) 8%, transparent);
+}
+
+.booster-input {
+  width: 64px;
+  margin-left: auto;
+  text-align: right;
+}
+
+.achievement-block {
+  margin-top: 16px;
+  padding-top: 14px;
+  border-top: 1px dashed var(--tool-border, #2a2f3a);
+}
+
+.achievement-tier + .achievement-tier {
+  margin-top: 12px;
+}
+
+.achievement-tier-head {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  margin-bottom: 8px;
+}
+
+.achievement-tier-name {
+  color: var(--text);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.achievement-count {
+  color: var(--text-3);
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+}
+
+.achievement-grid {
+  display: grid;
+  gap: 6px;
+  grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+}
+
+.achievement-item {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  min-width: 0;
+  padding: 5px 10px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  cursor: pointer;
+}
+
+.trigger-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.loadout-bar {
+  display: grid;
+  grid-template-columns: minmax(0, 320px);
+  gap: 12px;
+  margin-bottom: 10px;
+}
+
+.loadout-grid {
+  display: grid;
+  gap: 14px 18px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  margin-top: 10px;
+}
+
+.loadout-block {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+
+.loadout-block.is-wide {
+  grid-column: 1 / -1;
+}
+
+.loadout-ability-row {
+  display: grid;
+  grid-template-columns: 92px minmax(0, 1fr) 96px;
+  gap: 10px;
+  align-items: end;
+}
+
+.loadout-slot-label {
+  align-self: center;
+  color: var(--text-2);
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+.loadout-level {
+  min-width: 0;
+}
+
+.preset-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: center;
+  margin-bottom: 10px;
+}
+
+.preset-bar .tool-input {
+  flex: 1 1 200px;
+  min-width: 0;
+}
+
+.preset-file {
+  display: none;
+}
+
+.preset-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.preset-item {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: center;
+  padding: 6px 12px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+}
+
+.preset-name {
+  color: var(--text);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.preset-time {
+  flex: 1;
+  color: var(--text-3);
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+}
+
+@media (max-width: 900px) {
+  .loadout-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .loadout-ability-row {
+    grid-template-columns: minmax(0, 1fr) 96px;
+  }
+
+  .loadout-slot-label {
+    grid-column: 1 / -1;
+  }
+}
+
+.trigger-target {
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--text) 2%, transparent);
+}
+
+.trigger-target-head {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  padding: 8px 12px;
+}
+
+.trigger-kind {
+  padding: 1px 7px;
+  border: 1px solid color-mix(in srgb, var(--brass) 45%, transparent);
+  border-radius: 999px;
+  color: var(--brass);
+  font-size: 11px;
+  letter-spacing: 0.06em;
+  white-space: nowrap;
+}
+
+.trigger-name {
+  min-width: 0;
+  color: var(--text);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.trigger-state {
+  padding: 1px 8px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  color: var(--text-2);
+  font-size: 11px;
+  white-space: nowrap;
+}
+
+.trigger-state.is-custom {
+  border-color: color-mix(in srgb, var(--brass) 45%, transparent);
+  color: var(--brass);
+}
+
+.trigger-state.is-disabled {
+  opacity: 0.75;
+}
+
+.trigger-rule-count {
+  margin-left: auto;
+  color: var(--text-3);
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+}
+
+.trigger-editor {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 0 12px 12px;
+  border-top: 1px dashed var(--tool-border, #2a2f3a);
+}
+
+.trigger-rule {
+  display: grid;
+  gap: 8px 10px;
+  grid-template-columns: 72px repeat(3, minmax(0, 1fr)) 88px 58px;
+  align-items: end;
+  padding-top: 10px;
+}
+
+.trigger-rule-index {
+  align-self: center;
+  color: var(--text-3);
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+.trigger-rule-remove {
+  align-self: end;
+  justify-self: end;
+}
+
+.trigger-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+@media (max-width: 900px) {
+  .trigger-rule {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .trigger-rule-index {
+    grid-column: 1 / -1;
+  }
 }
 
 .labyrinth-block {
