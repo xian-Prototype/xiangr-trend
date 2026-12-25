@@ -14,6 +14,9 @@ const _itemDetailMapCache: Record<string, ItemDetail> = {}
 const _communityBuffTypeDetailMapCache: Record<string, CommunityBuffDetail> = {}
 
 let _processingProductMap: Record<string, string> = {}
+// 必须与其它模块级缓存一起在顶部声明：gameData 的 immediate watcher 在模块求值时就会用到它，
+// 声明放后面会因为暂时性死区抛 ReferenceError，导致整个应用无法挂载
+let _gatheringActionHridMap: Record<string, string> = {}
 let _priceCache = {} as Record<string, MarketItemPrice>
 let currentBuyStatus = useGameStoreOutside().buyStatus
 let currentSellStatus = useGameStoreOutside().sellStatus
@@ -23,6 +26,7 @@ watch(() => useGameStoreOutside().gameData, () => {
   _actionDetailMapCache = {}
   _priceCache = {}
   initProcessingProductMap()
+  initGatheringActionIndex()
 }, { immediate: true })
 watch(() => useGameStoreOutside().marketData, () => {
   console.log("raw marketData changed")
@@ -262,6 +266,66 @@ export function initProcessingProductMap() {
 
 export function getProcessingProduct(hrid: string) {
   return _processingProductMap[hrid]
+}
+
+/**
+ * 物品 → 采集动作：新版本里动作名和产物不再一一对应（远古原木来自远古奥秘树、
+ * 永恒牛奶来自永恒圣牛、空灵纤维来自空灵辐射花），靠字符串拼路径会找不到动作。
+ * 这里按掉落表反查：主掉落表优先、掉落率高的优先、主产物越少（动作越专一）的优先。
+ */
+export function initGatheringActionIndex() {
+  const result: Record<string, string> = {}
+  const actionDetailMap = game.gameData?.actionDetailMap
+  if (!actionDetailMap) {
+    _gatheringActionHridMap = result
+    return
+  }
+  const best: Record<string, { hrid: string, score: number }> = {}
+  Object.entries(actionDetailMap).forEach(([hrid, action]) => {
+    if (!String(action.function || "").includes("gathering")) {
+      return
+    }
+    const mainDrops = action.dropTable || []
+    const tiers: Array<{ weight: number, drops: DropTableItem[] }> = [
+      { weight: 2, drops: mainDrops },
+      { weight: 1, drops: action.essenceDropTable || [] },
+      { weight: 1, drops: action.rareDropTable || [] }
+    ]
+    for (const tier of tiers) {
+      for (const drop of tier.drops) {
+        if (!drop?.itemHrid) {
+          continue
+        }
+        const score = tier.weight * 1e6 + (drop.dropRate ?? 1) * 1e4 - mainDrops.length
+        const current = best[drop.itemHrid]
+        if (!current || score > current.score) {
+          best[drop.itemHrid] = { hrid, score }
+        }
+      }
+    }
+  })
+  Object.entries(best).forEach(([itemHrid, entry]) => {
+    result[itemHrid] = entry.hrid
+  })
+  _gatheringActionHridMap = result
+}
+
+export function getGatheringActionHridOf(itemHrid: string) {
+  return _gatheringActionHridMap[itemHrid]
+}
+
+/**
+ * 某个采集技能（伐木 / 挤奶 / 采摘）下的所有真实动作
+ * 新版本同一产物可能来自多个动作（远古奥秘树额外产远古原木），收益排行必须按动作分行
+ */
+export function getGatheringActionsOf(skill: string) {
+  const actionDetailMap = game.gameData?.actionDetailMap
+  if (!actionDetailMap) {
+    return []
+  }
+  return Object.values(actionDetailMap).filter(action =>
+    action.type === `/action_types/${skill}` && !!action.dropTable?.length
+  )
 }
 
 // #region enhancelate

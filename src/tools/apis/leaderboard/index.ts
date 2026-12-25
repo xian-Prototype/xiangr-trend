@@ -11,7 +11,7 @@ import { showCalcSuccessMessage } from "@/tools/utils/message"
 import { getTrans, translate } from "@/locales"
 import { type StorageCalculatorItem, useFavoriteStoreOutside } from "@/tools/stores/favorite"
 import { useGameStoreOutside } from "@/tools/stores/game"
-import { getGameDataApi } from "../game"
+import { getGameDataApi, getGatheringActionsOf } from "../game"
 import { handlePage, handlePush, handleSearch, handleSort } from "../utils"
 
 const t = translate
@@ -72,17 +72,24 @@ function calcProfit() {
       const c = new ManufactureCalculator({ hrid: item.hrid, project, action })
       handlePush(profitList, c)
     }
+  })
 
-    const gatherings: [string, Action][] = [
-      [getTrans("挤奶"), "milking"],
-      [getTrans("采摘"), "foraging"],
-      [getTrans("伐木"), "woodcutting"]
-    ]
-    for (const [project, action] of gatherings) {
-      const c = new GatherCalculator({ hrid: item.hrid, project, action })
+  // 采集类按真实动作分行：同一产物可能来自多个动作（奥秘树 / 远古奥秘树），收益并不相同
+  const gatherings: [string, Action][] = [
+    [getTrans("挤奶"), "milking"],
+    [getTrans("采摘"), "foraging"],
+    [getTrans("伐木"), "woodcutting"]
+  ]
+  for (const [project, action] of gatherings) {
+    for (const actionItem of getGatheringActionsOf(action)) {
+      // 掉率最高的主掉落作为图标 / id 基准
+      const primary = actionItem.dropTable!.reduce((left, right) =>
+        (right.dropRate ?? 1) > (left.dropRate ?? 1) ? right : left
+      )
+      const c = new GatherCalculator({ hrid: primary.itemHrid, project, action, actionHrid: actionItem.hrid })
       handlePush(profitList, c)
     }
-  })
+  }
   return profitList
 }
 

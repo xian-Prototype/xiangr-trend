@@ -39,7 +39,8 @@ export function handleSearch(profitList: Calculator[], params: any) {
   params.name && (profitList = profitList.filter((cal) => {
     // 物品名里可能含有 + ( ) 等正则元字符，必须转义，否则会抛异常导致整页无数据
     const nameRegex = new RegExp(params.name!.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "i")
-    return cal.result.name.match(nameRegex)
+    // 采集动作行按动作对象名展示，需要同时匹配其产物名
+    return (cal.result.searchName || cal.result.name).match(nameRegex)
   })
   )
 

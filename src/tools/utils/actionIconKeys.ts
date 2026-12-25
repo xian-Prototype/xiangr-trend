@@ -1,5 +1,6 @@
 /** 官方 actions_sprite 中带专属图标的动作 key（其余动作回退到产物图标） */
 export const ACTION_ICON_KEYS = new Set<string>([
+  "ancient_arcane_tree",
   "aqua_planet",
   "arcane_tree",
   "asteroid_belt",
@@ -13,6 +14,7 @@ export const ACTION_ICON_KEYS = new Set<string>([
   "cow",
   "crimson_cow",
   "enchanted_fortress",
+  "eternal_holy_cow",
   "farmland",
   "ginkgo_tree",
   "gobo_planet",

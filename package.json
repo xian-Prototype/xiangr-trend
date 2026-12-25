@@ -12,6 +12,7 @@
     "preview": "vite preview",
     "lint": "eslint . --fix",
     "sync:data": "node scripts/sync-data.mjs",
+    "sync:game-data": "node scripts/build-data-json.mjs",
     "sync:locales": "node scripts/sync-data.mjs --locales",
     "sync:sprites": "node scripts/sync-sprites.mjs"
   },

@@ -18,6 +18,7 @@ import { fileURLToPath } from "node:url"
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..")
 const DUMP_FILE = path.join(ROOT, "scripts/data/client-items.json")
+const FULL_DATA_FILE = path.join(ROOT, "scripts/data/client-data.json")
 const CATALOG_FILE = path.join(ROOT, "public/data/items.json")
 const LANG_DIR = path.join(ROOT, "src/locales/lang")
 const ORIGIN = "https://www.milkywayidle.com"
@@ -134,6 +135,26 @@ function readJson(file) {
 }
 
 function buildCatalog() {
+  // 优先用完整的游戏数据（dump-full-client-data.js 导出），它包含全部物品的等级与可交易标记
+  if (fs.existsSync(FULL_DATA_FILE)) {
+    const full = readJson(FULL_DATA_FILE)
+    const items = {}
+    let skipped = 0
+    for (const [hrid, detail] of Object.entries(full.itemDetailMap || {})) {
+      if (!detail?.isTradable || !detail?.name) {
+        skipped++
+        continue
+      }
+      items[hrid] = [detail.name, detail.itemLevel ?? 0]
+    }
+    const sorted = Object.fromEntries(Object.keys(items).sort().map(key => [key, items[key]]))
+    return {
+      version: full.gameVersion ?? null,
+      versionTimestamp: full.versionTimestamp ?? null,
+      items: sorted,
+      skipped
+    }
+  }
   if (!fs.existsSync(DUMP_FILE)) {
     console.warn(`缺少 ${path.relative(ROOT, DUMP_FILE)}`)
     console.warn("请先在已登录的游戏页面控制台运行 scripts/dump-client-data.js，把导出的文件放到该路径")

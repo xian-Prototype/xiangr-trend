@@ -25,7 +25,11 @@ export default defineConfig(({ mode }) => {
       port: 3333,
       strictPort: false,
       open: true,
-      cors: true
+      cors: true,
+      watch: {
+        // 导出的原始游戏数据体积大且写入时会被锁住，监听它会让 dev server 直接崩掉
+        ignored: ["**/scripts/data/**"]
+      }
     },
     // 生活技能路线计算跑在 Worker 里，需要在 Worker 内动态载入计算模块 → 用 ES 格式
     worker: {

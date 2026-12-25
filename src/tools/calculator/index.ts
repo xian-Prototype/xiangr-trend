@@ -10,6 +10,8 @@ export interface CalculatorConfig {
   hrid: string
   project?: string
   action?: Action
+  /** 采集类动作的真实动作 hrid：同一产物可能来自多个动作（奥秘树 / 远古奥秘树），行必须按动作区分 */
+  actionHrid?: string
   ingredientPriceConfigList?: IngredientPriceConfig[]
   productPriceConfigList?: ProductPriceConfig[]
   /** 催化剂 1普通 2主要催化剂 */
@@ -53,8 +55,25 @@ export default abstract class Calculator {
     return this._item
   }
 
-  get id(): `${string}-${string}-${Action}` {
-    return `${this.hrid}-${this.project}-${this.action}`
+  get id(): string {
+    // 同一产物的多个动作行必须各自唯一，否则收藏 / 排序会串行
+    const actionKey = this.config.actionHrid ? `-${this.config.actionHrid.split("/").pop()}` : ""
+    return `${this.hrid}-${this.project}-${this.action}${actionKey}`
+  }
+
+  /** 行的展示名称，采集动作行展示动作对象名（树 / 远古奥秘树…） */
+  get displayName(): string {
+    return getTrans(this.item.name)
+  }
+
+  /** 行的展示图标，采集动作行用官方动作图标 */
+  get iconHrid(): string {
+    return this.hrid
+  }
+
+  /** 搜索用文本，采集动作行需要把产物名一起纳入，便于按产物找到动作 */
+  get searchName(): string {
+    return this.displayName
   }
 
   _key?: string
@@ -289,7 +308,8 @@ export default abstract class Calculator {
 
     this.result = {
       hrid: this.item.hrid,
-      name: getTrans(this.item.name),
+      name: this.displayName,
+      searchName: this.searchName,
       project: this.project,
       successRate: this.successRate,
       costPH,

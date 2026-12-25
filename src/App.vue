@@ -19,6 +19,7 @@ import { readJSON, writeJSON } from "@/lib/storage"
 import { setTheme, themeMode } from "@/lib/theme"
 import { analyzePriceSeries } from "@/lib/spike"
 import ToolDrawer from "@/tools/components/ToolDrawer.vue"
+import ToolWipNotice from "@/tools/components/ToolWipNotice.vue"
 import ToastHost from "@/tools/components/ToastHost.vue"
 import { dataReady, dataStatus, retryDataSync } from "@/tools/boot"
 import { TOOL_PAGE_COMPONENTS } from "@/tools/pages"
@@ -529,6 +530,10 @@ const drawerOpen = ref(false)
 const isTrend = computed(() => isTrendRoute(toolRoute.value))
 const activeToolPage = computed(() => TOOL_PAGE_COMPONENTS[toolRoute.value])
 
+/** 仍在开发中的工具页：渲染内容后盖一层不可关闭的提示弹窗 */
+const WIP_ROUTES = new Set<string>(["dungeon", "combat", "skilling", "assets"])
+const wipRoute = computed(() => WIP_ROUTES.has(toolRoute.value))
+
 watch(toolRoute, (route) => {
   if (route !== "trend") {
     pickerOpen.value = false
@@ -905,6 +910,7 @@ watch(isTrend, (trend) => {
     <NoticeDialog :open="noticeOpen" @close="dismissNotice" @snooze="snoozeNotice" />
     <XmasScene :open="xmasOpen" @done="xmasOpen = false" />
     <ToolDrawer :open="drawerOpen" :current="toolRoute" @close="drawerOpen = false" />
+    <ToolWipNotice v-if="wipRoute" />
     <ToastHost />
   </div>
 </template>

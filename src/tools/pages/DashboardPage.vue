@@ -357,7 +357,7 @@ function isSorted(prop: string) {
                 </tr>
                 <tr v-for="(row, index) in leaderboardData" :key="`${row.id}-${row.catalystRank ?? 0}-${index}`">
                   <td class="sticky-col col-icon">
-                    <ToolItemIcon :hrid="row.hrid" :size="32" />
+                    <ToolItemIcon :hrid="row.iconHrid" :size="32" />
                   </td>
                   <td class="item-name-cell">{{ row.result.name }}</td>
                   <td class="col-icon">
@@ -529,7 +529,7 @@ function isSorted(prop: string) {
                 </tr>
                 <tr v-for="(row, index) in favoriteData" :key="`${row.id}-${row.catalystRank ?? 0}-${index}`">
                   <td class="sticky-col col-icon">
-                    <ToolItemIcon :hrid="row.hrid" :size="32" />
+                    <ToolItemIcon :hrid="row.iconHrid" :size="32" />
                   </td>
                   <td class="item-name-cell">{{ row.result.name }}</td>
                   <td class="col-icon">

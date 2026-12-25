@@ -152,8 +152,8 @@ export const useGameStore = defineStore("game", {
         throw new Error("Response not ok")
       }
       const newGameData = await response.json()
-      // 如果有缓存数据，则不更新gameData，防止国际化数据被覆；但缓存缺关键字段时必须覆盖
-      if (!this.gameData || !isCompleteGameData(this.gameData)) {
+      // 缓存缺关键字段、或游戏版本变了都要覆盖：否则老缓存会一直缺新增物品与配方
+      if (!this.gameData || !isCompleteGameData(this.gameData) || this.gameData.gameVersion !== newGameData.gameVersion) {
         this.gameData = newGameData
       }
       setGameData(newGameData)

@@ -1,5 +1,4 @@
 import type { CalculatorConfig } from "@/tools/calculator"
-import type { Action } from "@/tools/types/game"
 import { find } from "lodash-es"
 import { defineStore } from "pinia"
 import { pinia } from "@/tools/pinia"
@@ -38,7 +37,7 @@ export const useFavoriteStore = defineStore("favorite", {
 })
 const LIST_KEY = "manual-list"
 export interface StorageCalculatorItem extends CalculatorConfig {
-  id: `${string}-${string}-${Action}`
+  id: string
   className?: string
 }
 function loadList(): StorageCalculatorItem[] {

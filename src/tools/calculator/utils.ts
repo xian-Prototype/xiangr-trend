@@ -2,12 +2,14 @@ import type Calculator from "."
 import type { StorageCalculatorItem } from "@/tools/stores/favorite"
 import { CoinifyCalculator, DecomposeCalculator, TransmuteCalculator } from "./alchemy"
 import { EnhanceCalculator } from "./enhance"
+import { GatherCalculator } from "./gather"
 import { ManufactureCalculator } from "./manufacture"
 
 const CLASS_MAP: { [key: string]: any } = {
   DecomposeCalculator,
   TransmuteCalculator,
   ManufactureCalculator,
+  GatherCalculator,
   CoinifyCalculator,
   EnhanceCalculator
 }

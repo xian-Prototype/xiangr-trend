@@ -37,6 +37,9 @@ const bidVisible = computed(() => props.showBid !== false)
 /** 每个图表实例独立的裁剪区域，防止异常报价的线段画到坐标轴外 */
 const clipId = `chart-plot-${Math.random().toString(36).slice(2, 8)}`
 
+/** 坐标范围最多允许被异常报价拉宽到基础跨度的几倍，超过则把该报价留在图外 */
+const RANGE_OUTLIER_STRETCH = 4
+
 const wrap = ref<HTMLDivElement>()
 const width = ref(900)
 const height = ref(380)
@@ -110,10 +113,8 @@ const timeRange = computed(() => {
 
 const priceRange = computed(() => {
   // 用修正后的取值参与缩放，避免个别异常报价把真实波动压成一条直线
-  const prices = (askVisible.value ? askSamples.value : [])
-    .concat(bidVisible.value ? bidSamples.value : [])
-    .map(sample => sample.value)
-    .filter(value => value > 0)
+  const series = (askVisible.value ? askSamples.value : []).concat(bidVisible.value ? bidSamples.value : [])
+  const prices = series.map(sample => sample.value).filter(value => value > 0)
   const references = valuePoints.value.map(point => point.value)
   let values = [...prices, ...references]
   if (values.length === 0) {
@@ -123,9 +124,23 @@ const priceRange = computed(() => {
   if (values.length === 0) {
     return { min: 0, max: 1 }
   }
-  const min = Math.min(...values)
-  const max = Math.max(...values)
+  let min = Math.min(...values)
+  let max = Math.max(...values)
   const pad = (max - min) * 0.1 || max * 0.04 || 1
+  const span = Math.max(max - min, pad)
+  // 异常报价的原始价格只要没把正常波动压得过扁，就一并纳入坐标范围，直接画在图内；
+  // 极端报价（拉大跨度超过 4 倍）继续留在图外，避免整条曲线被压成直线
+  series
+    .filter(sample => sample.spike !== "" && sample.raw > 0)
+    .forEach((sample) => {
+      const low = Math.min(min, sample.raw)
+      const high = Math.max(max, sample.raw)
+      if (high - low > span * RANGE_OUTLIER_STRETCH) {
+        return
+      }
+      min = low
+      max = high
+    })
   return { min: Math.max(min - pad, 0), max: max + pad }
 })
 
