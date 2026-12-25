@@ -20,17 +20,56 @@ const WEAR_DWELL = 1900
 const VEIL_OUT = 1200
 let wearTimer: number | undefined
 
+/** 固定住语言：挂载后语言初始化若改变 lang 参数会让 iframe 重新导航、画面退回第一帧 */
+const frameLang = ref(currentLang.value)
+
 /** 带 preload 参数：公告一关就开始下载场景与音乐，真正开始时直接接管画面 */
 const frameSrc = computed(() =>
-  `${import.meta.env.BASE_URL}xmas/xmas-tree.html?preload=1&lang=${currentLang.value}`
+  `${import.meta.env.BASE_URL}xmas/xmas-tree.html?preload=1&lang=${frameLang.value}`
 )
 
 function close() {
+  stopHandshake()
   emit("done")
+}
+
+/**
+ * 开始信号采用「重复发送 + 回执」：
+ * iframe 尚未完成解析时注册的监听还不存在，单次 postMessage 会丢失，画面就会永远停在前置帧
+ */
+const RETRY_INTERVAL = 300
+const RETRY_LIMIT = 60
+let retryTimer: number | undefined
+let retryCount = 0
+
+function stopHandshake() {
+  window.clearInterval(retryTimer)
+  retryTimer = undefined
+  retryCount = 0
 }
 
 function notifyFrame() {
   frameRef.value?.contentWindow?.postMessage({ type: "xmas-start", muted: muted.value }, window.location.origin)
+}
+
+function startHandshake() {
+  stopHandshake()
+  notifyFrame()
+  retryTimer = window.setInterval(() => {
+    retryCount += 1
+    if (retryCount > RETRY_LIMIT) {
+      stopHandshake()
+      return
+    }
+    notifyFrame()
+  }, RETRY_INTERVAL)
+}
+
+function onFrameMessage(event: MessageEvent) {
+  if (event.origin !== window.location.origin) return
+  if ((event.data as { type?: string })?.type === "xmas-started") {
+    stopHandshake()
+  }
 }
 
 /** 开始播正片；withSound=false 时静音播放 */
@@ -38,7 +77,7 @@ function play(withSound: boolean) {
   window.clearTimeout(wearTimer)
   muted.value = !withSound
   phase.value = "play"
-  nextTick(notifyFrame)
+  nextTick(startHandshake)
 }
 
 /** 先给对方戴上耳机的提示，页面完整淡出后再开播 */
@@ -60,10 +99,13 @@ function onKeydown(event: KeyboardEvent) {
 
 watch(() => props.open, (open) => {
   window.clearTimeout(wearTimer)
+  stopHandshake()
   phase.value = "intro"
   wearVisible.value = false
   muted.value = false
   if (open) {
+    frameLang.value = currentLang.value
+    window.addEventListener("message", onFrameMessage)
     document.addEventListener("keydown", onKeydown)
     // 公告关闭时也会重置 overflow，放到下一拍再锁滚动，保证遮罩期间页面不动
     nextTick(() => {
@@ -71,12 +113,15 @@ watch(() => props.open, (open) => {
     })
     return
   }
+  window.removeEventListener("message", onFrameMessage)
   document.removeEventListener("keydown", onKeydown)
   document.body.style.overflow = ""
 })
 
 onBeforeUnmount(() => {
   window.clearTimeout(wearTimer)
+  stopHandshake()
+  window.removeEventListener("message", onFrameMessage)
   document.removeEventListener("keydown", onKeydown)
   document.body.style.overflow = ""
 })

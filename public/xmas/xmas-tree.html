@@ -2087,6 +2087,13 @@ window.ready = false;
     last = performance.now();
     requestAnimationFrame(loop);
     tryAudio(false);
+    /* 回执给父页面：父页面收到后就不再重发开始信号 */
+    try {
+      if (window.parent && window.parent !== window) {
+        window.parent.postMessage({ type: "xmas-started" }, location.origin);
+      }
+    }
+    catch (err) { }
     if (muted) return;
     document.addEventListener("pointerdown", onFirstGesture, true);
     document.addEventListener("keydown", onFirstGesture, true);
