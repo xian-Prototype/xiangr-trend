@@ -233,7 +233,6 @@ function isSorted(prop: string) {
       </div>
       <div class="tool-head-actions dash-head-actions">
         <GameInfo />
-        <DrinkPicker />
         <ActionConfig />
         <PriceStatusSelect @change="onPriceStatusChange" />
       </div>
@@ -290,6 +289,9 @@ function isSorted(prop: string) {
               <input v-model="ldSearchData.banEquipment" type="checkbox" @change="handleSearchLD">
               <span>{{ t("排除装备") }}</span>
             </label>
+          </div>
+          <div class="board-head-aside">
+            <DrinkPicker />
           </div>
         </div>
 
@@ -644,6 +646,14 @@ function isSorted(prop: string) {
   margin: 0;
   padding-bottom: 4px;
   white-space: nowrap;
+}
+
+/* 饮料按钮固定在利润排行栏右上角 */
+.board-head-aside {
+  display: flex;
+  align-items: center;
+  margin-left: auto;
+  padding-bottom: 4px;
 }
 
 .filters {
