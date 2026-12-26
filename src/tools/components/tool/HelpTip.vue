@@ -1,4 +1,6 @@
 <script lang="ts" setup>
+import { nextTick, ref } from "vue"
+
 defineProps<{ text: string }>()
 
 interface TipState {
@@ -8,23 +10,52 @@ interface TipState {
 }
 
 const tip = ref<TipState>()
+const popoverEl = ref<HTMLElement | null>(null)
 const isTouch = typeof window !== "undefined" && window.matchMedia("(hover: none)").matches
 
-function showTip(event: Event) {
+async function showTip(event: Event) {
   const el = event.currentTarget as HTMLElement | null
   if (!el) {
     return
   }
   const rect = el.getBoundingClientRect()
-  // 提示框最大宽度 240px，居中后左右各占 134px，做一次视口收敛
-  const half = 134
   const centerX = rect.left + rect.width / 2
-  const placement = rect.top < 80 ? "bottom" : "top"
+  // 先按触发元素位置给一个初始方向，渲染后再按提示框实际尺寸校正，避免长文案超出视口顶部/底部
+  const preferTop = rect.top >= 80
   tip.value = {
-    x: Math.min(Math.max(centerX, half), Math.max(half, window.innerWidth - half)),
-    y: placement === "top" ? rect.top - 8 : rect.bottom + 8,
-    placement
+    x: centerX,
+    y: preferTop ? rect.top - 8 : rect.bottom + 8,
+    placement: preferTop ? "top" : "bottom"
   }
+  await nextTick()
+  const current = tip.value
+  if (!current) {
+    return
+  }
+  const margin = 10
+  const height = popoverEl.value?.offsetHeight ?? 0
+  const width = popoverEl.value?.offsetWidth ?? 240
+  // 水平方向按实际宽度收进视口内
+  const half = width / 2 + 8
+  const x = Math.min(Math.max(centerX, half), Math.max(half, window.innerWidth - half))
+  const spaceTop = rect.top - margin
+  const spaceBottom = window.innerHeight - rect.bottom - margin
+  let placement = current.placement
+  if (placement === "top" && height > spaceTop && height <= spaceBottom) {
+    placement = "bottom"
+  } else if (placement === "bottom" && height > spaceBottom && height <= spaceTop) {
+    placement = "top"
+  }
+  if (placement === "top") {
+    const minY = height + margin
+    const maxY = window.innerHeight - margin
+    const y = Math.max(minY, Math.min(rect.top - 8, maxY))
+    tip.value = { x, y, placement: "top" }
+    return
+  }
+  const maxY = Math.max(margin, window.innerHeight - margin - height)
+  const y = Math.min(Math.max(rect.bottom + 8, margin), maxY)
+  tip.value = { x, y, placement: "bottom" }
 }
 
 function hideTip() {
@@ -71,6 +102,7 @@ function onClick(event: Event) {
   <Teleport to="body">
     <div
       v-if="tip"
+      ref="popoverEl"
       class="help-tip-popover"
       :style="{
         left: `${tip.x}px`,
