@@ -32,6 +32,7 @@ import {
   removePartySnapshot
 } from "@/lib/characterBridge"
 import ToolItemIcon from "@/tools/components/ToolItemIcon.vue"
+import ToolCombobox from "@/tools/components/tool/ToolCombobox.vue"
 import ToolSelect from "@/tools/components/tool/ToolSelect.vue"
 import HelpTip from "@/tools/components/tool/HelpTip.vue"
 import * as Format from "@/tools/utils/format"
@@ -73,6 +74,10 @@ interface CombatParams {
   combatLoadout: CombatLoadoutOverride | null
   /** 队友配装覆盖：键为队友槽位（playerId），值同 combatLoadout；缺省表示沿用该队友快照 */
   partyLoadouts: Record<string, CombatLoadoutOverride>
+  /** 装备槽覆盖：只记录改动过的槽位，未出现的槽位沿用快照与配装 */
+  equipmentOverrides: Record<string, { itemHrid: string, enhancementLevel: number }>
+  /** 等级覆盖：只记录改动过的技能等级，未出现的技能沿用快照 */
+  levelOverrides: Record<string, number>
   dropMode: CombatPriceMode
   consumableMode: CombatPriceMode
   taxMode: CombatTaxMode
@@ -105,6 +110,8 @@ const DEFAULT_PARAMS: CombatParams = {
   loadoutId: "",
   combatLoadout: null,
   partyLoadouts: {},
+  equipmentOverrides: {},
+  levelOverrides: {},
   dropMode: "bid",
   consumableMode: "ask",
   taxMode: "market",
@@ -136,6 +143,41 @@ function normalizePartyLoadouts(raw: unknown): Record<string, CombatLoadoutOverr
   return result
 }
 
+/** 装备槽覆盖归一化：强化等级钳到 0..20（与引擎倍率表 0-20 级同口径） */
+function normalizeEquipmentOverrides(raw: unknown): Record<string, { itemHrid: string, enhancementLevel: number }> {
+  const result: Record<string, { itemHrid: string, enhancementLevel: number }> = {}
+  if (!raw || typeof raw !== "object") {
+    return result
+  }
+  for (const [slot, value] of Object.entries(raw as Record<string, any>)) {
+    if (!slot || !value || typeof value !== "object") {
+      continue
+    }
+    const parsed = Math.floor(Number(value.enhancementLevel) || 0)
+    result[slot] = {
+      itemHrid: String(value.itemHrid || ""),
+      enhancementLevel: Number.isFinite(parsed) ? Math.min(20, Math.max(0, parsed)) : 0
+    }
+  }
+  return result
+}
+
+/** 等级覆盖归一化：技能等级钳到 1..400（与技能等级输入上限同口径） */
+function normalizeLevelOverrides(raw: unknown): Record<string, number> {
+  const result: Record<string, number> = {}
+  if (!raw || typeof raw !== "object") {
+    return result
+  }
+  for (const [key, value] of Object.entries(raw as Record<string, any>)) {
+    const parsed = Math.floor(Number(value))
+    if (!key || !Number.isFinite(parsed)) {
+      continue
+    }
+    result[key] = Math.min(400, Math.max(1, parsed))
+  }
+  return result
+}
+
 /** 旧存档 / 导入存档缺新键时补默认值，并归一化嵌套结构 */
 function normalizeCombatParams(raw: Partial<CombatParams> | null | undefined): CombatParams {
   const source = raw && typeof raw === "object" ? raw : {}
@@ -155,6 +197,8 @@ function normalizeCombatParams(raw: Partial<CombatParams> | null | undefined): C
   next.triggerOverrides = { ...(next.triggerOverrides || {}) }
   next.loadoutId = typeof next.loadoutId === "string" ? next.loadoutId : ""
   next.partyLoadouts = normalizePartyLoadouts(next.partyLoadouts)
+  next.equipmentOverrides = normalizeEquipmentOverrides(next.equipmentOverrides)
+  next.levelOverrides = normalizeLevelOverrides(next.levelOverrides)
   const rawLoadout = next.combatLoadout
   next.combatLoadout = rawLoadout && typeof rawLoadout === "object"
     ? {
@@ -855,11 +899,118 @@ const TRIGGER_KIND_LABELS: Record<"ability" | "food" | "drink", string> = {
 
 const triggerMaxRules = computed(() => Number(triggerMapper.value?.MAX_TRIGGER_COUNT) || 4)
 
+/** 装备槽位目录（与引擎 playerConfig 同口径；运行时模块加载前先用静态默认值） */
+const EQUIPMENT_SLOTS_DEFAULT = [
+  "head",
+  "body",
+  "legs",
+  "feet",
+  "hands",
+  "weapon",
+  "off_hand",
+  "pouch",
+  "neck",
+  "earrings",
+  "ring",
+  "back",
+  "charm",
+  "belt"
+]
+/** 战斗等级技能键（与引擎 playerConfig 同口径） */
+const LEVEL_KEYS_DEFAULT = ["stamina", "intelligence", "attack", "melee", "defense", "ranged", "magic"]
+const equipmentSlots = shallowRef<string[]>(EQUIPMENT_SLOTS_DEFAULT)
+const levelKeys = shallowRef<string[]>(LEVEL_KEYS_DEFAULT)
+
+/** 槽位标签（官方装备类型名缺失时回退英文名由 t() 兜底） */
+const EQUIPMENT_SLOT_LABELS: Record<string, string> = {
+  head: "头部",
+  body: "身体",
+  legs: "腿部",
+  feet: "脚部",
+  hands: "手部",
+  weapon: "主手",
+  off_hand: "副手",
+  pouch: "袋子",
+  neck: "项链",
+  earrings: "耳环",
+  ring: "戒指",
+  back: "背部",
+  charm: "护符",
+  belt: "腰带"
+}
+
+/** 装备类型 → 槽位（weapon 槽合并主手与双手武器，与参考实现 equipmentBySlot 投影同口径） */
+const EQUIPMENT_TYPE_SLOTS: Record<string, string> = {
+  "/equipment_types/head": "head",
+  "/equipment_types/body": "body",
+  "/equipment_types/legs": "legs",
+  "/equipment_types/feet": "feet",
+  "/equipment_types/hands": "hands",
+  "/equipment_types/main_hand": "weapon",
+  "/equipment_types/two_hand": "weapon",
+  "/equipment_types/off_hand": "off_hand",
+  "/equipment_types/pouch": "pouch",
+  "/equipment_types/neck": "neck",
+  "/equipment_types/earrings": "earrings",
+  "/equipment_types/ring": "ring",
+  "/equipment_types/back": "back",
+  "/equipment_types/charm": "charm",
+  "/equipment_types/belt": "belt"
+}
+
+const LEVEL_LABEL_KEYS: Record<string, string> = {
+  stamina: "体力",
+  intelligence: "智力",
+  attack: "攻击",
+  melee: "近战",
+  defense: "防御",
+  ranged: "远程",
+  magic: "魔法"
+}
+
+function equipmentSlotLabel(slot: string) {
+  return t(EQUIPMENT_SLOT_LABELS[slot] || slot)
+}
+
+function levelLabel(key: string) {
+  return t(LEVEL_LABEL_KEYS[key] || key)
+}
+
+/** 各装备槽可选物品：按装备类型现造目录（含「无」选项），选中项不在目录里时保留显示 */
+const equipmentOptionsBySlot = computed<Record<string, Array<{ value: string, label: string }>>>(() => {
+  const itemDetailMap = ((gameStore.gameData as Record<string, any> | null)?.itemDetailMap || {}) as Record<string, any>
+  const buckets: Record<string, Array<{ value: string, label: string, name: string, level: number }>> = {}
+  for (const slot of equipmentSlots.value) {
+    buckets[slot] = []
+  }
+  for (const [hrid, detail] of Object.entries(itemDetailMap)) {
+    const slot = EQUIPMENT_TYPE_SLOTS[String(detail?.equipmentDetail?.type || "")]
+    if (!slot || !buckets[slot]) {
+      continue
+    }
+    const name = t(String(detail?.name || hrid))
+    const level = Number(detail?.itemLevel) || 0
+    buckets[slot].push({ value: hrid, label: `${name} · Lv${level}`, name, level })
+  }
+  const result: Record<string, Array<{ value: string, label: string }>> = {}
+  for (const slot of equipmentSlots.value) {
+    const list = buckets[slot]
+      .sort((left, right) => left.level - right.level || left.name.localeCompare(right.name))
+      .map(item => ({ value: item.value, label: item.label }))
+    result[slot] = [{ value: "", label: t("无") }, ...list]
+  }
+  return result
+})
+
+/** 未叠加装备/等级覆盖的玩家配置（快照 → 配装 → 槽位微调），作为覆盖前的基准值 */
+const baseEquipment = shallowRef<Record<string, { itemHrid: string, enhancementLevel: number }>>({})
+const baseLevels = shallowRef<Record<string, number>>({})
+
 /**
- * 当前「生效玩家配置」：快照归一 → 套用选中配装 → 套用手动槽位微调。
- * 与 Worker 的 applyLoadoutOverrides 同口径（共用 loadoutApplier），页面展示与模拟结果一致。
+ * 导入快照并套用选中配装与槽位微调（尚未叠加装备/等级覆盖）。
+ * 与 Worker 的 applyLoadoutOverrides 同口径（共用 loadoutApplier）。
  */
-function computeEffectivePlayer(): Record<string, any> | null {
+function computeBasePlayer(): Record<string, any> | null {
   const importer = combatImporter.value
   if (!importer || !snapshot.value) {
     return null
@@ -886,16 +1037,330 @@ function computeEffectivePlayer(): Record<string, any> | null {
   return player
 }
 
+/** 叠加页面手动改动的装备槽与等级（与 Worker 的 applyBuildOverrides 同口径） */
+function applyBuildOverrides(player: Record<string, any>): Record<string, any> {
+  const allowedSlots = new Set(equipmentSlots.value)
+  const equipment = { ...(player.equipment || {}) }
+  for (const [slot, entry] of Object.entries(params.value.equipmentOverrides || {})) {
+    if (!entry || (allowedSlots.size > 0 && !allowedSlots.has(slot))) {
+      continue
+    }
+    const parsed = Math.floor(Number(entry.enhancementLevel) || 0)
+    equipment[slot] = {
+      ...(equipment[slot] || {}),
+      itemHrid: String(entry.itemHrid || ""),
+      enhancementLevel: Number.isFinite(parsed) ? Math.min(20, Math.max(0, parsed)) : 0
+    }
+  }
+  player.equipment = equipment
+  const allowedLevels = new Set(levelKeys.value)
+  const levels = { ...(player.levels || {}) }
+  for (const [key, value] of Object.entries(params.value.levelOverrides || {})) {
+    if (allowedLevels.size > 0 && !allowedLevels.has(key)) {
+      continue
+    }
+    const parsed = Math.floor(Number(value))
+    if (!Number.isFinite(parsed)) {
+      continue
+    }
+    levels[key] = Math.min(400, Math.max(1, parsed))
+  }
+  player.levels = levels
+  return player
+}
+
+/** 从玩家配置里摘出装备基准（只保留装备槽的 itemHrid 与强化等级） */
+function extractBaseEquipment(player: Record<string, any>) {
+  const result: Record<string, { itemHrid: string, enhancementLevel: number }> = {}
+  for (const slot of equipmentSlots.value) {
+    const entry = player.equipment?.[slot] || {}
+    const parsed = Math.floor(Number(entry.enhancementLevel) || 0)
+    result[slot] = {
+      itemHrid: String(entry.itemHrid || ""),
+      enhancementLevel: Number.isFinite(parsed) ? Math.min(20, Math.max(0, parsed)) : 0
+    }
+  }
+  return result
+}
+
+/** 从玩家配置里摘出等级基准（钳到 1..400） */
+function extractBaseLevels(player: Record<string, any>) {
+  const result: Record<string, number> = {}
+  for (const key of levelKeys.value) {
+    const parsed = Math.floor(Number(player.levels?.[key]))
+    result[key] = Number.isFinite(parsed) ? Math.min(400, Math.max(1, parsed)) : 1
+  }
+  return result
+}
+
+/** 生效装备：基准装备叠加改动过的槽位 */
+const effectiveEquipment = computed<Record<string, { itemHrid: string, enhancementLevel: number }>>(() => {
+  const result: Record<string, { itemHrid: string, enhancementLevel: number }> = {}
+  for (const slot of equipmentSlots.value) {
+    const override = params.value.equipmentOverrides?.[slot]
+    if (override) {
+      const parsed = Math.floor(Number(override.enhancementLevel) || 0)
+      result[slot] = {
+        itemHrid: String(override.itemHrid || ""),
+        enhancementLevel: Number.isFinite(parsed) ? Math.min(20, Math.max(0, parsed)) : 0
+      }
+      continue
+    }
+    const fallback = baseEquipment.value[slot] || { itemHrid: "", enhancementLevel: 0 }
+    result[slot] = { itemHrid: fallback.itemHrid, enhancementLevel: fallback.enhancementLevel }
+  }
+  return result
+})
+
+/** 生效等级：基准等级叠加改动过的技能 */
+const effectiveLevels = computed<Record<string, number>>(() => {
+  const result: Record<string, number> = {}
+  for (const key of levelKeys.value) {
+    const override = params.value.levelOverrides?.[key]
+    if (override != null) {
+      const parsed = Math.floor(Number(override))
+      result[key] = Number.isFinite(parsed) ? Math.min(400, Math.max(1, parsed)) : 1
+      continue
+    }
+    result[key] = Math.max(1, Math.floor(Number(baseLevels.value[key]) || 1))
+  }
+  return result
+})
+
+function isEquipmentOverridden(slot: string) {
+  return Boolean(params.value.equipmentOverrides?.[slot])
+}
+
+function isLevelOverridden(key: string) {
+  return Object.prototype.hasOwnProperty.call(params.value.levelOverrides || {}, key)
+}
+
+/** 选择装备槽物品：记录该槽覆盖（空值表示卸下），强化等级沿用当前生效值 */
+function setEquipmentItem(slot: string, value: string) {
+  const current = effectiveEquipment.value[slot] || { itemHrid: "", enhancementLevel: 0 }
+  params.value.equipmentOverrides = {
+    ...(params.value.equipmentOverrides || {}),
+    [slot]: { itemHrid: String(value || ""), enhancementLevel: current.enhancementLevel }
+  }
+  schedulePreview()
+}
+
+function setEquipmentEnhancement(slot: string, event: Event) {
+  const input = event.target as HTMLInputElement
+  const parsed = Math.floor(Number(input.value))
+  const enhancementLevel = Number.isFinite(parsed) ? Math.min(20, Math.max(0, parsed)) : 0
+  input.value = String(enhancementLevel)
+  const current = effectiveEquipment.value[slot] || { itemHrid: "", enhancementLevel: 0 }
+  params.value.equipmentOverrides = {
+    ...(params.value.equipmentOverrides || {}),
+    [slot]: { itemHrid: current.itemHrid, enhancementLevel }
+  }
+  schedulePreview()
+}
+
+function resetEquipmentOverrides() {
+  params.value.equipmentOverrides = {}
+  schedulePreview()
+}
+
+/** 修改技能等级：留空即清除覆盖并回填快照等级，输入值钳到 1..400 */
+function setLevel(key: string, event: Event) {
+  const input = event.target as HTMLInputElement
+  const raw = input.value.trim()
+  const next = { ...(params.value.levelOverrides || {}) }
+  if (raw === "") {
+    delete next[key]
+    params.value.levelOverrides = next
+    input.value = String(effectiveLevels.value[key] ?? 1)
+  } else {
+    const parsed = Math.min(400, Math.max(1, Math.floor(Number(raw)) || 1))
+    next[key] = parsed
+    params.value.levelOverrides = next
+    input.value = String(parsed)
+  }
+  schedulePreview()
+}
+
+function resetLevelOverrides() {
+  params.value.levelOverrides = {}
+  schedulePreview()
+}
+
+const hasEquipmentOverrides = computed(() => Object.keys(params.value.equipmentOverrides || {}).length > 0)
+const hasLevelOverrides = computed(() => Object.keys(params.value.levelOverrides || {}).length > 0)
+
+/** 战斗等级：与引擎 calcCombatLevel 同公式（7 项技能中的 5 项战斗向加和） */
+const combatLevel = computed(() => {
+  const levels = effectiveLevels.value
+  const stamina = Number(levels.stamina ?? 1)
+  const intelligence = Number(levels.intelligence ?? 1)
+  const attack = Number(levels.attack ?? 1)
+  const defense = Number(levels.defense ?? 1)
+  const melee = Number(levels.melee ?? 1)
+  const ranged = Number(levels.ranged ?? 1)
+  const magic = Number(levels.magic ?? 1)
+  const maxOffense = Math.max(melee, ranged, magic)
+  return 0.1 * (stamina + intelligence + attack + defense + maxOffense) + 0.5 * Math.max(attack, defense, maxOffense)
+})
+
+const combatLevelLabel = computed(() => {
+  const level = Number(combatLevel.value)
+  return Number.isFinite(level) ? level.toFixed(1) : "-"
+})
+
+/** 主角本次单目标结果的逐技能 XP/H（升级耗时估算用；无结果时为 null） */
+const mainResultRow = computed(() => {
+  const rows = outcome.value?.summaryRows || []
+  return rows.find(row => row.playerHrid === "player1") || null
+})
+
+const levelExperienceTable = computed<number[]>(() => {
+  const table = (gameStore.gameData as Record<string, any> | null)?.levelExperienceTable
+  return Array.isArray(table) ? table.map((value: any) => Number(value) || 0) : []
+})
+
+function skillLevelExperience(level: number) {
+  const table = levelExperienceTable.value
+  if (level < 1 || level >= table.length) {
+    return null
+  }
+  const value = Number(table[level])
+  return Number.isFinite(value) ? value : null
+}
+
+function formatEtaDuration(hours: number) {
+  const totalMinutes = Math.max(1, Math.ceil(hours * 60))
+  const years = Math.floor(totalMinutes / (60 * 24 * 365))
+  const days = Math.floor((totalMinutes % (60 * 24 * 365)) / (60 * 24))
+  const hoursPart = Math.floor((totalMinutes % (60 * 24)) / 60)
+  const minutes = totalMinutes % 60
+  const parts: string[] = []
+  if (years > 0) {
+    parts.push(`${years}${t("年")}`)
+  }
+  if (days > 0) {
+    parts.push(`${days}${t("天")}`)
+  }
+  if (hoursPart > 0) {
+    parts.push(`${hoursPart}${t("时")}`)
+  }
+  parts.push(`${minutes}${t("分")}`)
+  return parts.join(" ")
+}
+
+function formatEtaCompletionTime(hours: number) {
+  const completionDate = new Date(Date.now() + hours * 60 * 60 * 1000)
+  const now = new Date()
+  return completionDate.toLocaleString(undefined, {
+    year: completionDate.getFullYear() === now.getFullYear() ? undefined : "numeric",
+    month: "2-digit",
+    day: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+    hour12: false
+  })
+}
+
+interface LevelEtaCard {
+  skillKey: string
+  title: string
+  tone: "success" | "primary" | "muted"
+  details: { totalExperience: string, requiredExperience: string, requiredTime: string, completionTime: string } | null
+  message: string
+}
+
+/** 等级提升耗时卡：目标等级高于快照等级时，按本次单目标结果的 XP/H 估算所需经验与时间 */
+const levelEtaCards = computed<LevelEtaCard[]>(() => {
+  const cards: LevelEtaCard[] = []
+  const base = baseLevels.value
+  const baseXp = (snapshot.value?.skillExperience || {}) as Record<string, unknown>
+  const current = effectiveLevels.value
+  const resultRow = mainResultRow.value as Record<string, any> | null
+  for (const skillKey of levelKeys.value) {
+    const baseLevel = Math.max(1, Math.floor(Number(base[skillKey]) || 1))
+    const targetLevel = Math.max(1, Math.floor(Number(current[skillKey]) || baseLevel))
+    if (targetLevel <= baseLevel) {
+      continue
+    }
+    const title = `${levelLabel(skillKey)} → Lv.${targetLevel}`
+    const levelStartExperience = skillLevelExperience(baseLevel)
+    const targetExperience = skillLevelExperience(targetLevel)
+    if (!Number.isFinite(levelStartExperience) || !Number.isFinite(targetExperience)) {
+      cards.push({
+        skillKey,
+        title,
+        tone: "primary",
+        details: null,
+        message: t("目标等级超出当前经验表范围。")
+      })
+      continue
+    }
+    const rawExperience = Number(baseXp?.[skillKey])
+    if (baseXp?.[skillKey] == null || baseXp?.[skillKey] === "" || !Number.isFinite(rawExperience)) {
+      cards.push({
+        skillKey,
+        title,
+        tone: "primary",
+        details: null,
+        message: t("当前导入数据缺少该等级的经验进度。")
+      })
+      continue
+    }
+    const xpPerHour = Number(resultRow?.[`${skillKey}XpPerHour`])
+    if (!resultRow || !Number.isFinite(xpPerHour)) {
+      cards.push({
+        skillKey,
+        title,
+        tone: "muted",
+        details: null,
+        message: t("先运行单目标模拟以显示升级时间。")
+      })
+      continue
+    }
+    if (xpPerHour <= 0) {
+      cards.push({
+        skillKey,
+        title,
+        tone: "primary",
+        details: null,
+        message: t("当前模拟中该技能经验为 0，无法估算升级时间。")
+      })
+      continue
+    }
+    const effectiveCurrentExperience = Math.max(levelStartExperience!, Math.min(rawExperience, targetExperience!))
+    const xpNeeded = Math.max(0, targetExperience! - effectiveCurrentExperience)
+    const hoursNeeded = xpNeeded / xpPerHour
+    cards.push({
+      skillKey,
+      title,
+      tone: "success",
+      details: {
+        totalExperience: `${Format.number(effectiveCurrentExperience, 0)} / ${Format.number(targetExperience!, 0)}`,
+        requiredExperience: Format.number(xpNeeded, 0),
+        requiredTime: formatEtaDuration(hoursNeeded),
+        completionTime: formatEtaCompletionTime(hoursNeeded)
+      },
+      message: ""
+    })
+  }
+  return cards
+})
+
 /** 重建配装下拉、槽位草稿与触发目标（快照/配装变化后调用） */
 function rebuildCombatPlayer() {
-  const player = computeEffectivePlayer()
-  if (!player) {
+  const basePlayer = computeBasePlayer()
+  if (!basePlayer) {
     loadoutOptions.value = []
     loadoutDraft.value = null
     triggerTargets.value = []
     triggerSnapshotMap.value = {}
+    baseEquipment.value = {}
+    baseLevels.value = {}
     return
   }
+  baseEquipment.value = extractBaseEquipment(basePlayer)
+  baseLevels.value = extractBaseLevels(basePlayer)
+  const player = applyBuildOverrides(basePlayer)
 
   const applier = loadoutApplier.value
   const allLoadouts = (Array.isArray(player.loadouts) ? player.loadouts : [])
@@ -1186,11 +1651,12 @@ const loadoutSelectOptions = computed(() => [
   ...loadoutOptions.value
 ])
 
-/** 切换游戏内配装：整体覆盖装备/食物/饮品/技能/触发器，旧触发覆盖随之失效 */
+/** 切换游戏内配装：整体覆盖装备/食物/饮品/技能/触发器，旧触发覆盖与装备槽覆盖随之失效 */
 function setLoadoutId(value: string) {
   params.value.loadoutId = value
   params.value.combatLoadout = null
   params.value.triggerOverrides = {}
+  params.value.equipmentOverrides = {}
   rebuildCombatPlayer()
   schedulePreview()
 }
@@ -1199,6 +1665,7 @@ function resetLoadout() {
   params.value.loadoutId = ""
   params.value.combatLoadout = null
   params.value.triggerOverrides = {}
+  params.value.equipmentOverrides = {}
   rebuildCombatPlayer()
   schedulePreview()
 }
@@ -1563,6 +2030,8 @@ function buildPreviewOptions() {
     combatScrollsEnabled: Boolean(params.value.combatScrollsEnabled),
     loadoutId: params.value.loadoutId,
     combatLoadout: params.value.combatLoadout,
+    equipmentOverrides: { ...(params.value.equipmentOverrides || {}) },
+    levelOverrides: { ...(params.value.levelOverrides || {}) },
     snapshot: snapshot.value,
     extra: {
       mooPass: Boolean(params.value.mooPass),
@@ -1626,7 +2095,9 @@ watch(
     () => params.value.mooPass,
     () => params.value.combatScrollsEnabled,
     () => params.value.loadoutId,
-    () => params.value.combatLoadout
+    () => params.value.combatLoadout,
+    () => params.value.equipmentOverrides,
+    () => params.value.levelOverrides
   ],
   schedulePreview,
   { deep: true }
@@ -1664,6 +2135,15 @@ onMounted(async () => {
     triggerMapper.value = triggerRuntime.triggerMapper
     combatImporter.value = triggerRuntime.importExport
     loadoutApplier.value = triggerRuntime.loadoutApplier
+    // 装备槽与技能键目录以引擎侧 playerConfig 为准
+    const slotKeys = (triggerRuntime.playerConfig?.EQUIPMENT_SLOT_KEYS || []) as string[]
+    if (slotKeys.length > 0) {
+      equipmentSlots.value = [...slotKeys]
+    }
+    const keys = (triggerRuntime.playerConfig?.LEVEL_KEYS || []) as string[]
+    if (keys.length > 0) {
+      levelKeys.value = [...keys]
+    }
     rebuildCombatPlayer()
     zones.value = runtime.zones.map(zone => ({
       hrid: String(zone.hrid || ""),
@@ -2375,6 +2855,8 @@ async function startBatch() {
       triggerOverrides: { ...(params.value.triggerOverrides || {}) },
       loadoutId: params.value.loadoutId,
       combatLoadout: params.value.combatLoadout,
+      equipmentOverrides: { ...(params.value.equipmentOverrides || {}) },
+      levelOverrides: { ...(params.value.levelOverrides || {}) },
       simulationMinutes: Math.min(1440, Math.max(1, Math.floor(Number(params.value.simulationMinutes) || 60))),
       seed: Number.isFinite(seedValue) && seedValue > 0 ? Math.floor(seedValue) : undefined,
       onProgress: (done, total, newRows) => {
@@ -2445,6 +2927,8 @@ async function start() {
       triggerOverrides: { ...(params.value.triggerOverrides || {}) },
       loadoutId: params.value.loadoutId,
       combatLoadout: params.value.combatLoadout,
+      equipmentOverrides: { ...(params.value.equipmentOverrides || {}) },
+      levelOverrides: { ...(params.value.levelOverrides || {}) },
       snapshot: snapshot.value,
       partySnapshots: partySnapshots.value,
       partyLoadouts: partyLoadouts.value,
@@ -4044,6 +4528,128 @@ function errorText(code: string) {
       </div>
     </section>
 
+    <section class="tool-card" :class="{ 'is-collapsed': collapsed.levels }">
+      <div class="tool-card-head">
+        <h2 class="tool-card-title">
+          {{ t("等级") }}
+          <HelpTip :text="t('#等级说明')" />
+          <button
+            type="button"
+            class="card-toggle"
+            :class="{ 'is-collapsed': collapsed.levels }"
+            :aria-expanded="!collapsed.levels"
+            :title="collapsed.levels ? t('展开') : t('折叠')"
+            @click="toggleCard('levels')"
+          />
+        </h2>
+        <button type="button" class="tool-btn is-ghost" :disabled="!hasLevelOverrides" @click="resetLevelOverrides">
+          {{ t("重置覆盖") }}
+        </button>
+      </div>
+
+      <div class="level-grid">
+        <label class="tool-field level-combat">
+          <span class="tool-label">{{ t("战斗等级") }}</span>
+          <input class="tool-input is-num" type="text" readonly :value="combatLevelLabel">
+        </label>
+        <label
+          v-for="key in levelKeys"
+          :key="key"
+          class="tool-field"
+          :class="{ 'is-overridden': isLevelOverridden(key) }"
+        >
+          <span class="tool-label">{{ levelLabel(key) }}</span>
+          <input
+            class="tool-input is-num"
+            type="number"
+            min="1"
+            max="400"
+            :value="effectiveLevels[key]"
+            :aria-label="levelLabel(key)"
+            @change="setLevel(key, $event)"
+          >
+        </label>
+      </div>
+
+      <div v-if="levelEtaCards.length > 0" class="level-eta-grid">
+        <article
+          v-for="card in levelEtaCards"
+          :key="card.skillKey"
+          class="level-eta-card"
+          :class="`is-${card.tone}`"
+        >
+          <h3 class="level-eta-title">
+            {{ card.title }}
+          </h3>
+          <div v-if="card.details" class="level-eta-details">
+            <span>{{ t("总经验") }}</span>
+            <strong>{{ card.details.totalExperience }}</strong>
+            <span>{{ t("所需经验") }}</span>
+            <strong>{{ card.details.requiredExperience }}</strong>
+            <span>{{ t("所需时间") }}</span>
+            <strong>{{ card.details.requiredTime }}</strong>
+            <span>{{ t("完成时间") }}</span>
+            <strong>{{ card.details.completionTime }}</strong>
+          </div>
+          <p v-else class="level-eta-message">
+            {{ card.message }}
+          </p>
+        </article>
+      </div>
+    </section>
+
+    <section class="tool-card" :class="{ 'is-collapsed': collapsed.equipment }">
+      <div class="tool-card-head">
+        <h2 class="tool-card-title">
+          {{ t("装备") }}
+          <HelpTip :text="t('#装备说明')" />
+          <button
+            type="button"
+            class="card-toggle"
+            :class="{ 'is-collapsed': collapsed.equipment }"
+            :aria-expanded="!collapsed.equipment"
+            :title="collapsed.equipment ? t('展开') : t('折叠')"
+            @click="toggleCard('equipment')"
+          />
+        </h2>
+        <button type="button" class="tool-btn is-ghost" :disabled="!hasEquipmentOverrides" @click="resetEquipmentOverrides">
+          {{ t("重置覆盖") }}
+        </button>
+      </div>
+
+      <div class="equipment-grid">
+        <div
+          v-for="slot in equipmentSlots"
+          :key="slot"
+          class="equipment-slot"
+          :class="{ 'is-overridden': isEquipmentOverridden(slot) }"
+        >
+          <span class="tool-label">{{ equipmentSlotLabel(slot) }}</span>
+          <div class="equipment-row">
+            <ToolCombobox
+              :model-value="effectiveEquipment[slot]?.itemHrid || ''"
+              :options="equipmentOptionsBySlot[slot] || []"
+              :placeholder="t('搜索装备')"
+              :empty-text="t('无匹配结果')"
+              :more-text="t('继续输入以缩小范围')"
+              :aria-label="equipmentSlotLabel(slot)"
+              @update:model-value="setEquipmentItem(slot, $event)"
+            />
+            <input
+              class="tool-input is-num equipment-enhance"
+              type="number"
+              min="0"
+              max="20"
+              :value="effectiveEquipment[slot]?.enhancementLevel ?? 0"
+              :title="t('强化等级')"
+              :aria-label="`${equipmentSlotLabel(slot)} ${t('强化等级')}`"
+              @change="setEquipmentEnhancement(slot, $event)"
+            >
+          </div>
+        </div>
+      </div>
+    </section>
+
     <section class="tool-card" :class="{ 'is-collapsed': collapsed.loadout }">
       <div class="tool-card-head">
         <h2 class="tool-card-title">
@@ -4726,6 +5332,152 @@ function errorText(code: string) {
   width: 64px;
   margin-left: auto;
   text-align: right;
+}
+
+/* 等级面板 */
+.level-grid {
+  display: grid;
+  gap: 8px 12px;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+.level-grid .tool-field {
+  min-width: 0;
+  padding: 6px 8px 8px;
+  border: 1px solid transparent;
+  border-radius: 9px;
+}
+
+.level-grid .tool-field.is-overridden {
+  border-color: color-mix(in srgb, var(--brass) 45%, transparent);
+  background: color-mix(in srgb, var(--brass) 8%, transparent);
+}
+
+.level-grid .tool-label {
+  font-family: var(--font-ui);
+  font-size: 12px;
+  letter-spacing: 0.06em;
+}
+
+.level-eta-grid {
+  display: grid;
+  gap: 10px;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  margin-top: 12px;
+}
+
+.level-eta-card {
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--text) 2%, transparent);
+}
+
+.level-eta-card.is-success {
+  border-color: color-mix(in srgb, #4ec07d 45%, transparent);
+  background: color-mix(in srgb, #4ec07d 8%, transparent);
+}
+
+.level-eta-card.is-primary {
+  border-color: color-mix(in srgb, var(--brass) 45%, transparent);
+  background: color-mix(in srgb, var(--brass) 8%, transparent);
+}
+
+.level-eta-title {
+  margin: 0 0 6px;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--text);
+}
+
+.level-eta-card.is-success .level-eta-title {
+  color: #4ec07d;
+}
+
+.level-eta-card.is-primary .level-eta-title {
+  color: var(--brass);
+}
+
+.level-eta-details {
+  display: grid;
+  gap: 4px 10px;
+  grid-template-columns: auto minmax(0, 1fr);
+  font-size: 12px;
+}
+
+.level-eta-details span {
+  color: var(--text-3);
+}
+
+.level-eta-details strong {
+  font-weight: 500;
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+.level-eta-message {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--text-2);
+}
+
+/* 装备面板 */
+.equipment-grid {
+  display: grid;
+  gap: 10px 14px;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.equipment-slot {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+  padding: 8px 10px 10px;
+  border: 1px solid transparent;
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--text) 2%, transparent);
+}
+
+.equipment-slot.is-overridden {
+  border-color: color-mix(in srgb, var(--brass) 45%, transparent);
+  background: color-mix(in srgb, var(--brass) 8%, transparent);
+}
+
+.equipment-slot .tool-label {
+  font-family: var(--font-ui);
+  font-size: 12px;
+  letter-spacing: 0.06em;
+}
+
+.equipment-row {
+  display: grid;
+  gap: 8px;
+  grid-template-columns: minmax(0, 1fr) 68px;
+  align-items: center;
+}
+
+.equipment-enhance {
+  text-align: right;
+}
+
+@media (max-width: 960px) {
+  .level-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .equipment-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 720px) {
+  .level-grid,
+  .equipment-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 
 .achievement-block {

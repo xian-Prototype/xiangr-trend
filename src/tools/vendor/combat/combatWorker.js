@@ -122,6 +122,7 @@ async function handlePreview(message) {
     if (payload.combatLoadout) {
       loadoutApplier.applyCustomLoadoutToPlayer(playerConfig, payload.combatLoadout)
     }
+    applyBuildOverrides([playerConfig], payload.equipmentOverrides, payload.levelOverrides)
     const extra = {
       mooPass: Boolean(payload.extra?.mooPass),
       comExp: Number(payload.extra?.comExp) || 0,
@@ -216,6 +217,7 @@ async function handleBatch(message) {
     const playerRefs = playerConfigs.map((config) => ({ id: config.id, name: config.name }))
     await applyLoadoutOverrides(playerConfigs, payload.loadoutId, payload.combatLoadout)
     await applyPartyLoadoutOverrides(partyPlayers, payload.partyLoadouts)
+    applyBuildOverrides(playerConfigs, payload.equipmentOverrides, payload.levelOverrides)
     applyCombatScrollOverride(playerConfigs, payload.combatScrolls)
     applyBoosterOverrides(playerConfigs, payload.guildBuffLevels, payload.houseRoomLevels, payload.achievementStates)
     applyTriggerOverrides(playerConfigs, payload.triggerOverrides)
@@ -631,6 +633,47 @@ async function applyLoadoutOverrides(playerConfigs, loadoutId, combatLoadout) {
 }
 
 /**
+ * 页面编辑的装备槽与等级覆盖：只作用于主玩家，只改写显式覆盖过的槽位/技能。
+ * 必须在 applyLoadoutOverrides 之后执行（套用配装会整体替换装备与触发目标）。
+ * enhancementLevel 钳到 0..20、level 钳到 1..400，与参考实现 equipment/player 映射同口径。
+ */
+function applyBuildOverrides(playerConfigs, equipmentOverrides, levelOverrides) {
+  const player = playerConfigs[0]
+  if (!player) {
+    return
+  }
+  if (equipmentOverrides && typeof equipmentOverrides === 'object' && !Array.isArray(equipmentOverrides)) {
+    const entries = Object.entries(equipmentOverrides).filter(([slot, entry]) => String(slot || '').trim() && entry && typeof entry === 'object')
+    if (entries.length > 0) {
+      const equipment = { ...(player.equipment || {}) }
+      for (const [slot, entry] of entries) {
+        const enhancement = Math.floor(Number(entry?.enhancementLevel) || 0)
+        equipment[String(slot)] = {
+          ...(equipment[String(slot)] || {}),
+          itemHrid: String(entry?.itemHrid || ''),
+          enhancementLevel: Number.isFinite(enhancement) ? Math.min(20, Math.max(0, enhancement)) : 0
+        }
+      }
+      player.equipment = equipment
+    }
+  }
+  if (levelOverrides && typeof levelOverrides === 'object' && !Array.isArray(levelOverrides)) {
+    const entries = Object.entries(levelOverrides).filter(([key]) => String(key || '').trim())
+    if (entries.length > 0) {
+      const levels = { ...(player.levels || {}) }
+      for (const [key, value] of entries) {
+        const level = Math.floor(Number(value))
+        if (!Number.isFinite(level)) {
+          continue
+        }
+        levels[String(key)] = Math.min(400, Math.max(1, level))
+      }
+      player.levels = levels
+    }
+  }
+}
+
+/**
  * 队友手动配装覆盖：partyPlayers 与 partySnapshots 按下标对齐（解析失败的位置为 null），
  * partyLoadouts[i] 对应第 i 位队友的 { food, drinks, abilities } 覆盖；留空即沿用快照。
  */
@@ -854,6 +897,7 @@ self.onmessage = async (event) => {
     const playerRefs = playerConfigs.map((config) => ({ id: config.id, name: config.name }))
     await applyLoadoutOverrides(playerConfigs, message.payload?.loadoutId, message.payload?.combatLoadout)
     await applyPartyLoadoutOverrides(partyPlayers, message.payload?.partyLoadouts)
+    applyBuildOverrides(playerConfigs, message.payload?.equipmentOverrides, message.payload?.levelOverrides)
     applyCombatScrollOverride(playerConfigs, message.payload?.combatScrolls)
     applyBoosterOverrides(playerConfigs, message.payload?.guildBuffLevels, message.payload?.houseRoomLevels, message.payload?.achievementStates)
     applyTriggerOverrides(playerConfigs, message.payload?.triggerOverrides)

@@ -201,11 +201,13 @@ export async function getCombatTriggerRuntime() {
   if (!combatImportExportPromise) {
     combatImportExportPromise = import("./combat/services/importExportMapper.js")
   }
-  const [triggerMapper, importExport, loadoutApplier] = await Promise.all([
+  const [triggerMapper, importExport, loadoutApplier, playerConfig] = await Promise.all([
     triggerMapperPromise,
     combatImportExportPromise,
-    import("./combat/shared/loadoutApplier.js")
+    import("./combat/shared/loadoutApplier.js"),
+    // 装备槽位与技能键目录（参考实现 playerConfig 同口径）
+    import("./combat/shared/playerConfig.js")
   ])
-  return { triggerMapper, importExport, loadoutApplier }
+  return { triggerMapper, importExport, loadoutApplier, playerConfig }
 }
 

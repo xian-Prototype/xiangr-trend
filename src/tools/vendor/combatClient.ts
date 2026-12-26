@@ -58,6 +58,12 @@ export interface CombatLoadoutOverride {
   abilities: Array<{ abilityHrid: string, level: number }>
 }
 
+/** 单个装备槽的覆盖（未覆盖的槽位沿用快照与配装） */
+export interface CombatEquipmentOverride {
+  itemHrid: string
+  enhancementLevel: number
+}
+
 export interface CombatSimulationOptions {
   mode: CombatMode
   zoneHrid: string
@@ -86,6 +92,10 @@ export interface CombatSimulationOptions {
   loadoutId?: string
   /** 手动微调的食物/饮品/技能槽；null 表示沿用配装或快照 */
   combatLoadout?: CombatLoadoutOverride | null
+  /** 装备槽覆盖：{ slot: { itemHrid, enhancementLevel } }，空对象沿用快照与配装 */
+  equipmentOverrides?: Record<string, CombatEquipmentOverride>
+  /** 等级覆盖：{ skillKey: level }，空对象沿用快照 */
+  levelOverrides?: Record<string, number>
   snapshot: Record<string, any> | null
   /** 额外队友快照（同一键格式），按顺序分配 player2..player5 */
   partySnapshots?: Record<string, any>[]
@@ -180,6 +190,10 @@ export interface CombatPreviewOptions {
   loadoutId?: string
   combatLoadout?: CombatLoadoutOverride | null
   partyLoadouts?: Array<CombatLoadoutOverride | null>
+  /** 装备槽覆盖（与本次模拟同口径） */
+  equipmentOverrides?: Record<string, CombatEquipmentOverride>
+  /** 等级覆盖（与本次模拟同口径） */
+  levelOverrides?: Record<string, number>
   snapshot: Record<string, any> | null
   extra: CombatExtraBuffs
 }
@@ -345,6 +359,10 @@ export interface CombatBatchOptions {
   triggerOverrides?: Record<string, CombatTriggerRule[]>
   loadoutId?: string
   combatLoadout?: CombatLoadoutOverride | null
+  /** 装备槽覆盖：{ slot: { itemHrid, enhancementLevel } }，空对象沿用快照与配装 */
+  equipmentOverrides?: Record<string, CombatEquipmentOverride>
+  /** 等级覆盖：{ skillKey: level }，空对象沿用快照 */
+  levelOverrides?: Record<string, number>
   simulationMinutes: number
   seed?: number
   onProgress?: (done: number, total: number, rows: CombatBatchRow[]) => void
@@ -411,6 +429,8 @@ export async function runCombatBatchSimulation(options: CombatBatchOptions) {
           loadoutId: options.loadoutId || "",
           combatLoadout: toPlain(options.combatLoadout) || null,
           partyLoadouts: toPlain(options.partyLoadouts) || [],
+          equipmentOverrides: toPlain(options.equipmentOverrides || {}),
+          levelOverrides: toPlain(options.levelOverrides || {}),
           simulationMinutes: options.simulationMinutes,
           seed: options.seed,
           priceTable
@@ -474,6 +494,8 @@ export async function previewCombatAttributes(options: CombatPreviewOptions) {
           loadoutId: options.loadoutId || "",
           combatLoadout: toPlain(options.combatLoadout) || null,
           partyLoadouts: toPlain(options.partyLoadouts) || [],
+          equipmentOverrides: toPlain(options.equipmentOverrides || {}),
+          levelOverrides: toPlain(options.levelOverrides || {}),
           snapshot: options.snapshot,
           extra: options.extra
         }
@@ -582,6 +604,8 @@ export async function runCombatSimulation(options: CombatSimulationOptions) {
           loadoutId: options.loadoutId || "",
           combatLoadout: toPlain(options.combatLoadout) || null,
           partyLoadouts: toPlain(options.partyLoadouts) || [],
+          equipmentOverrides: toPlain(options.equipmentOverrides || {}),
+          levelOverrides: toPlain(options.levelOverrides || {}),
           extra: options.extra,
           pricing: options.pricing,
           priceTable
