@@ -5,7 +5,7 @@
  */
 const zhCn: Record<string, string> = {
   "#队列说明":
-    "移植自参考实现的队列运行器：在当前配装与目标场景下，先把角色配置设为基准并跑多轮配对模拟；之后到别处修改角色配置（例如在食物／预算／触发器优化器里点「应用方案」）再回来点「加入队列」，即可把改动存成变体，最后点「运行队列」逐条与基准做同样轮数的配对模拟，并在「多轮结果」页比较排名。适合对比装备、技能、食物饮料与触发器改动的收益差异。",
+    "把当前角色配置设为基准并跑多轮配对模拟；到别处修改角色配置（例如在食物／预算／触发器优化器里点「应用方案」）后回来点「加入队列」把改动存成变体，再点「运行队列」逐条与基准做同样轮数的配对模拟，并在「多轮结果」页比较排名。",
   "{0} +{1}：参考价不可用，请改用手动输入。": "{0} +{1}：参考价不可用，请改用手动输入。",
   "{0} +{1}：请输入大于 0 的整数买入价。": "{0} +{1}：请输入大于 0 的整数买入价。",
   "{0} +{1}：收购价不可用，请改用手动输入。": "{0} +{1}：收购价不可用，请改用手动输入。",
@@ -36,7 +36,7 @@ const zhCn: Record<string, string> = {
 const zhTw: Record<string, string> = {
   "队列": "佇列",
   "#队列说明":
-    "移植自參考實作的佇列執行器：在目前配裝與目標場景下，先把角色設定設為基準並跑多輪配對模擬；之後到別處修改角色設定（例如在食物／預算／觸發器優化器裡點「套用方案」）再回來點「加入佇列」，即可把改動存成變體，最後點「執行佇列」逐條與基準做相同輪數的配對模擬，並在「多輪結果」頁比較排名。適合比較裝備、技能、食物飲料與觸發器改動的收益差異。",
+    "把目前角色設定設為基準並跑多輪配對模擬；到別處修改角色設定（例如在食物／預算／觸發器優化器裡點「套用方案」）後回來點「加入佇列」把改動存成變體，再點「執行佇列」逐條與基準做相同輪數的配對模擬，並在「多輪結果」頁比較排名。",
   "目标场景": "目標場景",
   "导入角色数据": "匯入角色資料",
   "导入中…": "匯入中…",
@@ -204,7 +204,7 @@ const zhTw: Record<string, string> = {
 const en: Record<string, string> = {
   "队列": "Queue",
   "#队列说明":
-    "A port of the reference queue runner: in your current loadout and target, set the character build as the baseline and run paired multi-round simulations; then change the build elsewhere (for example, apply a result in the food/budget/trigger optimizer), come back and click “Add to queue” to save the change as a variant, and finally click “Run queue” to simulate every variant over the same paired rounds as the baseline and compare the ranking on the Multi-round results page. Useful for comparing gear, ability, food/drink and trigger changes.",
+    "Set the current build as the baseline and run paired multi-round simulations; change the build elsewhere (e.g. apply a result in the food/budget/trigger optimizer), come back and click “Add to queue” to save it as a variant, then click “Run queue” to simulate each variant over the same paired rounds and compare rankings on the Multi-round results page.",
   "目标场景": "Target",
   "导入角色数据": "Import Character",
   "导入中…": "Importing…",
@@ -374,7 +374,7 @@ const en: Record<string, string> = {
 const ja: Record<string, string> = {
   "队列": "キュー",
   "#队列说明":
-    "参考実装から移植したキューランナー：現在の装備と対象シーンで、まずキャラクターのビルドをベースラインに設定して複数ラウンドのペアシミュレーションを実行します。次に別のページでビルドを変更し（例：食事／予算／トリガーオプティマイザーで「プランを適用」）、戻って「キューに追加」を押すと変更がバリエーションとして保存され、最後に「キューを実行」で各バリエーションをベースラインと同じラウンド数でペア評価し、「複数ラウンド結果」ページでランキングを比較できます。装備・スキル・食事/飲み物・トリガーの変更効果の比較に適しています。",
+    "現在のビルドをベースラインに設定して複数ラウンドのペアシミュレーションを実行します。別のページでビルドを変更（例：食事／予算／トリガーオプティマイザーで「プランを適用」）し、戻って「キューに追加」を押すと変更がバリエーションとして保存されます。最後に「キューを実行」で各バリエーションをベースラインと同じラウンド数でペア評価し、「複数ラウンド結果」ページで順位を比較できます。",
   "目标场景": "対象シーン",
   "导入角色数据": "キャラクターを読み込む",
   "导入中…": "読み込み中…",
@@ -550,7 +550,7 @@ const ja: Record<string, string> = {
 const ko: Record<string, string> = {
   "队列": "대기열",
   "#队列说明":
-    "참고 구현에서 이식한 대기열 실행기: 현재 장비와 대상 시나리오에서 먼저 캐릭터 빌드를 기준으로 설정해 여러 라운드 페어 시뮬레이션을 실행합니다. 그다음 다른 곳에서 빌드를 변경(예: 음식/예산/트리거 옵티마이저에서 「방안 적용」)한 뒤 돌아와 「대기열에 추가」를 누르면 변경이 변형으로 저장되고, 마지막으로 「대기열 실행」으로 각 변형을 기준과 같은 라운드 수로 페어 평가한 뒤 「다중 라운드 결과」 페이지에서 순위를 비교합니다. 장비, 스킬, 음식/음료, 트리거 변경 효과를 비교할 때 유용합니다.",
+    "현재 빌드를 기준으로 설정해 여러 라운드 페어 시뮬레이션을 실행합니다. 다른 곳에서 빌드를 변경(예: 음식/예산/트리거 옵티마이저에서 「방안 적용」)한 뒤 돌아와 「대기열에 추가」를 누르면 변경이 변형으로 저장됩니다. 마지막으로 「대기열 실행」으로 각 변형을 기준과 같은 라운드 수로 페어 평가하고 「다중 라운드 결과」 페이지에서 순위를 비교하세요.",
   "目标场景": "대상 시나리오",
   "导入角色数据": "캐릭터 가져오기",
   "导入中…": "가져오는 중…",
@@ -720,7 +720,7 @@ const ko: Record<string, string> = {
 const fr: Record<string, string> = {
   "队列": "File d'attente",
   "#队列说明":
-    "Portage du lanceur de file de l'implémentation de référence : avec votre équipement et votre cible actuels, définissez d'abord la configuration comme référence et lancez des simulations appariées sur plusieurs manches ; modifiez ensuite la configuration ailleurs (p. ex. appliquez un résultat dans un optimiseur de nourriture/budget/déclencheurs), revenez cliquer sur « Ajouter à la file » pour enregistrer la modification comme variante, puis cliquez sur « Lancer la file » pour simuler chaque variante sur le même nombre de manches appariées que la référence et comparer le classement sur la page Résultats multi-manches. Utile pour comparer les effets d'équipement, de compétences, de nourriture/boissons et de déclencheurs.",
+    "Définissez la configuration actuelle comme référence et lancez des simulations appariées sur plusieurs manches ; modifiez ensuite la configuration ailleurs (p. ex. appliquez un résultat dans un optimiseur de nourriture/budget/déclencheurs), revenez cliquer sur « Ajouter à la file » pour enregistrer la variante, puis sur « Lancer la file » pour simuler chaque variante sur le même nombre de manches appariées et comparer le classement dans Résultats multi-manches.",
   "目标场景": "Cible",
   "导入角色数据": "Importer le personnage",
   "导入中…": "Importation…",
@@ -891,7 +891,7 @@ const fr: Record<string, string> = {
 const es: Record<string, string> = {
   "队列": "Cola",
   "#队列说明":
-    "Porte del ejecutor de cola de la implementación de referencia: con tu equipo y objetivo actuales, define primero la configuración como referencia y ejecuta simulaciones emparejadas de varias rondas; después cambia la configuración en otro lugar (por ejemplo, aplica un resultado en el optimizador de comida/presupuesto/disparadores), vuelve y pulsa «Añadir a la cola» para guardar el cambio como variante, y por último pulsa «Ejecutar cola» para simular cada variante con las mismas rondas emparejadas que la referencia y comparar la clasificación en la página Resultados multirronda. Útil para comparar cambios de equipo, habilidades, comida/bebidas y disparadores.",
+    "Define la configuración actual como referencia y ejecuta simulaciones emparejadas de varias rondas; cambia la configuración en otro lugar (p. ej. aplica un resultado en el optimizador de comida/presupuesto/disparadores), vuelve y pulsa «Añadir a la cola» para guardarla como variante, y luego «Ejecutar cola» para simular cada variante con las mismas rondas emparejadas y comparar la clasificación en Resultados multirronda.",
   "目标场景": "Objetivo",
   "导入角色数据": "Importar personaje",
   "导入中…": "Importando…",
@@ -1062,7 +1062,7 @@ const es: Record<string, string> = {
 const pt: Record<string, string> = {
   "队列": "Fila",
   "#队列说明":
-    "Porte do executor de fila da implementação de referência: com seu equipamento e alvo atuais, defina primeiro a configuração como linha de base e execute simulações emparelhadas de várias rodadas; depois altere a configuração em outro lugar (por exemplo, aplique um resultado no otimizador de comida/orçamento/gatilhos), volte e clique em “Adicionar à fila” para salvar a mudança como variante, e por fim clique em “Executar fila” para simular cada variante com as mesmas rodadas emparelhadas da linha de base e comparar o ranking na página Resultados de várias rodadas. Útil para comparar mudanças de equipamento, habilidades, comida/bebidas e gatilhos.",
+    "Defina a configuração atual como linha de base e execute simulações emparelhadas de várias rodadas; altere a configuração em outro lugar (p. ex. aplique um resultado no otimizador de comida/orçamento/gatilhos), volte e clique em “Adicionar à fila” para salvar a variante, depois “Executar fila” para simular cada variante com as mesmas rodadas emparelhadas e comparar o ranking em Resultados de várias rodadas.",
   "目标场景": "Alvo",
   "导入角色数据": "Importar personagem",
   "导入中…": "Importando…",
@@ -1233,7 +1233,7 @@ const pt: Record<string, string> = {
 const ru: Record<string, string> = {
   "队列": "Очередь",
   "#队列说明":
-    "Перенос исполнителя очереди из эталонной реализации: при текущей экипировке и цели сначала задайте сборку как эталон и запустите парную симуляцию на нескольких раундах; затем измените сборку в другом месте (например, примените результат в оптимизаторе еды/бюджета/триггеров), вернитесь и нажмите «Добавить в очередь», чтобы сохранить изменение как вариант, а затем «Запустить очередь», чтобы симулировать каждый вариант на том же числе парных раундов, что и эталон, и сравнить рейтинг на странице «Многораундовые результаты». Удобно для сравнения изменений экипировки, навыков, еды/напитков и триггеров.",
+    "Задайте текущую сборку как эталон и запустите парную симуляцию на нескольких раундах; затем измените сборку в другом месте (например, примените результат в оптимизаторе еды/бюджета/триггеров), вернитесь и нажмите «Добавить в очередь», чтобы сохранить вариант, а затем «Запустить очередь» и сравните рейтинг на странице «Многораундовые результаты».",
   "目标场景": "Цель",
   "导入角色数据": "Импорт персонажа",
   "导入中…": "Импорт…",

@@ -1,7 +1,7 @@
 /** 刷图推荐页的界面文案（中文原文为键，按语言补充译文） */
 const zhCn: Record<string, string> = {
   "刷图推荐": "刷图推荐",
-  "#刷图推荐说明": "移植自参考实现（MWICombatSimulator）的刷图推荐：遍历范围内所有区域与难度档位，先用少量轮次粗排，再对排名靠前的目标追加多轮精算。模拟使用战斗模拟页当前的配装、增益与触发器配置。",
+  "#刷图推荐说明": "遍历范围内所有区域与难度档位，先用少量轮次粗排，再对排名靠前的目标追加多轮精算。模拟使用战斗模拟页当前的配装、增益与触发器配置。",
   "推荐配置": "推荐配置",
   "目标": "目标",
   "均衡": "均衡",
@@ -57,7 +57,7 @@ const zhCn: Record<string, string> = {
 
 const zhTw: Record<string, string> = {
   "刷图推荐": "刷圖推薦",
-  "#刷图推荐说明": "移植自參考實作（MWICombatSimulator）的刷圖推薦：遍歷範圍內所有區域與難度檔位，先用少量輪次粗排，再對排名靠前的目標追加多輪精算。模擬使用戰鬥模擬頁目前的配裝、增益與觸發器配置。",
+  "#刷图推荐说明": "遍歷範圍內所有區域與難度檔位，先用少量輪次粗排，再對排名靠前的目標追加多輪精算。模擬使用戰鬥模擬頁目前的配裝、增益與觸發器配置。",
   "推荐配置": "推薦配置",
   "目标": "目標",
   "均衡": "均衡",
@@ -113,7 +113,7 @@ const zhTw: Record<string, string> = {
 
 const en: Record<string, string> = {
   "刷图推荐": "Run Advisor",
-  "#刷图推荐说明": "Ported from the reference implementation (MWICombatSimulator). It sweeps every zone and difficulty tier in range, ranks them with a few quick rounds, then refines the leading targets with more rounds. Simulations use the loadout, buffs and triggers currently configured on the Combat Simulator page.",
+  "#刷图推荐说明": "It sweeps every zone and difficulty tier in range, ranks them with a few quick rounds, then refines the leading targets with more rounds. Simulations use the loadout, buffs and triggers currently configured on the Combat Simulator page.",
   "推荐配置": "Advisor Settings",
   "目标": "Goal",
   "均衡": "Balanced",
@@ -169,7 +169,7 @@ const en: Record<string, string> = {
 
 const ja: Record<string, string> = {
   "刷图推荐": "周回おすすめ",
-  "#刷图推荐说明": "参考実装（MWICombatSimulator）から移植した周回おすすめです。範囲内の全エリア・難易度を走査し、少数のラウンドで粗く順位付けした後、上位の目標をより多くのラウンドで精算します。シミュレーションは戦闘シミュレーターページの装備・バフ・トリガー設定を使用します。",
+  "#刷图推荐说明": "範囲内の全エリア・難易度を走査し、少数のラウンドで粗く順位付けした後、上位の目標をより多くのラウンドで精算します。シミュレーションは戦闘シミュレーターページの装備・バフ・トリガー設定を使用します。",
   "推荐配置": "おすすめ設定",
   "目标": "目標",
   "均衡": "バランス",
@@ -225,7 +225,7 @@ const ja: Record<string, string> = {
 
 const ko: Record<string, string> = {
   "刷图推荐": "사냥터 추천",
-  "#刷图推荐说明": "참고 구현(MWICombatSimulator)에서 이식한 사냥터 추천입니다. 범위 내 모든 지역과 난이도를 훑어 적은 라운드로 대략 순위를 매긴 뒤, 상위 목표를 더 많은 라운드로 정밀 계산합니다. 시뮬레이션은 전투 시뮬레이터 페이지의 장비·버프·트리거 설정을 사용합니다.",
+  "#刷图推荐说明": "범위 내 모든 지역과 난이도를 훑어 적은 라운드로 대략 순위를 매긴 뒤, 상위 목표를 더 많은 라운드로 정밀 계산합니다. 시뮬레이션은 전투 시뮬레이터 페이지의 장비·버프·트리거 설정을 사용합니다.",
   "推荐配置": "추천 설정",
   "目标": "목표",
   "均衡": "균형",
@@ -281,7 +281,7 @@ const ko: Record<string, string> = {
 
 const fr: Record<string, string> = {
   "刷图推荐": "Recommandation de zones",
-  "#刷图推荐说明": "Importé de l'implémentation de référence (MWICombatSimulator). Toutes les zones et paliers de difficulté de la plage sont parcourus, classés avec quelques manches rapides, puis les meilleures cibles sont affinées avec davantage de manches. Les simulations utilisent l'équipement, les buffs et les déclencheurs configurés sur la page Simulateur de combat.",
+  "#刷图推荐说明": "Toutes les zones et paliers de difficulté de la plage sont parcourus, classés avec quelques manches rapides, puis les meilleures cibles sont affinées avec davantage de manches. Les simulations utilisent l'équipement, les buffs et les déclencheurs configurés sur la page Simulateur de combat.",
   "推荐配置": "Réglages de recommandation",
   "目标": "Objectif",
   "均衡": "Équilibré",
@@ -337,7 +337,7 @@ const fr: Record<string, string> = {
 
 const es: Record<string, string> = {
   "刷图推荐": "Recomendación de zonas",
-  "#刷图推荐说明": "Portado de la implementación de referencia (MWICombatSimulator). Recorre todas las zonas y niveles de dificultad del rango, las clasifica con unas pocas rondas rápidas y luego refina los mejores objetivos con más rondas. Las simulaciones usan el equipo, los buffs y los disparadores configurados en la página Simulador de combate.",
+  "#刷图推荐说明": "Recorre todas las zonas y niveles de dificultad del rango, las clasifica con unas pocas rondas rápidas y luego refina los mejores objetivos con más rondas. Las simulaciones usan el equipo, los buffs y los disparadores configurados en la página Simulador de combate.",
   "推荐配置": "Ajustes de recomendación",
   "目标": "Objetivo",
   "均衡": "Equilibrado",
@@ -393,7 +393,7 @@ const es: Record<string, string> = {
 
 const pt: Record<string, string> = {
   "刷图推荐": "Recomendação de zonas",
-  "#刷图推荐说明": "Portado da implementação de referência (MWICombatSimulator). Percorre todas as zonas e níveis de dificuldade do intervalo, classifica com algumas rodadas rápidas e depois refina os melhores alvos com mais rodadas. As simulações usam o equipamento, os buffs e os gatilhos configurados na página Simulador de Combate.",
+  "#刷图推荐说明": "Percorre todas as zonas e níveis de dificuldade do intervalo, classifica com algumas rodadas rápidas e depois refina os melhores alvos com mais rodadas. As simulações usam o equipamento, os buffs e os gatilhos configurados na página Simulador de Combate.",
   "推荐配置": "Configurações da recomendação",
   "目标": "Objetivo",
   "均衡": "Equilibrado",
@@ -449,7 +449,7 @@ const pt: Record<string, string> = {
 
 const ru: Record<string, string> = {
   "刷图推荐": "Рекомендация зон",
-  "#刷图推荐说明": "Перенесено из эталонной реализации (MWICombatSimulator). Перебирает все зоны и уровни сложности в диапазоне, грубо ранжирует их за несколько раундов, затем уточняет лучшие цели дополнительными раундами. Симуляции используют экипировку, баффы и триггеры, настроенные на странице симулятора боя.",
+  "#刷图推荐说明": "Перебирает все зоны и уровни сложности в диапазоне, грубо ранжирует их за несколько раундов, затем уточняет лучшие цели дополнительными раундами. Симуляции используют экипировку, баффы и триггеры, настроенные на странице симулятора боя.",
   "推荐配置": "Настройки рекомендации",
   "目标": "Цель",
   "均衡": "Баланс",

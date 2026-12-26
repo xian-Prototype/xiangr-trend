@@ -5,7 +5,7 @@
  */
 const zhCn: Record<string, string> = {
   "#多轮结果说明":
-    "展示最近一次队列运行的多轮结果：上方是评分模型与基准摘要，下方是带排序的评分排名表与每轮原始数据。综合分由性能、稳定、成本三部分按权重合成（性能看 DPS、每日期望利润、经验/小时、击杀/小时的增幅；稳定看四项指标波动；成本看升级成本、回本时间与每 0.01% 提升所需金币），点击列头可切换排序，也可把当前排序结果导出为 Excel。需要先在「队列」页设置基准并运行一次队列才会产生数据。",
+    "展示最近一次队列运行的多轮结果：上方是评分模型与基准摘要，下方是可排序的评分排名表与每轮原始数据；点击列头切换排序，可将当前排序导出为 Excel。需要先在「队列」页设置基准并运行一次队列。",
   "{0}：镜子方案总成本（含基准件，按出售价值计入）": "{0}：镜子方案总成本（含基准件，按出售价值计入）",
   "{0}：右一价（收购价）": "{0}：右一价（收购价）",
   "{0}：左一价（买入参考价）": "{0}：左一价（买入参考价）",
@@ -20,7 +20,7 @@ const zhTw: Record<string, string> = {
   "{0}：右一价（收购价）": "{0}：右一價（收購價）",
   "{0}：左一价（买入参考价）": "{0}：左一價（買入參考價）",
   "#多轮结果说明":
-    "顯示最近一次佇列執行的多輪結果：上方是評分模型與基準摘要，下方是帶排序的評分排名表與每輪原始資料。綜合分由性能、穩定、成本三部分依權重合成（性能看 DPS、每日期望利潤、經驗/小時、擊殺/小時的增幅；穩定看四項指標波動；成本看升級成本、回本時間與每 0.01% 提升所需金幣），點擊欄頭可切換排序，也可把目前排序結果匯出為 Excel。需要先在「佇列」頁設定基準並執行一次佇列才會產生資料。",
+    "顯示最近一次佇列執行的多輪結果：上方是評分模型與基準摘要，下方是可排序的評分排名表與每輪原始資料；點擊欄頭切換排序，可將目前排序匯出為 Excel。需要先在「佇列」頁設定基準並執行一次佇列。",
   "成本分": "成本分",
   "成本评分口径": "成本評分口徑",
   "导出 Excel": "匯出 Excel",
@@ -71,7 +71,7 @@ const en: Record<string, string> = {
   "{0}：右一价（收购价）": "{0}: right 1 (bid price)",
   "{0}：左一价（买入参考价）": "{0}: left 1 (reference ask price)",
   "#多轮结果说明":
-    "Shows the multi-round results of the latest queue run: the score model and baseline summary on top, a sortable scored ranking table and raw per-round data below. The overall score combines performance, stability and cost by weights (performance looks at DPS, daily no-RNG profit, XP/h and kills/h gains; stability looks at the spread of those four metrics; cost looks at upgrade cost, payback time and gold per 0.01% gain). Click a column header to sort, or export the current sorted view to Excel. Set the baseline and run the queue once on the Queue page first to produce data.",
+    "Shows the multi-round results of the latest queue run: the score model and baseline summary on top, a sortable scored ranking table and raw per-round data below. Click a column header to sort, or export the current sorted view to Excel. Set the baseline and run the queue once on the Queue page first.",
   "成本分": "Cost score",
   "成本评分口径": "Cost score mode",
   "导出 Excel": "Export Excel",
@@ -124,7 +124,7 @@ const ja: Record<string, string> = {
   "{0}：右一价（收购价）": "{0}：右一価（買取価格）",
   "{0}：左一价（买入参考价）": "{0}：左一価（買い参考価格）",
   "#多轮结果说明":
-    "直近のキュー実行の複数ラウンド結果を表示します：上に評価モデルとベースライン概要、下に並べ替え可能なスコアランキング表と毎ラウンドの生データがあります。総合スコアは性能・安定・コストを重み付けで合成します（性能は DPS・1日の期待利益・経験値/時間・撃破/時間の伸び、安定は4指標のばらつき、コストは強化コスト・回収時間・0.01% 向上あたりの必要ゴールド）。列見出しをクリックで並べ替え、表示中の順序のまま Excel にエクスポートできます。データを表示するには、先に「キュー」ページでベースラインを設定してキューを一度実行してください。",
+    "直近のキュー実行の複数ラウンド結果を表示します：上に評価モデルとベースライン概要、下に並べ替え可能なスコアランキング表と毎ラウンドの生データがあります。列見出しをクリックで並べ替え、表示中の順序のまま Excel にエクスポートできます。先に「キュー」ページでベースラインを設定してキューを一度実行してください。",
   "成本分": "コストスコア",
   "成本评分口径": "コスト評価方式",
   "导出 Excel": "Excel にエクスポート",
@@ -177,7 +177,7 @@ const ko: Record<string, string> = {
   "{0}：右一价（收购价）": "{0}: 우측 1가(매입가)",
   "{0}：左一价（买入参考价）": "{0}: 좌측 1가(매수 참고가)",
   "#多轮结果说明":
-    "최근 대기열 실행의 다중 라운드 결과를 표시합니다: 위쪽은 평가 모델과 기준 요약, 아래쪽은 정렬 가능한 점수 순위표와 라운드별 원시 데이터입니다. 종합 점수는 성능·안정·비용을 가중치로 합성합니다(성능은 DPS·일일 기대 이익·경험치/시간·처치/시간 증가, 안정은 네 지표의 변동, 비용은 강화 비용·회수 시간·0.01% 향상당 필요 골드). 열 머리글을 클릭해 정렬을 바꾸고, 현재 정렬 상태 그대로 Excel로 내보낼 수 있습니다. 데이터를 보려면 먼저 「대기열」 페이지에서 기준을 설정하고 대기열을 한 번 실행하세요.",
+    "최근 대기열 실행의 다중 라운드 결과를 표시합니다: 위쪽은 평가 모델과 기준 요약, 아래쪽은 정렬 가능한 점수 순위표와 라운드별 원시 데이터입니다. 열 머리글을 클릭해 정렬을 바꾸고, 현재 정렬 상태 그대로 Excel로 내보낼 수 있습니다. 먼저 「대기열」 페이지에서 기준을 설정하고 대기열을 한 번 실행하세요.",
   "成本分": "비용 점수",
   "成本评分口径": "비용 평가 기준",
   "导出 Excel": "Excel로 내보내기",
@@ -230,7 +230,7 @@ const fr: Record<string, string> = {
   "{0}：右一价（收购价）": "{0} : droite 1 (prix acheteur)",
   "{0}：左一价（买入参考价）": "{0} : gauche 1 (prix ask de référence)",
   "#多轮结果说明":
-    "Affiche les résultats multi-manches de la dernière exécution de la file : modèle de score et résumé de référence en haut, tableau de classement triable et données brutes par manche en bas. Le score global combine performance, stabilité et coût selon des poids (performance : gains de DPS, profit quotidien attendu, XP/h et éliminations/h ; stabilité : dispersion de ces quatre indicateurs ; coût : coût d'amélioration, délai de rentabilité et or par gain de 0,01 %). Cliquez sur un en-tête pour trier, ou exportez la vue triée vers Excel. Définissez d'abord la référence et lancez la file une fois depuis la page File d'attente pour obtenir des données.",
+    "Affiche les résultats multi-manches de la dernière exécution de la file : modèle de score et résumé de référence en haut, tableau de classement triable et données brutes par manche en bas. Cliquez sur un en-tête pour trier ou exportez la vue triée vers Excel. Définissez d'abord la référence et lancez la file une fois depuis la page File d'attente.",
   "成本分": "Score de coût",
   "成本评分口径": "Mode du score de coût",
   "导出 Excel": "Exporter Excel",
@@ -284,7 +284,7 @@ const es: Record<string, string> = {
   "{0}：右一价（收购价）": "{0}: derecha 1 (precio de compra)",
   "{0}：左一价（买入参考价）": "{0}: izquierda 1 (precio ask de referencia)",
   "#多轮结果说明":
-    "Muestra los resultados multirronda de la última ejecución de la cola: arriba el modelo de puntuación y el resumen de referencia; abajo la tabla de clasificación ordenable y los datos brutos por ronda. La puntuación global combina rendimiento, estabilidad y coste con pesos (rendimiento: mejoras de DPS, beneficio diario esperado, XP/h y bajas/h; estabilidad: dispersión de esas cuatro métricas; coste: coste de mejora, tiempo de amortización y oro por cada 0,01 % de mejora). Pulsa una cabecera para ordenar o exporta la vista ordenada a Excel. Define primero la referencia y ejecuta la cola una vez en la página Cola para obtener datos.",
+    "Muestra los resultados multirronda de la última ejecución de la cola: arriba el modelo de puntuación y el resumen de referencia; abajo la tabla de clasificación ordenable y los datos brutos por ronda. Pulsa una cabecera para ordenar o exporta la vista ordenada a Excel. Define primero la referencia y ejecuta la cola una vez en la página Cola.",
   "成本分": "Puntuación de coste",
   "成本评分口径": "Modo de puntuación de coste",
   "导出 Excel": "Exportar a Excel",
@@ -337,7 +337,7 @@ const pt: Record<string, string> = {
   "{0}：右一价（收购价）": "{0}: direita 1 (preço de compra)",
   "{0}：左一价（买入参考价）": "{0}: esquerda 1 (preço ask de referência)",
   "#多轮结果说明":
-    "Mostra os resultados de várias rodadas da última execução da fila: acima, o modelo de pontuação e o resumo da linha de base; abaixo, a tabela de classificação ordenável e os dados brutos por rodada. A pontuação geral combina desempenho, estabilidade e custo por pesos (desempenho: ganhos de DPS, lucro diário esperado, XP/h e abates/h; estabilidade: dispersão dessas quatro métricas; custo: custo de aprimoramento, tempo de retorno e ouro por 0,01 % de melhoria). Clique em um cabeçalho para ordenar ou exporte a visualização ordenada para Excel. Defina primeiro a linha de base e execute a fila uma vez na página Fila para gerar dados.",
+    "Mostra os resultados de várias rodadas da última execução da fila: acima, o modelo de pontuação e o resumo da linha de base; abaixo, a tabela de classificação ordenável e os dados brutos por rodada. Clique em um cabeçalho para ordenar ou exporte a visualização ordenada para Excel. Defina primeiro a linha de base e execute a fila uma vez na página Fila.",
   "成本分": "Pontuação de custo",
   "成本评分口径": "Modo da pontuação de custo",
   "导出 Excel": "Exportar Excel",
@@ -390,7 +390,7 @@ const ru: Record<string, string> = {
   "{0}：右一价（收购价）": "{0}: правый 1 (цена покупки)",
   "{0}：左一价（买入参考价）": "{0}: левый 1 (справочный Ask)",
   "#多轮结果说明":
-    "Показывает многораундовые результаты последнего запуска очереди: сверху модель оценки и сводка эталона, ниже — сортируемая таблица рейтинга и сырые данные по раундам. Итоговая оценка объединяет производительность, стабильность и стоимость по весам (производительность: прирост DPS, ожидаемой прибыли в день, опыта/ч и убийств/ч; стабильность: разброс этих четырёх метрик; стоимость: затраты на улучшение, срок окупаемости и золото на каждый 0,01 % прироста). Нажмите на заголовок для сортировки или экспортируйте текущий вид в Excel. Чтобы появились данные, сначала задайте эталон и запустите очередь на странице «Очередь».",
+    "Показывает многораундовые результаты последнего запуска очереди: сверху модель оценки и сводка эталона, ниже — сортируемая таблица рейтинга и сырые данные по раундам. Нажмите на заголовок для сортировки или экспортируйте текущий вид в Excel. Сначала задайте эталон и запустите очередь на странице «Очередь».",
   "成本分": "Оценка стоимости",
   "成本评分口径": "Режим оценки стоимости",
   "导出 Excel": "Экспорт в Excel",

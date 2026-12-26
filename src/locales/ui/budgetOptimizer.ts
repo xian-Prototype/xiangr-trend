@@ -4,6 +4,8 @@
  * 占位符不会被替换）；繁体与英文在此补充，其余语言在 lang/index.ts 里以英文兜底。
  */
 const zhCn: Record<string, string> = {
+  "#预算优化器说明":
+    "在给定预算内，从装备强化、技能书、房子升级中挑选性价比最高的方案逐步买入，每一步都用配对的战斗模拟验证提升；升级链结束后自动把结果写回主角配置，并可一键撤销。目标场景取自上方选择的区域／地下城与难度。",
   "当前角色：{0} · {1} T{2}": "当前角色：{0} · {1} T{2}",
   "{0} 步": "{0} 步",
   "链起点 · {0}": "链起点 · {0}",
@@ -19,7 +21,7 @@ const zhCn: Record<string, string> = {
 const zhTw: Record<string, string> = {
   "预算优化器": "預算優化器",
   "#预算优化器说明":
-    "移植自參考實作的升級鏈優化：在給定預算與區間內，從裝備強化、技能書、房子升級中挑選性價比最高的方案逐步買入，每一步都用戰鬥模擬（配對評估）驗證提升，鏈結束後自動把結果寫回主角配置，並可一鍵撤銷。目標場景取自上方選擇的區域／地下城與難度。",
+    "在給定預算內，從裝備強化、技能書、房子升級中挑選性價比最高的方案逐步買入，每一步都用配對的戰鬥模擬驗證提升；升級鏈結束後自動把結果寫回主角配置，並可一鍵撤銷。目標場景取自上方選擇的區域／地下城與難度。",
   "目标场景": "目標場景",
   "角色": "角色",
   "未导入": "未匯入",
@@ -130,7 +132,7 @@ const zhTw: Record<string, string> = {
 const en: Record<string, string> = {
   "预算优化器": "Budget Optimizer",
   "#预算优化器说明":
-    "A port of the reference upgrade-chain optimizer: within the given budget and band, it picks the most cost-effective equipment enhancements, skill books and house upgrades step by step, validating every step with paired combat simulations. When the chain finishes the result is written back to the main character, and can be reverted in one click.",
+    "Within the given budget and band, it picks the most cost-effective equipment enhancements, skill books and house upgrades step by step, validating every step with paired combat simulations. When the chain finishes the result is written back to the main character, and can be reverted in one click.",
   "目标场景": "Target",
   "角色": "Character",
   "未导入": "not imported",
@@ -241,7 +243,7 @@ const en: Record<string, string> = {
 const ja: Record<string, string> = {
   "预算优化器": "予算オプティマイザー",
   "#预算优化器说明":
-    "参考実装のアップグレードチェーン最適化を移植したものです。予算と幅の中で装備強化・スキルブック・家のアップグレードから費用対効果の高い順に 1 ステップずつ選び、各ステップをペアの戦闘シミュレーションで検証します。チェーン終了時に結果をキャラクターへ書き戻し、ワンクリックで取り消せます。",
+    "予算と幅の中で装備強化・スキルブック・家のアップグレードから費用対効果の高い順に 1 ステップずつ選び、各ステップをペアの戦闘シミュレーションで検証します。チェーン終了時に結果をキャラクターへ書き戻し、ワンクリックで取り消せます。",
   "目标场景": "対象シーン",
   "角色": "キャラクター",
   "未导入": "未読み込み",
@@ -351,7 +353,7 @@ const ja: Record<string, string> = {
 const ko: Record<string, string> = {
   "预算优化器": "예산 최적화",
   "#预算优化器说明":
-    "참조 구현의 업그레이드 체인 최적화를 이식한 것입니다. 예산과 범위 안에서 장비 강화·스킬북·집 업그레이드 중 가성비가 높은 것부터 한 단계씩 선택하고, 각 단계를 짝지은 전투 시뮬레이션으로 검증합니다. 체인이 끝나면 결과를 캐릭터에 자동으로 기록하며 한 번에 되돌릴 수 있습니다.",
+    "예산과 범위 안에서 장비 강화·스킬북·집 업그레이드 중 가성비가 높은 것부터 한 단계씩 선택하고, 각 단계를 짝지은 전투 시뮬레이션으로 검증합니다. 체인이 끝나면 결과를 캐릭터에 자동으로 기록하며 한 번에 되돌릴 수 있습니다.",
   "目标场景": "대상 시나리오",
   "角色": "캐릭터",
   "未导入": "미가져옴",
@@ -461,7 +463,7 @@ const ko: Record<string, string> = {
 const fr: Record<string, string> = {
   "预算优化器": "Optimiseur de budget",
   "#预算优化器说明":
-    "Portage de l'optimiseur de chaîne d'améliorations de l'implémentation de référence : dans le budget et la plage donnés, il choisit étape par étape les améliorations d'équipement, livres de compétence et pièces de maison les plus rentables, chaque étape étant validée par des simulations de combat appariées. À la fin de la chaîne, le résultat est réécrit sur le personnage principal et peut être annulé en un clic.",
+    "Dans le budget et la plage donnés, il choisit étape par étape les améliorations d'équipement, livres de compétence et pièces de maison les plus rentables, chaque étape étant validée par des simulations de combat appariées. À la fin de la chaîne, le résultat est réécrit sur le personnage principal et peut être annulé en un clic.",
   "目标场景": "Cible",
   "角色": "Personnage",
   "未导入": "non importé",
@@ -572,7 +574,7 @@ const fr: Record<string, string> = {
 const es: Record<string, string> = {
   "预算优化器": "Optimizador de presupuesto",
   "#预算优化器说明":
-    "Adaptación del optimizador de cadena de mejoras de la implementación de referencia: dentro del presupuesto y el rango dados, elige paso a paso las mejoras de equipo, libros de habilidad y salas de casa con mejor relación calidad-precio, validando cada paso con simulaciones de combate emparejadas. Al terminar la cadena, el resultado se escribe en el personaje principal y se puede revertir con un clic.",
+    "Dentro del presupuesto y el rango dados, elige paso a paso las mejoras de equipo, libros de habilidad y salas de casa con mejor relación calidad-precio, validando cada paso con simulaciones de combate emparejadas. Al terminar la cadena, el resultado se escribe en el personaje principal y se puede revertir con un clic.",
   "目标场景": "Objetivo",
   "角色": "Personaje",
   "未导入": "no importado",
@@ -683,7 +685,7 @@ const es: Record<string, string> = {
 const pt: Record<string, string> = {
   "预算优化器": "Otimizador de orçamento",
   "#预算优化器说明":
-    "Porte do otimizador de cadeia de melhorias da implementação de referência: dentro do orçamento e da faixa informados, escolhe passo a passo as melhorias de equipamento, livros de habilidade e cômodos da casa com melhor custo-benefício, validando cada passo com simulações de combate pareadas. Ao fim da cadeia, o resultado é gravado no personagem principal e pode ser revertido com um clique.",
+    "Dentro do orçamento e da faixa informados, escolhe passo a passo as melhorias de equipamento, livros de habilidade e cômodos da casa com melhor custo-benefício, validando cada passo com simulações de combate pareadas. Ao fim da cadeia, o resultado é gravado no personagem principal e pode ser revertido com um clique.",
   "目标场景": "Alvo",
   "角色": "Personagem",
   "未导入": "não importado",
@@ -794,7 +796,7 @@ const pt: Record<string, string> = {
 const ru: Record<string, string> = {
   "预算优化器": "Оптимизатор бюджета",
   "#预算优化器说明":
-    "Перенос оптимизатора цепочки улучшений из эталонной реализации: в рамках заданного бюджета и диапазона он шаг за шагом выбирает самые выгодные улучшения экипировки, книг навыков и комнат дома, проверяя каждый шаг парными боевым симуляциями. По завершении цепочки результат записывается основному персонажу, а отмена возможна одним нажатием.",
+    "В рамках заданного бюджета и диапазона он шаг за шагом выбирает самые выгодные улучшения экипировки, книг навыков и комнат дома, проверяя каждый шаг парными боевыми симуляциями. По завершении цепочки результат записывается основному персонажу, а отмена возможна одним нажатием.",
   "目标场景": "Цель",
   "角色": "Персонаж",
   "未导入": "не импортирован",

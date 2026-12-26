@@ -5,7 +5,7 @@
  */
 const zhCn: Record<string, string> = {
   "#触发器优化器说明":
-    "移植自参考实现的技能触发器优化：在当前配装与目标场景下，为每个已佩戴技能搜索触发条件（生命／法力阈值、敌方血量、增益维持等）的组合，每个候选都跑配对的战斗模拟，并用另一组随机种子独立复验。只改主角的技能触发器，食物与饮品不受影响。",
+    "在当前配装与目标场景下，为每个已佩戴技能搜索触发条件（生命／法力阈值、敌方血量、增益维持等）的组合，每个候选都跑配对的战斗模拟，并用另一组随机种子独立复验。只改主角的技能触发器，食物与饮品不受影响。",
   "已导入 {0} 个角色": "已导入 {0} 个角色",
   "当前角色：{0} · {1} T{2}": "当前角色：{0} · {1} T{2}",
   "死亡安全权重 {0}%": "死亡安全权重 {0}%",
@@ -17,7 +17,7 @@ const zhCn: Record<string, string> = {
 const zhTw: Record<string, string> = {
   "触发器优化器": "觸發器優化器",
   "#触发器优化器说明":
-    "移植自參考實作的技能觸發器優化：在目前配裝與目標場景下，為每個已佩戴技能搜尋觸發條件（生命／法力閾值、敵方血量、增益維持等）的組合，每個候選都跑配對的戰鬥模擬，並用另一組隨機種子獨立複驗。只改主角的技能觸發器，食物與飲品不受影響。",
+    "在目前配裝與目標場景下，為每個已佩戴技能搜尋觸發條件（生命／法力閾值、敵方血量、增益維持等）的組合，每個候選都跑配對的戰鬥模擬，並用另一組隨機種子獨立複驗。只改主角的技能觸發器，食物與飲品不受影響。",
   "目标场景": "目標場景",
   "角色": "角色",
   "未导入": "未匯入",
@@ -130,7 +130,7 @@ const zhTw: Record<string, string> = {
 const en: Record<string, string> = {
   "触发器优化器": "Trigger Optimizer",
   "#触发器优化器说明":
-    "A port of the reference trigger optimizer: for each equipped ability it searches trigger conditions (HP/mana thresholds, enemy HP, buff upkeep and more) under your current loadout and target, simulating every candidate with paired combat runs and re-verifying the winner with independent seeds. Only the main character's ability triggers are changed; food and drinks are untouched.",
+    "For each equipped ability it searches trigger conditions (HP/mana thresholds, enemy HP, buff upkeep and more) under your current loadout and target, simulating every candidate with paired combat runs and re-verifying the winner with independent seeds. Only the main character's ability triggers are changed; food and drinks are untouched.",
   "目标场景": "Target",
   "角色": "Character",
   "未导入": "not imported",
@@ -243,7 +243,7 @@ const en: Record<string, string> = {
 const ja: Record<string, string> = {
   "触发器优化器": "トリガーオプティマイザー",
   "#触发器优化器说明":
-    "参考実装から移植したスキルトリガー最適化：現在の装備と対象シーンで、装備中の各スキルのトリガー条件（HP／MP 閾値、敵 HP、バフ維持など）の組み合わせを探索し、各候補をペアの戦闘シミュレーションで評価して、別の乱数シードで独立に再検証します。変更されるのはメインキャラクターのスキルトリガーのみで、食事と飲み物には影響しません。",
+    "現在の装備と対象シーンで、装備中の各スキルのトリガー条件（HP／MP 閾値、敵 HP、バフ維持など）の組み合わせを探索し、各候補をペアの戦闘シミュレーションで評価して、別の乱数シードで独立に再検証します。変更されるのはメインキャラクターのスキルトリガーのみで、食事と飲み物には影響しません。",
   "目标场景": "対象シーン",
   "角色": "キャラクター",
   "未导入": "未読み込み",
@@ -356,7 +356,7 @@ const ja: Record<string, string> = {
 const ko: Record<string, string> = {
   "触发器优化器": "트리거 최적화",
   "#触发器优化器说明":
-    "참고 구현에서 이식한 스킬 트리거 최적화: 현재 장비와 대상 시나리오에서 장착한 각 스킬의 트리거 조건(HP/마나 임계값, 적 HP, 버프 유지 등) 조합을 탐색하고, 각 후보를 짝지은 전투 시뮬레이션으로 평가한 뒤 다른 난수 시드로 독립 재검증합니다. 변경되는 것은 주인공의 스킬 트리거뿐이며 음식과 음료는 영향을 받지 않습니다.",
+    "현재 장비와 대상 시나리오에서 장착한 각 스킬의 트리거 조건(HP/마나 임계값, 적 HP, 버프 유지 등) 조합을 탐색하고, 각 후보를 짝지은 전투 시뮬레이션으로 평가한 뒤 다른 난수 시드로 독립 재검증합니다. 변경되는 것은 주인공의 스킬 트리거뿐이며 음식과 음료는 영향을 받지 않습니다.",
   "目标场景": "대상 시나리오",
   "角色": "캐릭터",
   "未导入": "미가져옴",
@@ -469,7 +469,7 @@ const ko: Record<string, string> = {
 const fr: Record<string, string> = {
   "触发器优化器": "Optimiseur de déclencheurs",
   "#触发器优化器说明":
-    "Optimisation des déclencheurs de compétences portée depuis l'implémentation de référence : pour chaque compétence équipée, elle recherche des combinaisons de conditions de déclenchement (seuils PV/mana, PV ennemis, maintien des bonus, etc.) selon votre équipement et votre cible actuels, simule chaque candidat avec des combats appariés, puis revérifie le gagnant avec des graines indépendantes. Seuls les déclencheurs des compétences du personnage principal changent ; la nourriture et les boissons ne sont pas modifiées.",
+    "Pour chaque compétence équipée, des combinaisons de conditions de déclenchement (seuils PV/mana, PV ennemis, maintien des bonus, etc.) sont recherchées selon votre équipement et votre cible actuels, chaque candidat est simulé avec des combats appariés, puis le gagnant est revérifié avec des graines indépendantes. Seuls les déclencheurs des compétences du personnage principal changent ; la nourriture et les boissons ne sont pas modifiées.",
   "目标场景": "Cible",
   "角色": "Personnage",
   "未导入": "non importé",
@@ -582,7 +582,7 @@ const fr: Record<string, string> = {
 const es: Record<string, string> = {
   "触发器优化器": "Optimizador de disparadores",
   "#触发器优化器说明":
-    "Optimización de disparadores de habilidades portada desde la implementación de referencia: para cada habilidad equipada busca combinaciones de condiciones de disparo (umbrales de PV/maná, PV enemigos, mantenimiento de bonificaciones, etc.) con tu equipo y objetivo actuales, simula cada candidato con combates emparejados y vuelve a verificar el ganador con semillas independientes. Solo cambian los disparadores de las habilidades del personaje principal; la comida y las bebidas no se tocan.",
+    "Para cada habilidad equipada busca combinaciones de condiciones de disparo (umbrales de PV/maná, PV enemigos, mantenimiento de bonificaciones, etc.) con tu equipo y objetivo actuales, simula cada candidato con combates emparejados y vuelve a verificar el ganador con semillas independientes. Solo cambian los disparadores de las habilidades del personaje principal; la comida y las bebidas no se tocan.",
   "目标场景": "Objetivo",
   "角色": "Personaje",
   "未导入": "sin importar",
@@ -695,7 +695,7 @@ const es: Record<string, string> = {
 const pt: Record<string, string> = {
   "触发器优化器": "Otimizador de gatilhos",
   "#触发器优化器说明":
-    "Otimização de gatilhos de habilidades portada da implementação de referência: para cada habilidade equipada, busca combinações de condições de gatilho (limiares de HP/mana, HP inimigo, manutenção de bônus etc.) com seu equipamento e alvo atuais, simula cada candidato com combates emparelhados e reverifica o vencedor com sementes independentes. Apenas os gatilhos das habilidades do personagem principal mudam; comida e bebidas não são afetadas.",
+    "Para cada habilidade equipada, busca combinações de condições de gatilho (limiares de HP/mana, HP inimigo, manutenção de bônus etc.) com seu equipamento e alvo atuais, simula cada candidato com combates emparelhados e reverifica o vencedor com sementes independentes. Apenas os gatilhos das habilidades do personagem principal mudam; comida e bebidas não são afetadas.",
   "目标场景": "Alvo",
   "角色": "Personagem",
   "未导入": "não importado",
@@ -808,7 +808,7 @@ const pt: Record<string, string> = {
 const ru: Record<string, string> = {
   "触发器优化器": "Оптимизатор триггеров",
   "#触发器优化器说明":
-    "Оптимизация триггеров навыков, перенесённая из эталонной реализации: для каждого надетого навыка ищет комбинации условий срабатывания (пороги HP/маны, HP врагов, поддержание баффов и т. д.) при текущей экипировке и цели, прогоняет каждого кандидата парными боевыми симуляциями и независимо перепроверяет лучший вариант на других случайных сидах. Меняются только триггеры навыков главного персонажа; еда и напитки не затрагиваются.",
+    "Для каждого надетого навыка ищет комбинации условий срабатывания (пороги HP/маны, HP врагов, поддержание баффов и т. д.) при текущей экипировке и цели, прогоняет каждого кандидата парными боевыми симуляциями и независимо перепроверяет лучший вариант на других случайных сидах. Меняются только триггеры навыков главного персонажа; еда и напитки не затрагиваются.",
   "目标场景": "Цель",
   "角色": "Персонаж",
   "未导入": "не импортирован",

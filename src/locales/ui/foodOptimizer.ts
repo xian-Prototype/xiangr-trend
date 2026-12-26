@@ -2,7 +2,7 @@
 const zhCn: Record<string, string> = {
   "食物优化器": "食物优化器",
   "#食物优化器说明":
-    "复用参考实现的食物优化内核：按候选食物组合逐个跑战斗模拟，找出在角色存活前提下最省钱的食物搭配。操作顺序是「导入角色数据 → 选目标区域与难度 → 勾选候选食物 → 开始优化」，运行期间可以随时停止。",
+    "按候选食物组合逐个跑战斗模拟，找出在角色存活前提下最省钱的食物搭配。操作顺序是「导入角色数据 → 选目标区域与难度 → 勾选候选食物 → 开始优化」，运行期间可以随时停止。",
   "角色与目标": "角色与目标",
   "导入角色数据": "导入角色数据",
   "导入中…": "导入中…",
@@ -71,7 +71,7 @@ const zhCn: Record<string, string> = {
 const zhTw: Record<string, string> = {
   "食物优化器": "食物優化器",
   "#食物优化器说明":
-    "沿用參考實作的食物優化核心：依候選食物組合逐個跑戰鬥模擬，找出角色存活前提下最省錢的食物搭配。操作順序是「匯入角色資料 → 選目標區域與難度 → 勾選候選食物 → 開始優化」，執行期間可隨時停止。",
+    "依候選食物組合逐個跑戰鬥模擬，找出角色存活前提下最省錢的食物搭配。操作順序是「匯入角色資料 → 選目標區域與難度 → 勾選候選食物 → 開始優化」，執行期間可隨時停止。",
   "角色与目标": "角色與目標",
   "导入角色数据": "匯入角色資料",
   "导入中…": "匯入中…",
@@ -140,7 +140,7 @@ const zhTw: Record<string, string> = {
 const en: Record<string, string> = {
   "食物优化器": "Food Optimizer",
   "#食物优化器说明":
-    "Reuses the reference implementation's food optimizer: it simulates candidate food sets and reports the cheapest set that keeps the character alive. Import your character, pick the target zone and difficulty, select candidate foods, then start. You can stop the run at any time.",
+    "It simulates candidate food sets and reports the cheapest set that keeps the character alive. Import your character, pick the target zone and difficulty, select candidate foods, then start. You can stop the run at any time.",
   "角色与目标": "Character & Target",
   "导入角色数据": "Import Character",
   "导入中…": "Importing…",
@@ -209,7 +209,7 @@ const en: Record<string, string> = {
 const ja: Record<string, string> = {
   "食物优化器": "食事オプティマイザー",
   "#食物优化器说明":
-    "参考実装の食事最適化エンジンをそのまま利用します。候補の食事構成ごとに戦闘シミュレーションを実行し、生存を維持できる中で最も安い構成を探します。キャラクターを読み込み、対象エリアと難易度を選び、候補の食事を選択して開始してください。実行中はいつでも停止できます。",
+    "候補の食事構成ごとに戦闘シミュレーションを実行し、生存を維持できる中で最も安い構成を探します。キャラクターを読み込み、対象エリアと難易度を選び、候補の食事を選択して開始してください。実行中はいつでも停止できます。",
   "角色与目标": "キャラクターと目標",
   "导入角色数据": "キャラクターを読み込む",
   "导入中…": "読み込み中…",
@@ -278,7 +278,7 @@ const ja: Record<string, string> = {
 const ko: Record<string, string> = {
   "食物优化器": "음식 최적화",
   "#食物优化器说明":
-    "참조 구현의 음식 최적화 엔진을 그대로 사용합니다. 후보 음식 조합마다 전투 시뮬레이션을 실행해, 생존을 유지하면서 가장 저렴한 조합을 찾습니다. 캐릭터를 먼저 가져오고 대상 지역과 난이도를 고른 뒤 후보 음식을 선택해 시작하세요. 실행 중 언제든지 중지할 수 있습니다.",
+    "후보 음식 조합마다 전투 시뮬레이션을 실행해, 생존을 유지하면서 가장 저렴한 조합을 찾습니다. 캐릭터를 먼저 가져오고 대상 지역과 난이도를 고른 뒤 후보 음식을 선택해 시작하세요. 실행 중 언제든지 중지할 수 있습니다.",
   "角色与目标": "캐릭터 및 목표",
   "导入角色数据": "캐릭터 가져오기",
   "导入中…": "가져오는 중…",
@@ -347,7 +347,7 @@ const ko: Record<string, string> = {
 const fr: Record<string, string> = {
   "食物优化器": "Optimiseur de nourriture",
   "#食物优化器说明":
-    "Réutilise le moteur d'optimisation de l'implémentation de référence : chaque combinaison de nourriture candidate est simulée pour trouver la moins chère qui garde le personnage en vie. Importez le personnage, choisissez la zone et la difficulté, sélectionnez les nourritures candidates puis lancez. L'exécution peut être arrêtée à tout moment.",
+    "Chaque combinaison de nourriture candidate est simulée pour trouver la moins chère qui garde le personnage en vie. Importez le personnage, choisissez la zone et la difficulté, sélectionnez les nourritures candidates puis lancez. L'exécution peut être arrêtée à tout moment.",
   "角色与目标": "Personnage et cible",
   "导入角色数据": "Importer le personnage",
   "导入中…": "Importation…",
@@ -416,7 +416,7 @@ const fr: Record<string, string> = {
 const es: Record<string, string> = {
   "食物优化器": "Optimizador de comida",
   "#食物优化器说明":
-    "Reutiliza el motor de optimización de la implementación de referencia: simula cada combinación de comida candidata y devuelve la más barata que mantiene vivo al personaje. Importa el personaje, elige la zona y la dificultad, selecciona las comidas candidatas y comienza. Puedes detenerlo en cualquier momento.",
+    "Simula cada combinación de comida candidata y devuelve la más barata que mantiene vivo al personaje. Importa el personaje, elige la zona y la dificultad, selecciona las comidas candidatas y comienza. Puedes detenerlo en cualquier momento.",
   "角色与目标": "Personaje y objetivo",
   "导入角色数据": "Importar personaje",
   "导入中…": "Importando…",
@@ -485,7 +485,7 @@ const es: Record<string, string> = {
 const pt: Record<string, string> = {
   "食物优化器": "Otimizador de comida",
   "#食物优化器说明":
-    "Reutiliza o motor de otimização da implementação de referência: simula cada combinação de comida candidata e mostra a mais barata que mantém o personagem vivo. Importe o personagem, escolha a zona e a dificuldade, selecione as comidas candidatas e inicie. Pode parar a qualquer momento.",
+    "Simula cada combinação de comida candidata e mostra a mais barata que mantém o personagem vivo. Importe o personagem, escolha a zona e a dificuldade, selecione as comidas candidatas e inicie. Pode parar a qualquer momento.",
   "角色与目标": "Personagem e alvo",
   "导入角色数据": "Importar personagem",
   "导入中…": "Importando…",
@@ -554,7 +554,7 @@ const pt: Record<string, string> = {
 const ru: Record<string, string> = {
   "食物优化器": "Оптимизатор еды",
   "#食物优化器说明":
-    "Используется движок оптимизации еды из эталонной реализации: каждая комбинация еды симулируется боя, чтобы найти самую дешёвую, при которой персонаж выживает. Импортируйте персонажа, выберите зону и сложность, отметьте кандидатов и запустите. Запуск можно остановить в любой момент.",
+    "Каждая комбинация еды симулируется в бою, чтобы найти самую дешёвую, при которой персонаж выживает. Импортируйте персонажа, выберите зону и сложность, отметьте кандидатов и запустите. Запуск можно остановить в любой момент.",
   "角色与目标": "Персонаж и цель",
   "导入角色数据": "Импорт персонажа",
   "导入中…": "Импорт…",
