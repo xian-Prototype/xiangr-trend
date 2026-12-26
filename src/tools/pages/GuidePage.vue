@@ -38,13 +38,13 @@ const tocGroups = computed<GuideTocGroup[]>(() => [
       { id: "dungeon", label: t("地牢收益") },
       { id: "skilling", label: t("生活技能路线") },
       { id: "optimizers", label: t("优化器") },
-      { id: "queue", label: t("队列与多轮结果") }
+      { id: "queue", label: t("队列与多轮结果") },
+      { id: "settings", label: t("设置") }
     ]
   },
   {
     label: t("通用"),
     items: [
-      { id: "settings", label: t("设置") },
       { id: "troubleshooting", label: t("常见问题") }
     ]
   }
@@ -584,12 +584,25 @@ async function selectSection(id: string) {
   color: var(--text-3);
 }
 
+/* 目录分组小标题：加粗字重 + 字距 + 右侧细线，与可点击的章节条目明显区分 */
 .toc-group-label {
-  margin-top: 10px;
-  padding: 0 8px 2px;
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  margin: 12px 0 2px;
+  padding: 0 8px;
+  font-family: var(--font-ui);
   font-size: 11px;
-  letter-spacing: 0.06em;
-  color: var(--text-3);
+  font-weight: 600;
+  letter-spacing: 0.1em;
+  color: color-mix(in srgb, var(--text) 62%, transparent);
+}
+
+.toc-group-label::after {
+  flex: 1;
+  height: 1px;
+  content: "";
+  background: var(--line);
 }
 
 .toc-item {
