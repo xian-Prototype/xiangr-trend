@@ -1003,6 +1003,25 @@
   gap: 2px;
 }
 
+.tool-drawer-group + .tool-drawer-group,
+.tool-drawer-group + .tool-drawer-item {
+  margin-top: 6px;
+}
+
+/* 嵌套子折叠组（生活向功能里的「打野」）：缩小一级并沿用父级缩进 */
+.tool-drawer-group.is-sub {
+  gap: 0;
+}
+
+.tool-drawer-group.is-sub > .tool-drawer-group-head {
+  padding: 7px 8px;
+  font-size: 13px;
+}
+
+.tool-drawer-group.is-sub > .tool-drawer-group-items {
+  padding-left: 12px;
+}
+
 .tool-drawer-group-head {
   display: flex;
   gap: 11px;
