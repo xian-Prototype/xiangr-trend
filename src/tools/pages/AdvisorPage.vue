@@ -6,9 +6,10 @@ import { cancelAdvisorScan, runAdvisorScan } from "@/tools/vendor/advisorClient"
 import type { AdvisorRow } from "@/tools/vendor/advisorClient"
 import { parseSnapshot } from "@/tools/calculator/assets"
 import { readJSON } from "@/lib/storage"
-import { parsePartySnapshotText, readPartySnapshots } from "@/lib/characterBridge"
+import { CHARACTER_IMPORTED_EVENT, parsePartySnapshotText, readPartySnapshots } from "@/lib/characterBridge"
 import { navigateTool } from "@/tools/router"
 import ToolSelect from "@/tools/components/tool/ToolSelect.vue"
+import ImportPrompt from "@/tools/components/tool/ImportPrompt.vue"
 import ToolItemIcon from "@/tools/components/ToolItemIcon.vue"
 import HelpTip from "@/tools/components/tool/HelpTip.vue"
 import * as Format from "@/tools/utils/format"
@@ -171,6 +172,13 @@ function loadSnapshot() {
   return parsed.ok ? (parsed.payload as Record<string, any>) : null
 }
 
+/** 是否有可用的角色快照（未导入时显示引导提示，导入后随事件刷新） */
+const hasSnapshot = ref(Boolean(loadSnapshot()))
+
+function refreshSnapshotPresence() {
+  hasSnapshot.value = Boolean(loadSnapshot())
+}
+
 /** 队友快照与配装覆盖：两者按下标对齐，覆盖来自战斗模拟页保存的参数 */
 function loadPartyForCombat(combat: Record<string, any>) {
   const overrides = (combat.partyLoadouts || {}) as Record<string, any>
@@ -232,8 +240,9 @@ async function start() {
     return
   }
   const snapshot = loadSnapshot()
+  hasSnapshot.value = Boolean(snapshot)
   if (!snapshot) {
-    runError.value = t("请先在主站使用一键导入角色快照")
+    runError.value = ""
     return
   }
   if (isIroncow.value && params.value.dropItemHrids.length === 0) {
@@ -267,7 +276,12 @@ async function start() {
     lastCandidateCount.value = result.candidateCount
   } catch (error: any) {
     const message = String(error?.message || error)
-    runError.value = message === "snapshot-required" ? t("请先在主站使用一键导入角色快照") : message
+    if (message === "snapshot-required") {
+      runError.value = ""
+      refreshSnapshotPresence()
+    } else {
+      runError.value = message
+    }
   } finally {
     running.value = false
   }
@@ -367,6 +381,12 @@ const CARD_TITLES: Record<string, string> = {
 
 onMounted(() => {
   ensureLoaded()
+  refreshSnapshotPresence()
+  window.addEventListener(CHARACTER_IMPORTED_EVENT, refreshSnapshotPresence)
+})
+
+onBeforeUnmount(() => {
+  window.removeEventListener(CHARACTER_IMPORTED_EVENT, refreshSnapshotPresence)
 })
 </script>
 
@@ -510,9 +530,10 @@ onMounted(() => {
         {{ t("游戏数据加载失败，请检查网络连接后重试") }}
         <span class="calc-error-detail">{{ loadError }}</span>
       </p>
-      <p v-if="runError" class="calc-error">
+      <p v-else-if="runError" class="calc-error">
         {{ runError }}
       </p>
+      <ImportPrompt v-else-if="!hasSnapshot" class="advisor-import-prompt" />
     </section>
 
     <section v-if="topCards.length" class="tool-card">
@@ -741,5 +762,9 @@ onMounted(() => {
 .tool-table thead th:nth-child(3) {
   cursor: pointer;
   user-select: none;
+}
+
+.advisor-import-prompt {
+  margin-top: 12px;
 }
 </style>

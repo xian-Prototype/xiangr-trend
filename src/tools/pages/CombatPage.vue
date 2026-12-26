@@ -33,6 +33,7 @@ import {
 } from "@/lib/characterBridge"
 import ToolItemIcon from "@/tools/components/ToolItemIcon.vue"
 import ToolCombobox from "@/tools/components/tool/ToolCombobox.vue"
+import ImportPrompt from "@/tools/components/tool/ImportPrompt.vue"
 import ToolSelect from "@/tools/components/tool/ToolSelect.vue"
 import HelpTip from "@/tools/components/tool/HelpTip.vue"
 import * as Format from "@/tools/utils/format"
@@ -3275,12 +3276,10 @@ function errorText(code: string) {
       <p v-if="loadError" class="load-error">
         {{ t("游戏数据加载失败，请检查网络连接后重试") }}
       </p>
-      <p v-else-if="runError" class="load-error">
+      <p v-else-if="runError && runError !== 'snapshot-required'" class="load-error">
         {{ errorText(runError) }}
       </p>
-      <p v-else-if="!snapshot" class="combat-note">
-        {{ t("请先在主站使用一键导入角色快照") }}
-      </p>
+      <ImportPrompt v-else-if="!snapshot" class="combat-import-prompt" />
     </section>
 
     <div v-if="showResultRegion" class="result-region">
@@ -5224,6 +5223,10 @@ function errorText(code: string) {
   margin: 8px 0 0;
   font-size: 13px;
   color: var(--tool-text-muted, #8a8f98);
+}
+
+.combat-import-prompt {
+  margin-top: 14px;
 }
 
 .labyrinth-extra {
