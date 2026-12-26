@@ -8,8 +8,6 @@ import * as Format from "@/tools/utils/format"
 import { useTrans } from "@/locales"
 import { unwrapStationSnapshot } from "@/tools/vendor/foodOptimizerBridge"
 import {
-  abilityDetailMap,
-  actionDetailMap,
   applyBudgetTarget,
   BUDGET_OPTIMIZER_DEFAULT_BAND_RATIO,
   BUDGET_OPTIMIZER_EVIDENCE_BAND_FREE,
@@ -35,11 +33,8 @@ import {
   BUDGET_OPTIMIZER_STOP_SIGNIFICANCE,
   BUDGET_OPTIMIZER_STOP_STEP_LIMIT,
   budgetOptimizerBusy,
-  equipmentTypeDetailMap,
   getBudgetOptimizerStore,
-  houseRoomDetailMap,
   isValidBudgetOptimizerSettings,
-  itemDetailMap,
   resolveBudgetEvidenceBand,
   resolveBudgetHigh,
   resolveBudgetObjectiveMetricKey,
@@ -192,30 +187,36 @@ const difficultyValue = computed({
 
 /* ------------------------------ 名称解析 ------------------------------ */
 
-function pickName(map: Record<string, any> | undefined, hrid: string) {
-  const name = map?.[hrid]?.name
+/**
+ * 展示名一律读本站已加载的游戏数据（与食物优化器同源）：参考站的数据桥在模块导入时
+ * 就固化了快照，主站页面静态引用它时游戏数据尚未绑定，只会拿到空表并回退成 hrid。
+ */
+const gameData = computed<Record<string, any>>(() => (gameStore.gameData as Record<string, any>) || {})
+
+function pickName(mapKey: string, hrid: string) {
+  const name = gameData.value?.[mapKey]?.[hrid]?.name
   return name ? t(String(name)) : hrid
 }
 
 function itemName(hrid: string) {
-  return pickName(itemDetailMap as Record<string, any>, hrid)
+  return pickName("itemDetailMap", hrid)
 }
 
 function abilityName(hrid: string) {
-  return pickName(abilityDetailMap as Record<string, any>, hrid)
+  return pickName("abilityDetailMap", hrid)
 }
 
 function roomName(hrid: string) {
-  return pickName(houseRoomDetailMap as Record<string, any>, hrid)
+  return pickName("houseRoomDetailMap", hrid)
 }
 
 function actionName(hrid: string) {
-  return pickName(actionDetailMap as Record<string, any>, hrid)
+  return pickName("actionDetailMap", hrid)
 }
 
 function slotName(slotKey: string) {
   const key = slotKey === "weapon" ? "main_hand" : slotKey.replace(/^\/equipment_types\//, "")
-  const name = (equipmentTypeDetailMap as Record<string, any>)?.[`/equipment_types/${key}`]?.name
+  const name = gameData.value?.equipmentTypeDetailMap?.[`/equipment_types/${key}`]?.name
   if (name) {
     return t(String(name))
   }
@@ -946,6 +947,18 @@ function stepChangeText(step: StepRecord) {
 /* ------------------------------ 生命周期 ------------------------------ */
 
 onMounted(() => {
+  // 一次性迁移：旧默认预算 1000M 计算太慢，若本地存的仍是这个旧默认值则改小为新的 100M。
+  const migrationKey = "budget-optimizer-budget-default-migrated"
+  try {
+    if (!localStorage.getItem(migrationKey)) {
+      if (Number(settings.value.budgetCoins) === 1_000_000_000) {
+        commitSetting({ budgetCoins: 100_000_000 })
+      }
+      localStorage.setItem(migrationKey, "1")
+    }
+  } catch {
+    // localStorage 不可用时跳过迁移，不影响页面使用
+  }
   if (!targetHrid.value) {
     const list = params.value.useDungeon ? store.options?.dungeons || [] : store.options?.zones || []
     targetHrid.value = String(list[0]?.hrid || "")

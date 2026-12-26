@@ -109,6 +109,3 @@ export function applyBudgetTarget(
   settings.difficultyTier = Math.max(0, Math.floor(Number(target.difficultyTier) || 0))
   store.normalizeDifficulty?.()
 }
-
-/** 结果里用到的展示名称来源（本站自带的游戏数据索引） */
-export { abilityDetailMap, actionDetailMap, equipmentTypeDetailMap, houseRoomDetailMap, itemDetailMap } from "@/tools/vendor/combat/combatDataBridge.js"

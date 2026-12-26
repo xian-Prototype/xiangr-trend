@@ -25,12 +25,12 @@ import zhTw from "./zh-tw"
 // 官方语言包只含物品/动作名，栏目名等界面文案由 ../ui 补充，其余缺失文案用英文兜底
 export default {
   en: { ...en, ...dungeon.en, ...combat.en, ...advisor.en, ...foodOptimizer.en, ...budgetOptimizer.en, ...skilling.en, ...assets.en, ...wip.en },
-  zhCn: { ...zhCn, ...dungeon.zhCn, ...combat.zhCn, ...advisor.zhCn, ...foodOptimizer.zhCn, ...skilling.zhCn, ...assets.zhCn, ...wip.zhCn },
+  zhCn: { ...zhCn, ...dungeon.zhCn, ...combat.zhCn, ...advisor.zhCn, ...foodOptimizer.zhCn, ...budgetOptimizer.zhCn, ...skilling.zhCn, ...assets.zhCn, ...wip.zhCn },
   zhTw: { ...zhTw, ...dungeon.zhTw, ...combat.zhTw, ...advisor.zhTw, ...foodOptimizer.zhTw, ...budgetOptimizer.zhTw, ...skilling.zhTw, ...assets.zhTw, ...wip.zhTw },
-  ja: { ...en, ...ja, ...uiJa, ...dungeon.ja, ...combat.ja, ...advisor.ja, ...foodOptimizer.ja, ...budgetOptimizer.en, ...skilling.ja, ...assets.ja, ...wip.ja },
-  ko: { ...en, ...ko, ...uiKo, ...dungeon.ko, ...combat.ko, ...advisor.ko, ...foodOptimizer.ko, ...budgetOptimizer.en, ...skilling.ko, ...assets.ko, ...wip.ko },
-  fr: { ...en, ...fr, ...uiFr, ...dungeon.fr, ...combat.fr, ...advisor.fr, ...foodOptimizer.fr, ...budgetOptimizer.en, ...skilling.fr, ...assets.fr, ...wip.fr },
-  es: { ...en, ...es, ...uiEs, ...dungeon.es, ...combat.es, ...advisor.es, ...foodOptimizer.es, ...budgetOptimizer.en, ...skilling.es, ...assets.es, ...wip.es },
-  pt: { ...en, ...pt, ...uiPt, ...dungeon.pt, ...combat.pt, ...advisor.pt, ...foodOptimizer.pt, ...budgetOptimizer.en, ...skilling.pt, ...assets.pt, ...wip.pt },
-  ru: { ...en, ...ru, ...uiRu, ...dungeon.ru, ...combat.ru, ...advisor.ru, ...foodOptimizer.ru, ...budgetOptimizer.en, ...skilling.ru, ...assets.ru, ...wip.ru }
+  ja: { ...en, ...ja, ...uiJa, ...dungeon.ja, ...combat.ja, ...advisor.ja, ...foodOptimizer.ja, ...budgetOptimizer.ja, ...skilling.ja, ...assets.ja, ...wip.ja },
+  ko: { ...en, ...ko, ...uiKo, ...dungeon.ko, ...combat.ko, ...advisor.ko, ...foodOptimizer.ko, ...budgetOptimizer.ko, ...skilling.ko, ...assets.ko, ...wip.ko },
+  fr: { ...en, ...fr, ...uiFr, ...dungeon.fr, ...combat.fr, ...advisor.fr, ...foodOptimizer.fr, ...budgetOptimizer.fr, ...skilling.fr, ...assets.fr, ...wip.fr },
+  es: { ...en, ...es, ...uiEs, ...dungeon.es, ...combat.es, ...advisor.es, ...foodOptimizer.es, ...budgetOptimizer.es, ...skilling.es, ...assets.es, ...wip.es },
+  pt: { ...en, ...pt, ...uiPt, ...dungeon.pt, ...combat.pt, ...advisor.pt, ...foodOptimizer.pt, ...budgetOptimizer.pt, ...skilling.pt, ...assets.pt, ...wip.pt },
+  ru: { ...en, ...ru, ...uiRu, ...dungeon.ru, ...combat.ru, ...advisor.ru, ...foodOptimizer.ru, ...budgetOptimizer.ru, ...skilling.ru, ...assets.ru, ...wip.ru }
 }

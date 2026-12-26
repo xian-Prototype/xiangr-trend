@@ -42,7 +42,9 @@ import { BUY_SIDE_ASSET_SCORE_SOURCES } from './assetScorePresentation.js';
 import { deepClone, isPlainObject, normalizeBaselineSaleSide, toFiniteNumber } from './utils.js';
 
 // ── 常量 ──────────────────────────────────────────────────────────────
-export const BUDGET_OPTIMIZER_DEFAULT_BUDGET_COINS = 1_000_000_000;
+// 本地站内页默认预算由 1000M 下调为 100M：链会按预算一路买到额度耗尽，1000M 时步数与
+// 候选评估量都太大、单次运行耗时过长；用户仍可在页面里改大。
+export const BUDGET_OPTIMIZER_DEFAULT_BUDGET_COINS = 100_000_000;
 export const BUDGET_OPTIMIZER_DEFAULT_BAND_RATIO = 0.2;
 export const BUDGET_OPTIMIZER_MAX_BAND_RATIO = 0.5;
 export const BUDGET_OPTIMIZER_DEFAULT_SIMULATION_HOURS = 24;
