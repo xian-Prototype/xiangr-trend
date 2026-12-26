@@ -1183,6 +1183,16 @@ onMounted(() => {
 </template>
 
 <style scoped>
+/* 全页统一正文与标题字体，数值才用等宽字体（与站内其它页面一致） */
+.tool-page {
+  font-family: var(--font-ui);
+}
+
+.tool-title,
+.tool-card-title {
+  font-family: var(--font-display);
+}
+
 .title-row {
   display: inline-flex;
   align-items: flex-start;
@@ -1205,7 +1215,10 @@ onMounted(() => {
   grid-template-columns: repeat(4, minmax(0, 1fr));
 }
 
-.filter-bar .tool-label {
+/* 站内默认 .tool-label 是等宽大写英文样式，中文标签沿用会字距不齐，这里统一成正文字体 */
+.filter-bar .tool-label,
+.party-block .tool-label {
+  font-family: var(--font-ui);
   font-size: 12px;
   letter-spacing: 0.06em;
   white-space: nowrap;
@@ -1233,6 +1246,7 @@ onMounted(() => {
   border-radius: 999px;
   background: transparent;
   color: var(--text-2);
+  font-family: var(--font-ui);
   font-size: 13px;
   cursor: pointer;
   transition: border-color 0.18s var(--ease), color 0.18s var(--ease), background 0.18s var(--ease);
@@ -1312,8 +1326,9 @@ onMounted(() => {
 
 .kpi-value {
   font-family: var(--font-mono);
-  font-size: 16px;
+  font-size: 17px;
   font-weight: 600;
+  font-variant-numeric: tabular-nums;
   color: var(--text);
 }
 
@@ -1393,9 +1408,10 @@ onMounted(() => {
   color: var(--text);
 }
 
+/* 这一行是「中文标签 + 数值」的混排，整段走正文字体，数值用等宽数字对齐 */
 .result-delta {
-  font-family: var(--font-mono);
-  font-size: 13px;
+  font-size: 12.5px;
+  font-variant-numeric: tabular-nums;
   color: var(--text-3);
 }
 
@@ -1418,7 +1434,7 @@ onMounted(() => {
 
 .verify-label {
   font-size: 11.5px;
-  letter-spacing: 0.04em;
+  letter-spacing: 0.06em;
   color: var(--text-3);
 }
 
@@ -1435,9 +1451,10 @@ onMounted(() => {
   color: #d9534f;
 }
 
+/* 「复验 N 轮 · p = 0.012」同为中文与数值混排，用正文字体 + 等宽数字 */
 .verify-sub {
-  font-family: var(--font-mono);
-  font-size: 12px;
+  font-size: 12.5px;
+  font-variant-numeric: tabular-nums;
   color: var(--text-3);
 }
 
@@ -1475,8 +1492,8 @@ onMounted(() => {
 
 .ability-score {
   margin-left: auto;
-  font-family: var(--font-mono);
   font-size: 12px;
+  font-variant-numeric: tabular-nums;
   color: var(--text-3);
 }
 
@@ -1497,14 +1514,17 @@ onMounted(() => {
 }
 
 .config-label {
-  font-size: 11px;
-  letter-spacing: 0.04em;
+  font-size: 11.5px;
+  letter-spacing: 0.06em;
   color: var(--text-3);
 }
 
+/* 触发器条目是本地化句子（条件名 + 比较符），用正文字体而不是等宽字体，
+   否则中文字符会被等宽字体带去字距，和页内其它文案明显不齐。 */
 .config-line {
-  font-family: var(--font-mono);
-  font-size: 12px;
+  font-family: var(--font-ui);
+  font-size: 12.5px;
+  line-height: 1.55;
   color: var(--text-2);
   white-space: pre-wrap;
   word-break: break-word;
@@ -1535,6 +1555,7 @@ onMounted(() => {
   margin-top: 6px;
   border-collapse: collapse;
   font-size: 12.5px;
+  line-height: 1.5;
 }
 
 .net-table td {
@@ -1549,6 +1570,12 @@ onMounted(() => {
 
 .net-delta {
   font-family: var(--font-mono);
+  font-size: 12px;
+}
+
+.net-verdict {
+  font-size: 12px;
+  color: var(--text-3);
 }
 
 .net-verdict.is-positive {
