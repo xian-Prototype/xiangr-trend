@@ -18,6 +18,7 @@ export type ToolRouteKey =
   | "foodoptimizer"
   | "budgetoptimizer"
   | "triggeroptimizer"
+  | "queue"
   | "skilling"
   | "assets"
 
@@ -50,6 +51,7 @@ export const TOOL_ROUTES: ToolRouteMeta[] = [
   { key: "foodoptimizer", title: "食物优化器", icon: "foodoptimizer" },
   { key: "budgetoptimizer", title: "预算优化器", icon: "budgetoptimizer" },
   { key: "triggeroptimizer", title: "触发器优化器", icon: "triggeroptimizer" },
+  { key: "queue", title: "队列", icon: "queue" },
   { key: "skilling", title: "技能路线", icon: "skilling" },
   { key: "assets", title: "资产估值", icon: "assets" }
 ]

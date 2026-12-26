@@ -21,6 +21,7 @@ export const TOOL_PAGE_COMPONENTS: Partial<Record<ToolRouteKey, ReturnType<typeo
   foodoptimizer: defineAsyncComponent(() => import("./pages/FoodOptimizerPage.vue")),
   budgetoptimizer: defineAsyncComponent(() => import("./pages/BudgetOptimizerPage.vue")),
   triggeroptimizer: defineAsyncComponent(() => import("./pages/TriggerOptimizerPage.vue")),
+  queue: defineAsyncComponent(() => import("./pages/QueuePage.vue")),
   skilling: defineAsyncComponent(() => import("./pages/SkillingPage.vue")),
   assets: defineAsyncComponent(() => import("./pages/AssetsPage.vue"))
 }
