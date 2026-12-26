@@ -43,9 +43,6 @@ async function onImport() {
         <button type="button" class="tool-btn is-primary import-prompt-import" :disabled="importing" @click="onImport">
           {{ importing ? t("导入中…") : t("从主站导入") }}
         </button>
-        <a class="tool-btn is-ghost import-prompt-action" href="#/assets">
-          {{ t("前往资产估值并导入") }}
-        </a>
       </div>
       <p v-if="importError" class="import-prompt-error">
         {{ importError }}
@@ -116,19 +113,6 @@ async function onImport() {
 
 .import-prompt-import.tool-btn {
   text-decoration: none;
-}
-
-.import-prompt-action.tool-btn {
-  border-color: color-mix(in srgb, var(--text-3) 45%, var(--line-strong));
-  background: var(--panel);
-  color: var(--text);
-  text-decoration: none;
-}
-
-.import-prompt-action.tool-btn:hover {
-  border-color: var(--brass);
-  background: color-mix(in srgb, var(--brass) 10%, transparent);
-  color: var(--brass);
 }
 
 .import-prompt-error {
