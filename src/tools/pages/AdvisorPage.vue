@@ -10,6 +10,8 @@ import { CHARACTER_IMPORTED_EVENT, parsePartySnapshotText, readPartySnapshots } 
 import { navigateTool } from "@/tools/router"
 import ToolSelect from "@/tools/components/tool/ToolSelect.vue"
 import ImportPrompt from "@/tools/components/tool/ImportPrompt.vue"
+import ScriptInstallHint from "@/tools/components/tool/ScriptInstallHint.vue"
+import { useImportScriptState } from "@/tools/composables/useImportScriptState"
 import ToolItemIcon from "@/tools/components/ToolItemIcon.vue"
 import HelpTip from "@/tools/components/tool/HelpTip.vue"
 import * as Format from "@/tools/utils/format"
@@ -49,6 +51,7 @@ const DEFAULT_PARAMS: AdvisorParams = {
 }
 
 const t = useTrans()
+const { missing: importScriptMissing } = useImportScriptState()
 const gameStore = useGameStore()
 
 const params = useMemory("advisor-params", DEFAULT_PARAMS) as Ref<AdvisorParams>
@@ -526,6 +529,7 @@ onBeforeUnmount(() => {
         </span>
       </div>
 
+      <ScriptInstallHint class="advisor-import-prompt" />
       <p v-if="loadError" class="calc-error">
         {{ t("游戏数据加载失败，请检查网络连接后重试") }}
         <span class="calc-error-detail">{{ loadError }}</span>
@@ -533,7 +537,7 @@ onBeforeUnmount(() => {
       <p v-else-if="runError" class="calc-error">
         {{ runError }}
       </p>
-      <ImportPrompt v-else-if="!hasSnapshot" class="advisor-import-prompt" />
+      <ImportPrompt v-else-if="!hasSnapshot && !importScriptMissing" class="advisor-import-prompt" />
     </section>
 
     <section v-if="topCards.length" class="tool-card">

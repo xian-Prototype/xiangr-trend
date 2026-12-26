@@ -34,6 +34,8 @@ import {
 import ToolItemIcon from "@/tools/components/ToolItemIcon.vue"
 import ToolCombobox from "@/tools/components/tool/ToolCombobox.vue"
 import ImportPrompt from "@/tools/components/tool/ImportPrompt.vue"
+import ScriptInstallHint from "@/tools/components/tool/ScriptInstallHint.vue"
+import { useImportScriptState } from "@/tools/composables/useImportScriptState"
 import ToolSelect from "@/tools/components/tool/ToolSelect.vue"
 import HelpTip from "@/tools/components/tool/HelpTip.vue"
 import * as Format from "@/tools/utils/format"
@@ -121,6 +123,7 @@ const DEFAULT_PARAMS: CombatParams = {
 
 const t = useTrans()
 const gameStore = useGameStore()
+const { missing: importScriptMissing } = useImportScriptState()
 
 /** 队友配装覆盖归一化：只保留食物/饮品/技能三类槽位，键为队友槽位号 */
 function normalizePartyLoadouts(raw: unknown): Record<string, CombatLoadoutOverride> {
@@ -3273,13 +3276,14 @@ function errorText(code: string) {
       <p v-else-if="params.runScope !== 'single'" class="combat-note">
         {{ t("批量目标数") }}: {{ batchTargets.length }}
       </p>
+      <ScriptInstallHint class="combat-import-prompt" />
       <p v-if="loadError" class="load-error">
         {{ t("游戏数据加载失败，请检查网络连接后重试") }}
       </p>
       <p v-else-if="runError && runError !== 'snapshot-required'" class="load-error">
         {{ errorText(runError) }}
       </p>
-      <ImportPrompt v-else-if="!snapshot" class="combat-import-prompt" />
+      <ImportPrompt v-else-if="!snapshot && !importScriptMissing" class="combat-import-prompt" />
     </section>
 
     <div v-if="showResultRegion" class="result-region">

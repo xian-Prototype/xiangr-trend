@@ -12,6 +12,7 @@ import * as Format from "@/tools/utils/format"
 import { getKeyOf } from "@/tools/utils/game"
 import { ACTION_ICON_KEYS } from "@/tools/utils/actionIconKeys"
 import HelpTip from "@/tools/components/tool/HelpTip.vue"
+import ScriptInstallHint from "@/tools/components/tool/ScriptInstallHint.vue"
 import ToolSelect from "@/tools/components/tool/ToolSelect.vue"
 import ToolItemIcon from "@/tools/components/ToolItemIcon.vue"
 import { useTrans } from "@/locales"
@@ -376,6 +377,8 @@ function duration(hours: number) {
           </span>
         </div>
       </div>
+
+      <ScriptInstallHint />
 
       <form class="filter-bar" @submit.prevent>
         <label class="tool-field field-skill">

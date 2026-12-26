@@ -5,6 +5,7 @@ import { readCharacterSnapshot, readPartySnapshots } from "@/lib/characterBridge
 import ToolSelect from "@/tools/components/tool/ToolSelect.vue"
 import ToolItemIcon from "@/tools/components/ToolItemIcon.vue"
 import HelpTip from "@/tools/components/tool/HelpTip.vue"
+import ScriptInstallHint from "@/tools/components/tool/ScriptInstallHint.vue"
 import * as Format from "@/tools/utils/format"
 import { useTrans } from "@/locales"
 import {
@@ -552,6 +553,7 @@ onMounted(() => {
       <p v-else-if="!imported" class="tool-hint">
         {{ t("尚未导入当前角色，点击右上角「导入角色数据」") }}
       </p>
+      <ScriptInstallHint />
     </section>
 
     <section class="tool-card">

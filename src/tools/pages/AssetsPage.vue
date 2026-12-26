@@ -6,9 +6,10 @@ import { useGameStore } from "@/tools/stores/game"
 import { usePriceStore } from "@/tools/stores/price"
 import * as Format from "@/tools/utils/format"
 import { readJSON, writeJSON } from "@/lib/storage"
-import { CHARACTER_IMPORTED_EVENT, IMPORT_SCRIPT_URL, inspectImportScript, readCharacterSnapshot } from "@/lib/characterBridge"
+import { CHARACTER_IMPORTED_EVENT, readCharacterSnapshot } from "@/lib/characterBridge"
 import ToolItemIcon from "@/tools/components/ToolItemIcon.vue"
 import HelpTip from "@/tools/components/tool/HelpTip.vue"
+import ScriptInstallHint from "@/tools/components/tool/ScriptInstallHint.vue"
 import { useTrans } from "@/locales"
 
 const t = useTrans()
@@ -88,25 +89,12 @@ function clearAll() {
   writeJSON(STORE_KEY, {})
 }
 
-const scriptInstallUrl = IMPORT_SCRIPT_URL
-const scriptState = ref<{ installed: boolean, version: string, latest: string, outdated: boolean } | null>(null)
-
-async function refreshScriptState() {
-  scriptState.value = await inspectImportScript()
-}
-
-onMounted(() => {
-  window.setTimeout(refreshScriptState, 1200)
-  window.setTimeout(refreshScriptState, 3000)
-})
-
 /** 油猴脚本导入成功后会把快照写进 localStorage，这里同步刷新展示 */
 function refreshFromSnapshot() {
   const snapshot = readCharacterSnapshot<{ text?: string }>()
   if (snapshot?.text) {
     apply(snapshot.text, false)
   }
-  refreshScriptState()
 }
 
 onMounted(refreshFromSnapshot)
@@ -182,28 +170,7 @@ function capturedLabel() {
         <input ref="fileInput" type="file" accept=".json,application/json,text/plain" hidden @change="onFile">
       </div>
 
-      <div v-if="scriptState && !scriptState.installed" class="script-hint" role="status">
-        <span class="script-hint-icon" aria-hidden="true">
-          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-            <path d="M12 3v11M7.5 9.5 12 14l4.5-4.5M4 15v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3" />
-          </svg>
-        </span>
-        <p class="script-hint-text">
-          {{ t("未检测到导入脚本，请先安装") }}
-        </p>
-        <a :href="scriptInstallUrl" target="_blank" rel="noopener" class="tool-btn is-ghost script-hint-action">{{ t("安装导入脚本") }}</a>
-      </div>
-      <div v-else-if="scriptState?.outdated" class="script-hint" role="status">
-        <span class="script-hint-icon" aria-hidden="true">
-          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-            <path d="M12 3v11M7.5 9.5 12 14l4.5-4.5M4 15v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3" />
-          </svg>
-        </span>
-        <p class="script-hint-text">
-          {{ t("导入脚本有新版本（{0} → {1}），请更新", [scriptState.version || "?", scriptState.latest]) }}
-        </p>
-        <a :href="scriptInstallUrl" target="_blank" rel="noopener" class="tool-btn is-ghost script-hint-action">{{ t("更新导入脚本") }}</a>
-      </div>
+      <ScriptInstallHint />
 
       <textarea
         v-model="raw"
@@ -350,54 +317,6 @@ function capturedLabel() {
 .tool-muted.is-error {
   margin: 8px 0 0;
   color: var(--down);
-}
-
-/* 导入脚本提示：沿用站内提示卡风格（虚线黄铜边框 + 淡黄底 + 常驻边框按钮） */
-.script-hint {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 10px 12px;
-  align-items: center;
-  margin: 10px 0 0;
-  padding: 10px 12px;
-  border: 1px dashed color-mix(in srgb, var(--brass) 45%, var(--line));
-  border-radius: 10px;
-  background: color-mix(in srgb, var(--brass) 7%, transparent);
-}
-
-.script-hint-icon {
-  display: grid;
-  flex: none;
-  place-items: center;
-  width: 28px;
-  height: 28px;
-  border: 1px solid color-mix(in srgb, var(--brass) 42%, transparent);
-  border-radius: 8px;
-  background: color-mix(in srgb, var(--brass) 14%, transparent);
-  color: var(--brass);
-}
-
-.script-hint-text {
-  flex: 1 1 200px;
-  min-width: 0;
-  margin: 0;
-  font-size: 12.5px;
-  line-height: 1.6;
-  color: var(--text-2);
-}
-
-.script-hint-action.tool-btn {
-  flex: none;
-  border-color: color-mix(in srgb, var(--text-3) 45%, var(--line-strong));
-  background: var(--panel);
-  color: var(--text);
-  text-decoration: none;
-}
-
-.script-hint-action.tool-btn:hover {
-  border-color: var(--brass);
-  background: color-mix(in srgb, var(--brass) 10%, transparent);
-  color: var(--brass);
 }
 
 .kpi-grid {

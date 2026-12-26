@@ -4,6 +4,7 @@ import { useGameStore } from "@/tools/stores/game"
 import { readCharacterSnapshot, readPartySnapshots } from "@/lib/characterBridge"
 import ToolSelect from "@/tools/components/tool/ToolSelect.vue"
 import HelpTip from "@/tools/components/tool/HelpTip.vue"
+import ScriptInstallHint from "@/tools/components/tool/ScriptInstallHint.vue"
 import * as Format from "@/tools/utils/format"
 import { useTrans } from "@/locales"
 import { unwrapStationSnapshot } from "@/tools/vendor/foodOptimizerBridge"
@@ -1026,6 +1027,7 @@ onMounted(() => {
       <p v-else class="tool-hint">
         {{ t("当前角色：{0} · {1} T{2}", [activePlayerName, targetHrid ? actionName(targetHrid) : "—", params.difficultyTier || 0]) }}
       </p>
+      <ScriptInstallHint />
     </section>
 
     <!-- 优化设置 -->
