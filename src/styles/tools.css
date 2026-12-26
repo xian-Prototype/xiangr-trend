@@ -1003,33 +1003,6 @@
   gap: 2px;
 }
 
-/* 抽屉分组标题（战斗向玩家功能 / 其他工具） */
-.tool-drawer-section-label {
-  display: flex;
-  gap: 8px;
-  align-items: baseline;
-  justify-content: space-between;
-  padding: 12px 10px 6px;
-  font-family: var(--font-ui);
-  font-size: 11.5px;
-  font-weight: 600;
-  letter-spacing: 0.04em;
-  color: var(--text-3);
-}
-
-.tool-drawer-section-label:first-child {
-  padding-top: 2px;
-}
-
-.tool-drawer-section-sub {
-  font-family: var(--font-mono);
-  font-size: 9.5px;
-  font-weight: 500;
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
-  color: color-mix(in srgb, var(--brass) 78%, transparent);
-}
-
 .tool-drawer-group-head {
   display: flex;
   gap: 11px;

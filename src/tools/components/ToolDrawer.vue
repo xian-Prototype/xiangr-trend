@@ -98,10 +98,15 @@ const combatRoutes = computed(() => routesOf(COMBAT_KEYS))
 const beforeJungleRoutes = computed(() => routesOf(BEFORE_JUNGLE_KEYS))
 const afterJungleRoutes = computed(() => routesOf(AFTER_JUNGLE_KEYS))
 const jungleRoutes = computed(() => TOOL_ROUTES.filter(item => JUNGLE_KEYS.includes(item.key)))
+const combatOpen = ref(COMBAT_KEYS.includes(props.current))
+const inCombatGroup = computed(() => COMBAT_KEYS.includes(props.current))
 const jungleOpen = ref(JUNGLE_KEYS.includes(props.current))
 const inJungleGroup = computed(() => JUNGLE_KEYS.includes(props.current))
 
 watch(() => props.current, (current) => {
+  if (COMBAT_KEYS.includes(current)) {
+    combatOpen.value = true
+  }
   if (JUNGLE_KEYS.includes(current)) {
     jungleOpen.value = true
   }
@@ -150,33 +155,50 @@ onBeforeUnmount(() => {
           </header>
 
           <nav class="tool-drawer-list">
-            <div class="tool-drawer-section-label">
-              <span>{{ t("战斗向玩家功能") }}</span>
-              <span class="tool-drawer-section-sub">Combat &amp; Build</span>
-            </div>
-            <button
-              v-for="item in combatRoutes"
-              :key="item.key"
-              type="button"
-              class="tool-drawer-item"
-              :class="{ 'is-active': item.key === current }"
-              @click="pick(item.key)"
-            >
-              <span class="tool-drawer-icon">
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
-                  <path :d="ICONS[item.icon]" />
+            <div class="tool-drawer-group">
+              <button
+                type="button"
+                class="tool-drawer-group-head"
+                :class="{ 'is-open': combatOpen, 'is-active': inCombatGroup }"
+                :aria-expanded="combatOpen"
+                @click="combatOpen = !combatOpen"
+              >
+                <span class="tool-drawer-icon">
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+                    <path :d="ICONS.combat" />
+                  </svg>
+                </span>
+                <span class="tool-drawer-copy">
+                  <span class="tool-drawer-label">{{ t("战斗向玩家功能") }}</span>
+                  <span class="tool-drawer-sub">Combat &amp; Build</span>
+                </span>
+                <svg class="tool-drawer-group-chevron" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="m6 9 6 6 6-6" />
                 </svg>
-              </span>
-              <span class="tool-drawer-copy">
-                <span class="tool-drawer-label">{{ t(item.title) }}</span>
-                <span class="tool-drawer-sub">{{ SUBTITLES[item.key] }}</span>
-              </span>
-            </button>
+              </button>
 
-            <div class="tool-drawer-section-label">
-              <span>{{ t("其他工具") }}</span>
-              <span class="tool-drawer-section-sub">Other Tools</span>
+              <div v-show="combatOpen" class="tool-drawer-group-items">
+                <button
+                  v-for="item in combatRoutes"
+                  :key="item.key"
+                  type="button"
+                  class="tool-drawer-item"
+                  :class="{ 'is-active': item.key === current }"
+                  @click="pick(item.key)"
+                >
+                  <span class="tool-drawer-icon">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+                      <path :d="ICONS[item.icon]" />
+                    </svg>
+                  </span>
+                  <span class="tool-drawer-copy">
+                    <span class="tool-drawer-label">{{ t(item.title) }}</span>
+                    <span class="tool-drawer-sub">{{ SUBTITLES[item.key] }}</span>
+                  </span>
+                </button>
+              </div>
             </div>
+
             <button
               v-for="item in beforeJungleRoutes"
               :key="item.key"
