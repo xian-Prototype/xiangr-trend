@@ -38,6 +38,6 @@
   },
   // 需要被编译的文件列表
   "include": ["**/*.ts", "**/*.tsx", "**/*.vue", "**/*.d.ts"],
-  // 从编译中排除的文件列表
-  "exclude": ["node_modules", "dist"]
+  // 从编译中排除的文件列表（src/ref 为参考站原样代码，保持 JS 原样，不做 TS 类型约束）
+  "exclude": ["node_modules", "dist", "src/ref"]
 }

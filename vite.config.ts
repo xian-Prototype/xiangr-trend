@@ -1,4 +1,5 @@
 import { resolve } from "node:path"
+import tailwindcss from "@tailwindcss/vite"
 import vue from "@vitejs/plugin-vue"
 import AutoImport from "unplugin-auto-import/vite"
 import Components from "unplugin-vue-components/vite"
@@ -37,6 +38,11 @@ export default defineConfig(({ mode }) => {
     },
     build: {
       rollupOptions: {
+        // 本站主应用（index.html）与参考站独立入口（ref.html）并存构建
+        input: {
+          main: resolve(__dirname, "index.html"),
+          ref: resolve(__dirname, "ref.html")
+        },
         output: {
           manualChunks: (id) => {
             if (id.includes("node_modules") && (id.includes("vue") || id.includes("@vue"))) {
@@ -59,6 +65,7 @@ export default defineConfig(({ mode }) => {
         : undefined,
     plugins: [
       vue(),
+      tailwindcss(),
       // 自动按需导入 API
       AutoImport({
         imports: ["vue", "vue-i18n"],
@@ -70,7 +77,11 @@ export default defineConfig(({ mode }) => {
       })
     ],
     define: {
-      __APP_VERSION__: JSON.stringify(process.env.npm_package_version)
+      __APP_VERSION__: JSON.stringify(process.env.npm_package_version),
+      // 参考站构建期注入的主站导入脚本元信息：这里没有对应的脚本构建产物，给空值兜底
+      __MAIN_SITE_IMPORT_SCRIPT_VERSION__: JSON.stringify(""),
+      __MAIN_SITE_IMPORT_SCRIPT_SHA256__: JSON.stringify(""),
+      __MAIN_SITE_IMPORT_SCRIPT_MATCHES__: JSON.stringify([])
     }
   }
 })
