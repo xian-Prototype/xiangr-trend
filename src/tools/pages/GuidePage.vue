@@ -86,10 +86,6 @@ async function selectSection(id: string) {
       <p class="guide-lead">
         {{ t("指南按站内工具分组整理：战斗向功能帮助评估配装与刷图收益，生活向功能覆盖市场、制作、打野、强化与资产估值；点击左侧目录即可切换到对应章节。") }}
       </p>
-      <p class="guide-order">
-        <strong>{{ t("推荐阅读顺序") }}</strong>
-        <span>{{ t("首次使用 → 快速开始 → 战斗模拟 → 优化器 → 队列与多轮结果；其余章节可按需查阅。") }}</span>
-      </p>
     </section>
 
     <div ref="layoutRef" class="guide-layout">
@@ -529,23 +525,6 @@ async function selectSection(id: string) {
   font-size: 13px;
   line-height: 1.75;
   color: var(--text-2);
-}
-
-.guide-order {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px 10px;
-  margin: 0;
-  padding-top: 10px;
-  border-top: 1px dashed var(--line);
-  font-size: 12.5px;
-  line-height: 1.6;
-  color: var(--text-3);
-}
-
-.guide-order strong {
-  color: var(--text);
-  font-weight: 600;
 }
 
 .guide-layout {
