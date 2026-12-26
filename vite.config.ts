@@ -1,5 +1,4 @@
 import { resolve } from "node:path"
-import tailwindcss from "@tailwindcss/vite"
 import vue from "@vitejs/plugin-vue"
 import AutoImport from "unplugin-auto-import/vite"
 import Components from "unplugin-vue-components/vite"
@@ -38,10 +37,8 @@ export default defineConfig(({ mode }) => {
     },
     build: {
       rollupOptions: {
-        // 本站主应用（index.html）与参考站独立入口（ref.html）并存构建
         input: {
-          main: resolve(__dirname, "index.html"),
-          ref: resolve(__dirname, "ref.html")
+          main: resolve(__dirname, "index.html")
         },
         output: {
           manualChunks: (id) => {
@@ -65,7 +62,6 @@ export default defineConfig(({ mode }) => {
         : undefined,
     plugins: [
       vue(),
-      tailwindcss(),
       // 自动按需导入 API
       AutoImport({
         imports: ["vue", "vue-i18n"],

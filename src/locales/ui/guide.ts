@@ -68,8 +68,8 @@ const zhTw: Record<string, string> = {
   "加入变体": "加入變體",
   "在队列页导入角色并选择目标场景，点击「设为基准」保存当前配置为基准。":
     "在佇列頁匯入角色並選擇目標場景，點擊「設為基準」儲存目前設定為基準。",
-  "到优化器页面点「应用方案」（或在完整模拟器里修改配置），再回到队列页点「加入队列」。":
-    "到優化器頁面點「套用方案」（或在完整模擬器裡修改設定），再回到佇列頁點「加入佇列」。",
+  "到优化器页面点「应用方案」（或在战斗模拟里修改配置），再回到队列页点「加入队列」。":
+    "到優化器頁面點「套用方案」（或在戰鬥模擬裡修改設定），再回到佇列頁點「加入佇列」。",
   "运行队列": "執行佇列",
   "点击「运行队列」，页面会显示进度与上次运行状态。":
     "點擊「執行佇列」，頁面會顯示進度與上次執行狀態。",
@@ -119,8 +119,8 @@ const zhTw: Record<string, string> = {
   "需要先在队列页设置基准、至少加入一个变体，并完成一次运行；多轮结果不会读取战斗模拟页的单次结果。":
     "需要先在佇列頁設定基準、至少加入一個變體，並完成一次執行；多輪結果不會讀取戰鬥模擬頁的單次結果。",
   "为什么「加入队列」提示没有差异？": "為什麼「加入佇列」提示沒有差異？",
-  "当前角色配置与基准完全一致。请先在某个优化器里点「应用方案」，或在完整模拟器里修改配置后再回来加入队列。":
-    "目前角色設定與基準完全一致。請先在某個優化器裡點「套用方案」，或在完整模擬器裡修改設定後再回來加入佇列。",
+  "当前角色配置与基准完全一致。请先在某个优化器里点「应用方案」，或在战斗模拟里修改配置后再回来加入队列。":
+    "目前角色設定與基準完全一致。請先在某個優化器裡點「套用方案」，或在戰鬥模擬裡修改設定後再回來加入佇列。",
   "刷新页面后设置或角色数据会丢失吗？": "重新整理頁面後設定或角色資料會遺失嗎？",
   "全局设置、价格与配装预设保存在本地浏览器存储中，刷新后保留；角色快照需要在战斗模拟页重新导入。":
     "全域設定、價格與配裝預設儲存在本機瀏覽器儲存中，重新整理後保留；角色快照需要在戰鬥模擬頁重新匯入。",
@@ -189,8 +189,8 @@ const en: Record<string, string> = {
   "加入变体": "Add Variant",
   "在队列页导入角色并选择目标场景，点击「设为基准」保存当前配置为基准。":
     "On the Queue page, import the character and pick the target, then click “Set baseline” to save the current build as the baseline.",
-  "到优化器页面点「应用方案」（或在完整模拟器里修改配置），再回到队列页点「加入队列」。":
-    "Apply a result on an optimizer page (or edit the build in the full simulator), then come back to the Queue page and click “Add to queue”.",
+  "到优化器页面点「应用方案」（或在战斗模拟里修改配置），再回到队列页点「加入队列」。":
+    "Apply a result on an optimizer page (or edit the build on the Combat Simulation page), then come back to the Queue page and click “Add to queue”.",
   "运行队列": "Run Queue",
   "点击「运行队列」，页面会显示进度与上次运行状态。":
     "Click “Run queue”; the page shows progress and the last run status.",
@@ -240,8 +240,8 @@ const en: Record<string, string> = {
   "需要先在队列页设置基准、至少加入一个变体，并完成一次运行；多轮结果不会读取战斗模拟页的单次结果。":
     "Set the baseline on the Queue page, add at least one variant and finish a run first; Multi-round Results does not read single runs from the Combat Simulation page.",
   "为什么「加入队列」提示没有差异？": "Why does “Add to queue” say there is no difference?",
-  "当前角色配置与基准完全一致。请先在某个优化器里点「应用方案」，或在完整模拟器里修改配置后再回来加入队列。":
-    "The current build is identical to the baseline. Apply a result in an optimizer, or edit the build in the full simulator, then come back and add it to the queue.",
+  "当前角色配置与基准完全一致。请先在某个优化器里点「应用方案」，或在战斗模拟里修改配置后再回来加入队列。":
+    "The current build is identical to the baseline. Apply a result in an optimizer, or edit the build on the Combat Simulation page, then come back and add it to the queue.",
   "刷新页面后设置或角色数据会丢失吗？": "Will settings or character data be lost after a refresh?",
   "全局设置、价格与配装预设保存在本地浏览器存储中，刷新后保留；角色快照需要在战斗模拟页重新导入。":
     "Global settings, prices and equipment presets are kept in local browser storage and survive a refresh; character snapshots need to be re-imported on the Combat Simulation page.",
@@ -310,8 +310,8 @@ const ja: Record<string, string> = {
   "加入变体": "バリエーションを追加",
   "在队列页导入角色并选择目标场景，点击「设为基准」保存当前配置为基准。":
     "キューページでキャラクターを読み込み対象シーンを選び、「ベースラインを設定」で現在の構成を基準として保存します。",
-  "到优化器页面点「应用方案」（或在完整模拟器里修改配置），再回到队列页点「加入队列」。":
-    "オプティマイザーページで「プランを適用」（またはフルシミュレーターで設定を変更）し、キューページに戻って「キューに追加」を押します。",
+  "到优化器页面点「应用方案」（或在战斗模拟里修改配置），再回到队列页点「加入队列」。":
+    "オプティマイザーページで「プランを適用」（または戦闘シミュレーションで設定を変更）し、キューページに戻って「キューに追加」を押します。",
   "运行队列": "キューを実行",
   "点击「运行队列」，页面会显示进度与上次运行状态。":
     "「キューを実行」を押すと、進捗と前回の実行状態が表示されます。",
@@ -361,8 +361,8 @@ const ja: Record<string, string> = {
   "需要先在队列页设置基准、至少加入一个变体，并完成一次运行；多轮结果不会读取战斗模拟页的单次结果。":
     "キューページでベースラインを設定し、バリエーションを 1 つ以上追加して一度実行する必要があります。複数ラウンド結果は戦闘シミュレーターページの単発結果を読み込みません。",
   "为什么「加入队列」提示没有差异？": "「キューに追加」で差異がないと言われるのはなぜ？",
-  "当前角色配置与基准完全一致。请先在某个优化器里点「应用方案」，或在完整模拟器里修改配置后再回来加入队列。":
-    "現在のキャラクター設定がベースラインと完全に同じです。まずいずれかのオプティマイザーで「プランを適用」するか、フルシミュレーターで設定を変更してから戻って追加してください。",
+  "当前角色配置与基准完全一致。请先在某个优化器里点「应用方案」，或在战斗模拟里修改配置后再回来加入队列。":
+    "現在のキャラクター設定がベースラインと完全に同じです。まずいずれかのオプティマイザーで「プランを適用」するか、戦闘シミュレーションで設定を変更してから戻って追加してください。",
   "刷新页面后设置或角色数据会丢失吗？": "ページ再読み込みで設定やキャラクターデータは消えますか？",
   "全局设置、价格与配装预设保存在本地浏览器存储中，刷新后保留；角色快照需要在战斗模拟页重新导入。":
     "全体設定・価格・装備プリセットはブラウザのローカルストレージに保存され、再読み込み後も残ります。キャラクタースナップショットは戦闘シミュレーターページで再読み込みが必要です。",
@@ -431,8 +431,8 @@ const ko: Record<string, string> = {
   "加入变体": "변형 추가",
   "在队列页导入角色并选择目标场景，点击「设为基准」保存当前配置为基准。":
     "대기열 페이지에서 캐릭터를 가져오고 대상 시나리오를 선택한 뒤 「기준 설정」으로 현재 구성을 기준으로 저장합니다.",
-  "到优化器页面点「应用方案」（或在完整模拟器里修改配置），再回到队列页点「加入队列」。":
-    "옵티마이저 페이지에서 「방안 적용」(또는 전체 시뮬레이터에서 설정 변경) 후 대기열 페이지로 돌아와 「대기열에 추가」를 누르세요.",
+  "到优化器页面点「应用方案」（或在战斗模拟里修改配置），再回到队列页点「加入队列」。":
+    "옵티마이저 페이지에서 「방안 적용」(또는 전투 시뮬레이션에서 설정 변경) 후 대기열 페이지로 돌아와 「대기열에 추가」를 누르세요.",
   "运行队列": "대기열 실행",
   "点击「运行队列」，页面会显示进度与上次运行状态。":
     "「대기열 실행」을 누르면 진행률과 마지막 실행 상태가 표시됩니다.",
@@ -482,8 +482,8 @@ const ko: Record<string, string> = {
   "需要先在队列页设置基准、至少加入一个变体，并完成一次运行；多轮结果不会读取战斗模拟页的单次结果。":
     "대기열 페이지에서 기준을 설정하고 변형을 최소 1개 추가해 한 번 실행해야 합니다. 다중 라운드 결과는 전투 시뮬레이터 페이지의 단일 결과를 읽지 않습니다.",
   "为什么「加入队列」提示没有差异？": "「대기열에 추가」에서 차이가 없다고 나오는 이유는?",
-  "当前角色配置与基准完全一致。请先在某个优化器里点「应用方案」，或在完整模拟器里修改配置后再回来加入队列。":
-    "현재 캐릭터 설정이 기준과 완전히 같습니다. 먼저 옵티마이저에서 「방안 적용」을 누르거나 전체 시뮬레이터에서 설정을 바꾼 뒤 돌아와 추가하세요.",
+  "当前角色配置与基准完全一致。请先在某个优化器里点「应用方案」，或在战斗模拟里修改配置后再回来加入队列。":
+    "현재 캐릭터 설정이 기준과 완전히 같습니다. 먼저 옵티마이저에서 「방안 적용」을 누르거나 전투 시뮬레이션에서 설정을 바꾼 뒤 돌아와 추가하세요.",
   "刷新页面后设置或角色数据会丢失吗？": "새로고침 후 설정이나 캐릭터 데이터가 사라지나요?",
   "全局设置、价格与配装预设保存在本地浏览器存储中，刷新后保留；角色快照需要在战斗模拟页重新导入。":
     "전역 설정, 가격, 장비 프리셋은 브라우저 로컬 저장소에 보관되어 새로고침 후에도 남습니다. 캐릭터 스냅샷은 전투 시뮬레이터 페이지에서 다시 가져와야 합니다.",
@@ -552,8 +552,8 @@ const fr: Record<string, string> = {
   "加入变体": "Ajouter une variante",
   "在队列页导入角色并选择目标场景，点击「设为基准」保存当前配置为基准。":
     "Sur la page File, importez le personnage, choisissez la cible, puis cliquez sur « Définir la référence » pour enregistrer la configuration actuelle.",
-  "到优化器页面点「应用方案」（或在完整模拟器里修改配置），再回到队列页点「加入队列」。":
-    "Cliquez sur « Appliquer le plan » dans un optimiseur (ou modifiez la configuration dans le simulateur complet), puis revenez sur la page File pour « Ajouter à la file ».",
+  "到优化器页面点「应用方案」（或在战斗模拟里修改配置），再回到队列页点「加入队列」。":
+    "Cliquez sur « Appliquer le plan » dans un optimiseur (ou modifiez la configuration dans la simulation de combat), puis revenez sur la page File pour « Ajouter à la file ».",
   "运行队列": "Lancer la file",
   "点击「运行队列」，页面会显示进度与上次运行状态。":
     "Cliquez sur « Lancer la file » ; la page affiche la progression et l'état de la dernière exécution.",
@@ -603,8 +603,8 @@ const fr: Record<string, string> = {
   "需要先在队列页设置基准、至少加入一个变体，并完成一次运行；多轮结果不会读取战斗模拟页的单次结果。":
     "Définissez d'abord la référence sur la page File, ajoutez au moins une variante et terminez une exécution ; les résultats multi-manches ne lisent pas les exécutions uniques du simulateur de combat.",
   "为什么「加入队列」提示没有差异？": "Pourquoi « Ajouter à la file » indique-t-il aucune différence ?",
-  "当前角色配置与基准完全一致。请先在某个优化器里点「应用方案」，或在完整模拟器里修改配置后再回来加入队列。":
-    "La configuration actuelle est identique à la référence. Appliquez d'abord un résultat dans un optimiseur, ou modifiez la configuration dans le simulateur complet, puis revenez ajouter à la file.",
+  "当前角色配置与基准完全一致。请先在某个优化器里点「应用方案」，或在战斗模拟里修改配置后再回来加入队列。":
+    "La configuration actuelle est identique à la référence. Appliquez d'abord un résultat dans un optimiseur, ou modifiez la configuration dans la simulation de combat, puis revenez ajouter à la file.",
   "刷新页面后设置或角色数据会丢失吗？": "Les paramètres ou les données de personnage disparaissent-ils après actualisation ?",
   "全局设置、价格与配装预设保存在本地浏览器存储中，刷新后保留；角色快照需要在战斗模拟页重新导入。":
     "Les paramètres globaux, les prix et les presets d'équipement sont conservés dans le stockage local du navigateur ; l'instantané du personnage doit être réimporté sur la page Simulateur de combat.",
@@ -673,8 +673,8 @@ const es: Record<string, string> = {
   "加入变体": "Añadir variante",
   "在队列页导入角色并选择目标场景，点击「设为基准」保存当前配置为基准。":
     "En la página Cola importa el personaje, elige el objetivo y pulsa «Definir referencia» para guardar la configuración actual.",
-  "到优化器页面点「应用方案」（或在完整模拟器里修改配置），再回到队列页点「加入队列」。":
-    "Pulsa «Aplicar plan» en un optimizador (o edita la configuración en el simulador completo) y vuelve a la página Cola para «Añadir a la cola».",
+  "到优化器页面点「应用方案」（或在战斗模拟里修改配置），再回到队列页点「加入队列」。":
+    "Pulsa «Aplicar plan» en un optimizador (o edita la configuración en la simulación de combate) y vuelve a la página Cola para «Añadir a la cola».",
   "运行队列": "Ejecutar cola",
   "点击「运行队列」，页面会显示进度与上次运行状态。":
     "Pulsa «Ejecutar cola»; la página muestra el progreso y el estado de la última ejecución.",
@@ -724,8 +724,8 @@ const es: Record<string, string> = {
   "需要先在队列页设置基准、至少加入一个变体，并完成一次运行；多轮结果不会读取战斗模拟页的单次结果。":
     "Define primero la referencia en la página Cola, añade al menos una variante y completa una ejecución; los resultados multirronda no leen ejecuciones únicas del simulador de combate.",
   "为什么「加入队列」提示没有差异？": "¿Por qué «Añadir a la cola» dice que no hay diferencias?",
-  "当前角色配置与基准完全一致。请先在某个优化器里点「应用方案」，或在完整模拟器里修改配置后再回来加入队列。":
-    "La configuración actual es idéntica a la referencia. Aplica primero un resultado en un optimizador o edita la configuración en el simulador completo y luego vuelve a añadir a la cola.",
+  "当前角色配置与基准完全一致。请先在某个优化器里点「应用方案」，或在战斗模拟里修改配置后再回来加入队列。":
+    "La configuración actual es idéntica a la referencia. Aplica primero un resultado en un optimizador o edita la configuración en la simulación de combate y luego vuelve a añadir a la cola.",
   "刷新页面后设置或角色数据会丢失吗？": "¿Se pierden los ajustes o los datos del personaje al refrescar?",
   "全局设置、价格与配装预设保存在本地浏览器存储中，刷新后保留；角色快照需要在战斗模拟页重新导入。":
     "Los ajustes globales, precios y presets de equipo se guardan en el almacenamiento local del navegador y se conservan al refrescar; la instantánea del personaje debe reimportarse en la página Simulador de combate.",
@@ -794,8 +794,8 @@ const pt: Record<string, string> = {
   "加入变体": "Adicionar variante",
   "在队列页导入角色并选择目标场景，点击「设为基准」保存当前配置为基准。":
     "Na página Fila, importe o personagem, escolha o alvo e clique em “Definir linha de base” para salvar a configuração atual.",
-  "到优化器页面点「应用方案」（或在完整模拟器里修改配置），再回到队列页点「加入队列」。":
-    "Clique em “Aplicar plano” em um otimizador (ou altere a configuração no simulador completo) e volte à página Fila para “Adicionar à fila”.",
+  "到优化器页面点「应用方案」（或在战斗模拟里修改配置），再回到队列页点「加入队列」。":
+    "Clique em “Aplicar plano” em um otimizador (ou altere a configuração na simulação de combate) e volte à página Fila para “Adicionar à fila”.",
   "运行队列": "Executar fila",
   "点击「运行队列」，页面会显示进度与上次运行状态。":
     "Clique em “Executar fila”; a página mostra o progresso e o estado da última execução.",
@@ -845,8 +845,8 @@ const pt: Record<string, string> = {
   "需要先在队列页设置基准、至少加入一个变体，并完成一次运行；多轮结果不会读取战斗模拟页的单次结果。":
     "Defina a linha de base na página Fila, adicione pelo menos uma variante e conclua uma execução; os resultados de várias rodadas não leem execuções únicas do simulador de combate.",
   "为什么「加入队列」提示没有差异？": "Por que “Adicionar à fila” diz que não há diferenças?",
-  "当前角色配置与基准完全一致。请先在某个优化器里点「应用方案」，或在完整模拟器里修改配置后再回来加入队列。":
-    "A configuração atual é idêntica à linha de base. Aplique primeiro um resultado em um otimizador ou altere a configuração no simulador completo e depois volte para adicionar à fila.",
+  "当前角色配置与基准完全一致。请先在某个优化器里点「应用方案」，或在战斗模拟里修改配置后再回来加入队列。":
+    "A configuração atual é idêntica à linha de base. Aplique primeiro um resultado em um otimizador ou altere a configuração na simulação de combate e depois volte para adicionar à fila.",
   "刷新页面后设置或角色数据会丢失吗？": "Configurações ou dados do personagem se perdem ao atualizar a página?",
   "全局设置、价格与配装预设保存在本地浏览器存储中，刷新后保留；角色快照需要在战斗模拟页重新导入。":
     "Configurações globais, preços e presets de equipamento ficam no armazenamento local do navegador e permanecem após atualizar; o snapshot do personagem precisa ser reimportado na página Simulador de Combate.",
@@ -915,8 +915,8 @@ const ru: Record<string, string> = {
   "加入变体": "Добавление варианта",
   "在队列页导入角色并选择目标场景，点击「设为基准」保存当前配置为基准。":
     "На странице очереди импортируйте персонажа, выберите цель и нажмите «Задать эталон», чтобы сохранить текущую сборку как эталон.",
-  "到优化器页面点「应用方案」（或在完整模拟器里修改配置），再回到队列页点「加入队列」。":
-    "Нажмите «Применить план» в оптимизаторе (или измените сборку в полном симуляторе) и вернитесь на страницу очереди, чтобы нажать «Добавить в очередь».",
+  "到优化器页面点「应用方案」（或在战斗模拟里修改配置），再回到队列页点「加入队列」。":
+    "Нажмите «Применить план» в оптимизаторе (или измените сборку в симуляции боя) и вернитесь на страницу очереди, чтобы нажать «Добавить в очередь».",
   "运行队列": "Запуск очереди",
   "点击「运行队列」，页面会显示进度与上次运行状态。":
     "Нажмите «Запустить очередь» — страница покажет прогресс и статус последнего запуска.",
@@ -966,8 +966,8 @@ const ru: Record<string, string> = {
   "需要先在队列页设置基准、至少加入一个变体，并完成一次运行；多轮结果不会读取战斗模拟页的单次结果。":
     "Сначала задайте эталон на странице очереди, добавьте хотя бы один вариант и завершите запуск; многораундовые результаты не читают одиночные запуски симулятора боя.",
   "为什么「加入队列」提示没有差异？": "Почему «Добавить в очередь» пишет, что различий нет?",
-  "当前角色配置与基准完全一致。请先在某个优化器里点「应用方案」，或在完整模拟器里修改配置后再回来加入队列。":
-    "Текущая сборка полностью совпадает с эталоном. Сначала нажмите «Применить план» в оптимизаторе или измените сборку в полном симуляторе, затем вернитесь и добавьте в очередь.",
+  "当前角色配置与基准完全一致。请先在某个优化器里点「应用方案」，或在战斗模拟里修改配置后再回来加入队列。":
+    "Текущая сборка полностью совпадает с эталоном. Сначала нажмите «Применить план» в оптимизаторе или измените сборку в симуляции боя, затем вернитесь и добавьте в очередь.",
   "刷新页面后设置或角色数据会丢失吗？": "Пропадут ли настройки или данные персонажа после обновления страницы?",
   "全局设置、价格与配装预设保存在本地浏览器存储中，刷新后保留；角色快照需要在战斗模拟页重新导入。":
     "Общие настройки, цены и пресеты экипировки сохраняются в локальном хранилище браузера и остаются после обновления; слепок персонажа нужно заново импортировать на странице симулятора боя.",

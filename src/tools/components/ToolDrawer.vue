@@ -189,25 +189,6 @@ onBeforeUnmount(() => {
               </div>
             </div>
 
-            <!-- 参考实现入口：参考站（MWICombatSimulator）以独立入口 ref.html 并存运行，
-                 新标签页打开，避免两套 hash 路由互抢当前 URL。 -->
-            <a
-              class="tool-drawer-item"
-              href="ref.html#/home"
-              target="_blank"
-              rel="noopener noreferrer"
-              @click="emit('close')"
-            >
-              <span class="tool-drawer-icon">
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
-                  <path d="M14 4h6v6M20 4l-8 8M10 4H5a1 1 0 0 0-1 1v14a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-5" />
-                </svg>
-              </span>
-              <span class="tool-drawer-copy">
-                <span class="tool-drawer-label">{{ t("完整模拟器") }}</span>
-                <span class="tool-drawer-sub">Full Simulator · New Tab</span>
-              </span>
-            </a>
           </nav>
 
           <footer class="tool-drawer-foot">

@@ -6,9 +6,9 @@
 //
 // 依赖注入（t / number / getOfficialGameText）而不是在模块里 import composable：
 // 这里是纯函数集合，能被单测直接驱动，也不绑定 Vue 生命周期。
-import { TRIGGER_OPTIMIZER_CANDIDATE_LABEL_KEYS } from '../../services/triggerOptimizerCandidates.js';
-import { TRIGGER_OPTIMIZER_METRIC_KEYS } from '../../services/triggerOptimizerDomain.js';
-import { getDefaultTriggerDtosForHrid } from '../../services/triggerMapper.js';
+import { TRIGGER_OPTIMIZER_CANDIDATE_LABEL_KEYS } from '../services/triggerOptimizerCandidates.js';
+import { TRIGGER_OPTIMIZER_METRIC_KEYS } from '../services/triggerOptimizerDomain.js';
+import { getDefaultTriggerDtosForHrid } from '../services/triggerMapper.js';
 
 // 原始配置（搜索起点）在报告里的位置（2026-10-07 修正）：
 //   ① 报告自带的 baselineTriggerMap 快照（搜索层收尾时把「搜索起点的 triggerMap」深拷贝进

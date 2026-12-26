@@ -48,7 +48,7 @@ import {
   netMetricSignificanceKey,
   resolveBestTriggers,
   resolveOriginalTriggers
-} from "@/ref/ui/components/triggerOptimizerText.js"
+} from "@/ref/shared/triggerOptimizerText.js"
 // @ts-ignore
 import { RUN_SCOPE_SINGLE } from "@/ref/services/simulationDomain.js"
 
