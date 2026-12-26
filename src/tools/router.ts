@@ -23,6 +23,7 @@ export type ToolRouteKey =
   | "settings"
   | "skilling"
   | "assets"
+  | "guide"
 
 export interface ToolRouteMeta {
   key: ToolRouteKey
@@ -57,7 +58,8 @@ export const TOOL_ROUTES: ToolRouteMeta[] = [
   { key: "multiresults", title: "多轮结果", icon: "multiresults" },
   { key: "settings", title: "设置", icon: "settings" },
   { key: "skilling", title: "技能路线", icon: "skilling" },
-  { key: "assets", title: "资产估值", icon: "assets" }
+  { key: "assets", title: "资产估值", icon: "assets" },
+  { key: "guide", title: "指南", icon: "guide" }
 ]
 
 const ROUTE_KEYS = new Set<string>(TOOL_ROUTES.map(item => item.key))
