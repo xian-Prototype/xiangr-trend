@@ -340,8 +340,6 @@ function refreshSnapshot() {
   rebuildCombatPlayer()
 }
 
-refreshSnapshot()
-
 function onCharacterImported() {
   refreshSnapshot()
 }
@@ -1415,6 +1413,9 @@ function rebuildCombatPlayer() {
     : {}
   triggerTargets.value = list
 }
+
+// 首次快照归一放在装备/等级覆盖等响应式状态声明之后，避免 setup 阶段访问尚未初始化的常量
+refreshSnapshot()
 
 function triggerKindLabel(kind: "ability" | "food" | "drink") {
   return t(TRIGGER_KIND_LABELS[kind])
