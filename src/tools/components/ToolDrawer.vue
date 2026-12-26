@@ -72,7 +72,31 @@ const SUBTITLES: Record<string, string> = {
 
 /** 收纳进「打野」分组的栏目 */
 const JUNGLE_KEYS: ToolRouteKey[] = ["jungle", "pickout", "junglest", "junglerit", "inherit", "decompose"]
-const topRoutes = computed(() => TOOL_ROUTES.filter(item => !JUNGLE_KEYS.includes(item.key)))
+/** 战斗向玩家功能栏：模拟、优化器、技能路线、队列、多轮结果与设置 */
+const COMBAT_KEYS: ToolRouteKey[] = [
+  "combat",
+  "advisor",
+  "foodoptimizer",
+  "budgetoptimizer",
+  "triggeroptimizer",
+  "skilling",
+  "queue",
+  "multiresults",
+  "settings"
+]
+/** 其余工具沿旧抽屉顺序，打野分组仍插在制作炼金之后 */
+const BEFORE_JUNGLE_KEYS: ToolRouteKey[] = ["trend", "dashboard", "manualchemy"]
+const AFTER_JUNGLE_KEYS: ToolRouteKey[] = ["enhancer", "enhancest", "enhanposer", "enhanposest", "dungeon", "assets", "guide"]
+
+function routesOf(keys: ToolRouteKey[]) {
+  return keys
+    .map(key => TOOL_ROUTES.find(item => item.key === key))
+    .filter((item): item is (typeof TOOL_ROUTES)[number] => Boolean(item))
+}
+
+const combatRoutes = computed(() => routesOf(COMBAT_KEYS))
+const beforeJungleRoutes = computed(() => routesOf(BEFORE_JUNGLE_KEYS))
+const afterJungleRoutes = computed(() => routesOf(AFTER_JUNGLE_KEYS))
 const jungleRoutes = computed(() => TOOL_ROUTES.filter(item => JUNGLE_KEYS.includes(item.key)))
 const jungleOpen = ref(JUNGLE_KEYS.includes(props.current))
 const inJungleGroup = computed(() => JUNGLE_KEYS.includes(props.current))
@@ -126,8 +150,35 @@ onBeforeUnmount(() => {
           </header>
 
           <nav class="tool-drawer-list">
+            <div class="tool-drawer-section-label">
+              <span>{{ t("战斗向玩家功能") }}</span>
+              <span class="tool-drawer-section-sub">Combat &amp; Build</span>
+            </div>
             <button
-              v-for="item in topRoutes"
+              v-for="item in combatRoutes"
+              :key="item.key"
+              type="button"
+              class="tool-drawer-item"
+              :class="{ 'is-active': item.key === current }"
+              @click="pick(item.key)"
+            >
+              <span class="tool-drawer-icon">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+                  <path :d="ICONS[item.icon]" />
+                </svg>
+              </span>
+              <span class="tool-drawer-copy">
+                <span class="tool-drawer-label">{{ t(item.title) }}</span>
+                <span class="tool-drawer-sub">{{ SUBTITLES[item.key] }}</span>
+              </span>
+            </button>
+
+            <div class="tool-drawer-section-label">
+              <span>{{ t("其他工具") }}</span>
+              <span class="tool-drawer-section-sub">Other Tools</span>
+            </div>
+            <button
+              v-for="item in beforeJungleRoutes"
               :key="item.key"
               type="button"
               class="tool-drawer-item"
@@ -189,6 +240,24 @@ onBeforeUnmount(() => {
               </div>
             </div>
 
+            <button
+              v-for="item in afterJungleRoutes"
+              :key="item.key"
+              type="button"
+              class="tool-drawer-item"
+              :class="{ 'is-active': item.key === current }"
+              @click="pick(item.key)"
+            >
+              <span class="tool-drawer-icon">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+                  <path :d="ICONS[item.icon]" />
+                </svg>
+              </span>
+              <span class="tool-drawer-copy">
+                <span class="tool-drawer-label">{{ t(item.title) }}</span>
+                <span class="tool-drawer-sub">{{ SUBTITLES[item.key] }}</span>
+              </span>
+            </button>
           </nav>
 
           <footer class="tool-drawer-foot">
