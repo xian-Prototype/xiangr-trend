@@ -14,6 +14,8 @@ export type ToolRouteKey =
   | "enhanposest"
   | "dungeon"
   | "combat"
+  | "advisor"
+  | "foodoptimizer"
   | "skilling"
   | "assets"
 
@@ -42,6 +44,8 @@ export const TOOL_ROUTES: ToolRouteMeta[] = [
   { key: "enhanposest", title: "超级强化分解", icon: "enhanposest" },
   { key: "dungeon", title: "地牢收益", icon: "dungeon" },
   { key: "combat", title: "战斗模拟", icon: "combat" },
+  { key: "advisor", title: "刷图推荐", icon: "advisor" },
+  { key: "foodoptimizer", title: "食物优化器", icon: "foodoptimizer" },
   { key: "skilling", title: "技能路线", icon: "skilling" },
   { key: "assets", title: "资产估值", icon: "assets" }
 ]

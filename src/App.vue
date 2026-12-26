@@ -530,8 +530,8 @@ const drawerOpen = ref(false)
 const isTrend = computed(() => isTrendRoute(toolRoute.value))
 const activeToolPage = computed(() => TOOL_PAGE_COMPONENTS[toolRoute.value])
 
-/** 仍在开发中的工具页：渲染内容后盖一层不可关闭的提示弹窗 */
-const WIP_ROUTES = new Set<string>(["dungeon", "combat", "skilling", "assets"])
+/** 仍在开发中的工具页：渲染内容后盖一层不可关闭的提示弹窗（当前所有页面均已可用，置空即可恢复原行为） */
+const WIP_ROUTES = new Set<string>([])
 const wipRoute = computed(() => WIP_ROUTES.has(toolRoute.value))
 
 watch(toolRoute, (route) => {

@@ -197,18 +197,25 @@ async function handleBatch(message) {
     const imported = importExport.importSoloConfig(JSON.stringify(payload.snapshot || {}), null, null)
     const playerConfigs = [{ ...(imported?.player || {}), id: 1, selected: true }]
     const partySnapshots = Array.isArray(payload.partySnapshots) ? payload.partySnapshots : []
+    const partyPlayers = []
     for (const snapshot of partySnapshots.slice(0, 4)) {
       try {
         const partyImported = importExport.importSoloConfig(JSON.stringify(snapshot || {}), null, null)
         if (partyImported?.player) {
-          playerConfigs.push({ ...partyImported.player, id: playerConfigs.length + 1, selected: true })
+          const config = { ...partyImported.player, id: playerConfigs.length + 1, selected: true }
+          playerConfigs.push(config)
+          partyPlayers.push(config)
+        } else {
+          partyPlayers.push(null)
         }
       } catch (error) {
         // 单个队友快照无法解析时跳过
+        partyPlayers.push(null)
       }
     }
     const playerRefs = playerConfigs.map((config) => ({ id: config.id, name: config.name }))
     await applyLoadoutOverrides(playerConfigs, payload.loadoutId, payload.combatLoadout)
+    await applyPartyLoadoutOverrides(partyPlayers, payload.partyLoadouts)
     applyCombatScrollOverride(playerConfigs, payload.combatScrolls)
     applyBoosterOverrides(playerConfigs, payload.guildBuffLevels, payload.houseRoomLevels, payload.achievementStates)
     applyTriggerOverrides(playerConfigs, payload.triggerOverrides)
@@ -623,6 +630,162 @@ async function applyLoadoutOverrides(playerConfigs, loadoutId, combatLoadout) {
   }
 }
 
+/**
+ * 队友手动配装覆盖：partyPlayers 与 partySnapshots 按下标对齐（解析失败的位置为 null），
+ * partyLoadouts[i] 对应第 i 位队友的 { food, drinks, abilities } 覆盖；留空即沿用快照。
+ */
+async function applyPartyLoadoutOverrides(partyPlayers, partyLoadouts) {
+  if (!Array.isArray(partyPlayers) || !Array.isArray(partyLoadouts)) {
+    return
+  }
+  const targets = partyPlayers
+    .map((player, index) => ({ player, override: partyLoadouts[index] }))
+    .filter((entry) => entry.player && entry.override)
+  if (targets.length === 0) {
+    return
+  }
+  const loadoutApplier = await import('./shared/loadoutApplier.js')
+  for (const { player, override } of targets) {
+    loadoutApplier.applyCustomLoadoutToPlayer(player, override)
+  }
+}
+
+/**
+ * 刷图推荐扫描：一次消息跑完整批候选（每个候选 quick/refine 指定的轮数），
+ * 逐候选回传「参考实现 advisorDomain.summarizeAdvisorTargetResult 的逐轮指标」，
+ * 排名与展示口径完全交给参考实现的 advisorScoring（主线程）。
+ */
+async function handleAdvisor(message) {
+  const startedAt = Date.now()
+  try {
+    bindGameData(message.data)
+    const [importExport, playerMapper, zoneModule, simulation, advisorDomain, seededRandom] = await Promise.all([
+      import('./services/importExportMapper.js'),
+      import('./services/playerMapper.js'),
+      import('./combatsimulator/zone.js'),
+      import('./services/wasmProductionSimulation.js'),
+      import('./services/advisorDomain.js'),
+      import('./services/seededRandom.js')
+    ])
+    const { buildSimulationExtraBuffs } = await import('./shared/simulationExtraBuffs.js')
+
+    const payload = message.payload || {}
+    const imported = importExport.importSoloConfig(JSON.stringify(payload.snapshot || {}), null, null)
+    const playerConfigs = [{ ...(imported?.player || {}), id: 1, selected: true }]
+    const partySnapshots = Array.isArray(payload.partySnapshots) ? payload.partySnapshots : []
+    const partyPlayers = []
+    for (const snapshot of partySnapshots.slice(0, 4)) {
+      try {
+        const partyImported = importExport.importSoloConfig(JSON.stringify(snapshot || {}), null, null)
+        if (partyImported?.player) {
+          const config = { ...partyImported.player, id: playerConfigs.length + 1, selected: true }
+          playerConfigs.push(config)
+          partyPlayers.push(config)
+        } else {
+          partyPlayers.push(null)
+        }
+      } catch (error) {
+        // 单个队友快照无法解析时跳过
+        partyPlayers.push(null)
+      }
+    }
+    const playerRefs = playerConfigs.map((config) => ({ id: config.id, name: config.name }))
+    await applyLoadoutOverrides(playerConfigs, payload.loadoutId, payload.combatLoadout)
+    await applyPartyLoadoutOverrides(partyPlayers, payload.partyLoadouts)
+    applyCombatScrollOverride(playerConfigs, payload.combatScrolls)
+    applyBoosterOverrides(playerConfigs, payload.guildBuffLevels, payload.houseRoomLevels, payload.achievementStates)
+    applyTriggerOverrides(playerConfigs, payload.triggerOverrides)
+    const extraBuffs = buildSimulationExtraBuffs(payload.extra || {})
+
+    const pricing = payload.pricing || {}
+    const pricingOptions = {
+      dropMode: pricing.dropMode === 'ask' ? 'ask' : 'bid',
+      consumableMode: pricing.consumableMode === 'bid' ? 'bid' : 'ask',
+      taxMode: pricing.taxMode === 'none' ? 'none' : 'market',
+      priceTable: payload.priceTable || null
+    }
+
+    const targets = Array.isArray(payload.targets) ? payload.targets : []
+    if (targets.length === 0) {
+      throw new Error('advisor-targets-empty')
+    }
+    const rounds = Math.min(30, Math.max(1, Math.floor(Number(payload.rounds) || 1)))
+    const minutes = Math.max(1, Number(payload.simulationMinutes) || 60)
+    const simulationTimeLimit = minutes * 60 * NANOSECONDS_PER_SECOND
+    const options = {
+      minimalResult: false,
+      logCombatEvents: false,
+      enableHpMpVisualization: false,
+      combatScrollsEnabled: Boolean(payload.combatScrollsEnabled)
+    }
+    const metricPlayerId = String(payload.metricPlayerId || '1')
+    const dropItemHrids = Array.isArray(payload.dropItemHrids) ? payload.dropItemHrids : []
+    const dropItemWeights = payload.dropItemWeights && typeof payload.dropItemWeights === 'object'
+      ? payload.dropItemWeights
+      : {}
+    const seedBase = Number.isFinite(Number(payload.seed))
+      ? Number(payload.seed)
+      : Math.floor(Math.random() * 1e9)
+    const seeds = seededRandom.deriveSeedSet(seedBase, targets.length * rounds)
+
+    for (let index = 0; index < targets.length; index += 1) {
+      const target = targets[index] || {}
+      const roundMetrics = []
+      const errors = []
+      try {
+        const zoneHrid = String(target.zoneHrid || '')
+        if (!zoneHrid) {
+          throw new Error('zone-missing')
+        }
+        const difficultyTier = Math.max(0, Math.floor(Number(target.difficultyTier) || 0))
+        const zone = new (zoneModule.default)(zoneHrid, difficultyTier)
+        const zoneBuffs = zone.buffs || []
+        for (let roundIndex = 0; roundIndex < rounds; roundIndex += 1) {
+          // 每轮重建玩家：参考实现每轮都是独立 worker 运行，玩家状态不跨轮复用。
+          const players = playerMapper.buildPlayersForSimulation(playerConfigs.map((config) => ({ ...config, selected: true })))
+          for (const player of players) {
+            player.zoneBuffs = zoneBuffs
+            player.extraBuffs = extraBuffs
+          }
+          const output = await simulation.tryRunWasmProductionRound({
+            useWasmEngine: true,
+            players,
+            zone,
+            labyrinth: null,
+            seed: seeds[index * rounds + roundIndex],
+            simulationTimeLimit,
+            options
+          })
+          if (!output) {
+            throw new Error('engine-unavailable')
+          }
+          roundMetrics.push(
+            advisorDomain.summarizeAdvisorTargetResult(
+              output.simResult,
+              playerRefs,
+              metricPlayerId,
+              pricingOptions,
+              dropItemHrids,
+              dropItemWeights
+            )
+          )
+        }
+      } catch (error) {
+        errors.push(String(error?.message || error))
+      }
+      post('advisor-progress', {
+        done: index + 1,
+        total: targets.length,
+        results: [{ id: String(target.id || ''), roundMetrics, errors }]
+      })
+    }
+
+    post('advisor-done', { elapsedMs: Date.now() - startedAt })
+  } catch (error) {
+    post('advisor-error', { message: String(error?.message || error) })
+  }
+}
+
 self.onmessage = async (event) => {
   const message = event.data || {}
   if (message.type === 'preview') {
@@ -631,6 +794,10 @@ self.onmessage = async (event) => {
   }
   if (message.type === 'batch') {
     await handleBatch(message)
+    return
+  }
+  if (message.type === 'advisor') {
+    await handleAdvisor(message)
     return
   }
   if (message.type !== 'simulate') {
@@ -668,18 +835,25 @@ self.onmessage = async (event) => {
     const imported = importExport.importSoloConfig(JSON.stringify(message.payload?.snapshot || {}), null, null)
     const playerConfigs = [{ ...(imported?.player || {}), id: 1, selected: true }]
     const partySnapshots = Array.isArray(message.payload?.partySnapshots) ? message.payload.partySnapshots : []
+    const partyPlayers = []
     for (const snapshot of partySnapshots.slice(0, 4)) {
       try {
         const partyImported = importExport.importSoloConfig(JSON.stringify(snapshot || {}), null, null)
         if (partyImported?.player) {
-          playerConfigs.push({ ...partyImported.player, id: playerConfigs.length + 1, selected: true })
+          const config = { ...partyImported.player, id: playerConfigs.length + 1, selected: true }
+          playerConfigs.push(config)
+          partyPlayers.push(config)
+        } else {
+          partyPlayers.push(null)
         }
       } catch (error) {
         // 单个队友快照无法解析时跳过，不阻断整场模拟
+        partyPlayers.push(null)
       }
     }
     const playerRefs = playerConfigs.map((config) => ({ id: config.id, name: config.name }))
     await applyLoadoutOverrides(playerConfigs, message.payload?.loadoutId, message.payload?.combatLoadout)
+    await applyPartyLoadoutOverrides(partyPlayers, message.payload?.partyLoadouts)
     applyCombatScrollOverride(playerConfigs, message.payload?.combatScrolls)
     applyBoosterOverrides(playerConfigs, message.payload?.guildBuffLevels, message.payload?.houseRoomLevels, message.payload?.achievementStates)
     applyTriggerOverrides(playerConfigs, message.payload?.triggerOverrides)

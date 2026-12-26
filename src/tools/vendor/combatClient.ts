@@ -14,6 +14,21 @@ export interface CombatExtraBuffs {
   comDrop: number
 }
 
+/**
+ * postMessage 通过结构化克隆传递参数，Vue 的响应式 Proxy 无法被克隆
+ * （DataCloneError: #<Object> could not be cloned），因此发送前统一转为普通对象。
+ */
+function toPlain<T>(value: T): T {
+  if (value == null || typeof value !== "object") {
+    return value
+  }
+  try {
+    return JSON.parse(JSON.stringify(value)) as T
+  } catch {
+    return value
+  }
+}
+
 /** 与参考实现 store.pricing 同口径的定价设置（dropMode 默认 bid、consumableMode 默认 ask、税档默认 market） */
 export interface CombatPricingOptions {
   dropMode: CombatPriceMode
@@ -74,6 +89,8 @@ export interface CombatSimulationOptions {
   snapshot: Record<string, any> | null
   /** 额外队友快照（同一键格式），按顺序分配 player2..player5 */
   partySnapshots?: Record<string, any>[]
+  /** 与 partySnapshots 下标对齐的队友配装覆盖（null 表示沿用快照） */
+  partyLoadouts?: Array<CombatLoadoutOverride | null>
   extra: CombatExtraBuffs
   pricing: CombatPricingOptions
 }
@@ -162,6 +179,7 @@ export interface CombatPreviewOptions {
   /** 配装与手动槽位覆盖（与本次模拟同口径，否则属性面板会展示快照原始配置） */
   loadoutId?: string
   combatLoadout?: CombatLoadoutOverride | null
+  partyLoadouts?: Array<CombatLoadoutOverride | null>
   snapshot: Record<string, any> | null
   extra: CombatExtraBuffs
 }
@@ -315,6 +333,8 @@ export interface CombatBatchOptions {
   targets: CombatBatchTarget[]
   snapshot: Record<string, any> | null
   partySnapshots?: Record<string, any>[]
+  /** 与 partySnapshots 下标对齐的队友配装覆盖（null 表示沿用快照） */
+  partyLoadouts?: Array<CombatLoadoutOverride | null>
   extra: CombatExtraBuffs
   pricing: CombatPricingOptions
   combatScrollsEnabled: boolean
@@ -383,13 +403,14 @@ export async function runCombatBatchSimulation(options: CombatBatchOptions) {
           extra: options.extra,
           pricing: options.pricing,
           combatScrollsEnabled: options.combatScrollsEnabled,
-          combatScrolls: options.combatScrolls || {},
-          guildBuffLevels: options.guildBuffLevels || {},
-          houseRoomLevels: options.houseRoomLevels || {},
-          achievementStates: options.achievementStates || {},
-          triggerOverrides: options.triggerOverrides || {},
+          combatScrolls: toPlain(options.combatScrolls || {}),
+          guildBuffLevels: toPlain(options.guildBuffLevels || {}),
+          houseRoomLevels: toPlain(options.houseRoomLevels || {}),
+          achievementStates: toPlain(options.achievementStates || {}),
+          triggerOverrides: toPlain(options.triggerOverrides || {}),
           loadoutId: options.loadoutId || "",
-          combatLoadout: options.combatLoadout || null,
+          combatLoadout: toPlain(options.combatLoadout) || null,
+          partyLoadouts: toPlain(options.partyLoadouts) || [],
           simulationMinutes: options.simulationMinutes,
           seed: options.seed,
           priceTable
@@ -451,7 +472,8 @@ export async function previewCombatAttributes(options: CombatPreviewOptions) {
           labyrinthUpgrades: options.labyrinthUpgrades,
           combatScrollsEnabled: options.combatScrollsEnabled,
           loadoutId: options.loadoutId || "",
-          combatLoadout: options.combatLoadout || null,
+          combatLoadout: toPlain(options.combatLoadout) || null,
+          partyLoadouts: toPlain(options.partyLoadouts) || [],
           snapshot: options.snapshot,
           extra: options.extra
         }
@@ -552,13 +574,14 @@ export async function runCombatSimulation(options: CombatSimulationOptions) {
           rounds: options.rounds,
           seed: options.seed,
           combatScrollsEnabled: options.combatScrollsEnabled,
-          combatScrolls: options.combatScrolls || {},
-          guildBuffLevels: options.guildBuffLevels || {},
-          houseRoomLevels: options.houseRoomLevels || {},
-          achievementStates: options.achievementStates || {},
-          triggerOverrides: options.triggerOverrides || {},
+          combatScrolls: toPlain(options.combatScrolls || {}),
+          guildBuffLevels: toPlain(options.guildBuffLevels || {}),
+          houseRoomLevels: toPlain(options.houseRoomLevels || {}),
+          achievementStates: toPlain(options.achievementStates || {}),
+          triggerOverrides: toPlain(options.triggerOverrides || {}),
           loadoutId: options.loadoutId || "",
-          combatLoadout: options.combatLoadout || null,
+          combatLoadout: toPlain(options.combatLoadout) || null,
+          partyLoadouts: toPlain(options.partyLoadouts) || [],
           extra: options.extra,
           pricing: options.pricing,
           priceTable

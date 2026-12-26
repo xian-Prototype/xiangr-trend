@@ -30,6 +30,8 @@ const ICONS: Record<string, string> = {
   enhanposest: "M12 2 3 7l9 5 9-5-9-5ZM3 12l9 5 9-5M3 17l9 5 9-5",
   dungeon: "M6 3h12a1 1 0 0 1 1 1v16a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1ZM9 7h6M9 12h6M9 17h3",
   combat: "M14.5 17.5 3 6 3 3 6 3 17.5 14.5M13 19l6-6M16 16l4 4M19 21l2-2",
+  advisor: "M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20ZM15.6 8.4l-2.1 5.1-5.1 2.1 2.1-5.1 5.1-2.1Z",
+  foodoptimizer: "M5 3v6a3 3 0 0 0 6 0V3M8 9v12M15 3c-1.6 1.6-2 3.4-2 5.5 0 1.8.8 2.5 2 2.5s2-1 2-2.5C17 6.4 16.6 4.6 15 3ZM15 11v10",
   skilling: "M4 20V10M10 20V4M16 20v-7M22 20H2",
   assets: "M4 8h16M4 8l2-4h12l2 4M5 8v11a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V8M9 12h6"
 }
@@ -50,6 +52,8 @@ const SUBTITLES: Record<string, string> = {
   enhanposest: "Super Enhancer Decompose",
   dungeon: "Dungeon Profit",
   combat: "Combat Simulation",
+  advisor: "Run Advisor",
+  foodoptimizer: "Food Optimizer",
   skilling: "Skilling Route",
   assets: "Asset Valuation"
 }
@@ -172,6 +176,26 @@ onBeforeUnmount(() => {
                 </button>
               </div>
             </div>
+
+            <!-- 参考实现入口：参考站（MWICombatSimulator）以独立入口 ref.html 并存运行，
+                 新标签页打开，避免两套 hash 路由互抢当前 URL。 -->
+            <a
+              class="tool-drawer-item"
+              href="ref.html#/home"
+              target="_blank"
+              rel="noopener noreferrer"
+              @click="emit('close')"
+            >
+              <span class="tool-drawer-icon">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M14 4h6v6M20 4l-8 8M10 4H5a1 1 0 0 0-1 1v14a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-5" />
+                </svg>
+              </span>
+              <span class="tool-drawer-copy">
+                <span class="tool-drawer-label">{{ t("完整模拟器") }}</span>
+                <span class="tool-drawer-sub">Full Simulator · New Tab</span>
+              </span>
+            </a>
           </nav>
 
           <footer class="tool-drawer-foot">

@@ -15,6 +15,8 @@ declare module 'vue' {
     MenuPopover: typeof import('./../../src/components/MenuPopover.vue')['default']
     NoticeDialog: typeof import('./../../src/components/NoticeDialog.vue')['default']
     PriceChart: typeof import('./../../src/components/PriceChart.vue')['default']
+    RouterLink: typeof import('vue-router')['RouterLink']
+    RouterView: typeof import('vue-router')['RouterView']
     XmasScene: typeof import('./../../src/components/XmasScene.vue')['default']
   }
 }

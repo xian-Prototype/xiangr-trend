@@ -27,6 +27,7 @@ import {
   appendPartySnapshot,
   CHARACTER_IMPORTED_EVENT,
   PARTY_IMPORTED_EVENT,
+  parsePartySnapshotText,
   readPartySnapshots,
   removePartySnapshot
 } from "@/lib/characterBridge"
@@ -70,6 +71,8 @@ interface CombatParams {
   loadoutId: string
   /** 手动微调的食物/饮品/技能槽；null 表示沿用配装或快照 */
   combatLoadout: CombatLoadoutOverride | null
+  /** 队友配装覆盖：键为队友槽位（playerId），值同 combatLoadout；缺省表示沿用该队友快照 */
+  partyLoadouts: Record<string, CombatLoadoutOverride>
   dropMode: CombatPriceMode
   consumableMode: CombatPriceMode
   taxMode: CombatTaxMode
@@ -86,7 +89,7 @@ const DEFAULT_PARAMS: CombatParams = {
   roomLevel: 100,
   labyrinthCrates: { coffee: "", food: "", tea: "" },
   labyrinthUpgrades: {},
-  simulationMinutes: 60,
+  simulationMinutes: 1440,
   rounds: 1,
   seed: null,
   mooPass: false,
@@ -101,6 +104,7 @@ const DEFAULT_PARAMS: CombatParams = {
   triggerOverrides: {},
   loadoutId: "",
   combatLoadout: null,
+  partyLoadouts: {},
   dropMode: "bid",
   consumableMode: "ask",
   taxMode: "market",
@@ -109,6 +113,28 @@ const DEFAULT_PARAMS: CombatParams = {
 
 const t = useTrans()
 const gameStore = useGameStore()
+
+/** 队友配装覆盖归一化：只保留食物/饮品/技能三类槽位，键为队友槽位号 */
+function normalizePartyLoadouts(raw: unknown): Record<string, CombatLoadoutOverride> {
+  const result: Record<string, CombatLoadoutOverride> = {}
+  if (!raw || typeof raw !== "object") {
+    return result
+  }
+  for (const [playerId, value] of Object.entries(raw as Record<string, any>)) {
+    if (!value || typeof value !== "object") {
+      continue
+    }
+    result[String(playerId)] = {
+      food: [0, 1, 2].map(index => String(value.food?.[index] || "")),
+      drinks: [0, 1, 2].map(index => String(value.drinks?.[index] || "")),
+      abilities: [0, 1, 2, 3, 4].map(index => ({
+        abilityHrid: String(value.abilities?.[index]?.abilityHrid || ""),
+        level: Math.max(1, Math.floor(Number(value.abilities?.[index]?.level) || 1))
+      }))
+    }
+  }
+  return result
+}
 
 /** 旧存档 / 导入存档缺新键时补默认值，并归一化嵌套结构 */
 function normalizeCombatParams(raw: Partial<CombatParams> | null | undefined): CombatParams {
@@ -128,6 +154,7 @@ function normalizeCombatParams(raw: Partial<CombatParams> | null | undefined): C
   next.achievementStates = { ...(next.achievementStates || {}) }
   next.triggerOverrides = { ...(next.triggerOverrides || {}) }
   next.loadoutId = typeof next.loadoutId === "string" ? next.loadoutId : ""
+  next.partyLoadouts = normalizePartyLoadouts(next.partyLoadouts)
   const rawLoadout = next.combatLoadout
   next.combatLoadout = rawLoadout && typeof rawLoadout === "object"
     ? {
@@ -311,14 +338,14 @@ const partyError = ref("")
 function rebuildPartyMembers() {
   const list: PartyMemberInfo[] = []
   for (const entry of readPartySnapshots()) {
-    const parsed = parseSnapshot(String(entry.text || ""))
+    const parsed = parsePartySnapshotText(String(entry.text || ""))
     if (!parsed.ok) {
       continue
     }
     const payload = parsed.payload as Record<string, any>
     list.push({
       playerId: entry.playerId,
-      name: String(payload?.character?.name || `Player ${entry.playerId}`),
+      name: String(parsed.name || payload?.character?.name || `Player ${entry.playerId}`),
       text: entry.text,
       payload
     })
@@ -338,9 +365,12 @@ function addPartyMember() {
     partyError.value = "最多 4 名队友"
     return
   }
-  const parsed = parseSnapshot(text)
+  const parsed = parsePartySnapshotText(text)
   if (!parsed.ok) {
-    partyError.value = "无法解析该快照"
+    // 官方「分享档案」只有公开字段，必须先在资料弹窗打开「装备」标签，脚本才拿得到装配。
+    partyError.value = parsed.needsLoadout
+      ? "分享档案缺少装备数据，请先打开装备标签后再复制"
+      : "无法解析该快照"
     return
   }
   if (!appendPartySnapshot(text)) {
@@ -354,11 +384,150 @@ function addPartyMember() {
 
 function removePartyMember(playerId: number) {
   removePartySnapshot(playerId)
+  if (partyEditorId.value === String(playerId)) {
+    partyEditorId.value = ""
+  }
+  const next = { ...(params.value.partyLoadouts || {}) }
+  delete next[String(playerId)]
+  params.value.partyLoadouts = next
   partyError.value = ""
   rebuildPartyMembers()
 }
 
 const partySnapshots = computed(() => partyMembers.value.map(member => member.payload))
+
+/** 与 partySnapshots 下标对齐的队友配装覆盖；null 表示沿用该队友快照 */
+const partyLoadouts = computed<Array<CombatLoadoutOverride | null>>(() => partyMembers.value.map(member =>
+  params.value.partyLoadouts?.[String(member.playerId)] || null))
+
+/** 正在编辑配装的队友槽位（空字符串表示未展开） */
+const partyEditorId = ref("")
+
+function partyMemberById(playerId: number) {
+  return partyMembers.value.find(member => member.playerId === playerId) || null
+}
+
+function partyOverrideOf(playerId: number): CombatLoadoutOverride | null {
+  return params.value.partyLoadouts?.[String(playerId)] || null
+}
+
+/**
+ * 从队友快照里读出当前战斗消耗品与技能，作为编辑器的初始值。
+ * 消耗品按物品分类拆成食物/饮品；技能按槽位号落位，缺槽位号时顺序填充。
+ */
+function readPartyLoadoutFromSnapshot(member: PartyMemberInfo): CombatLoadoutOverride {
+  const payload = member.payload as Record<string, any>
+  const snapshot = payload.currentCombatLoadout || payload.combatLoadout || payload.currentLoadout || payload.loadout || payload
+  const itemDetailMap = gameStore.gameData?.itemDetailMap || {}
+  const categoryOf = (hrid: string) => String((itemDetailMap as Record<string, any>)[hrid]?.categoryHrid || "")
+  const consumables = Array.isArray(snapshot.combatConsumables) ? snapshot.combatConsumables : []
+  const consumableHrids = consumables.map((entry: any) => String(entry?.itemHrid || "")).filter(Boolean)
+  const food = consumableHrids.filter((hrid: string) => categoryOf(hrid) === "/item_categories/food").slice(0, 3)
+  const drinks = consumableHrids.filter((hrid: string) => categoryOf(hrid) === "/item_categories/drink").slice(0, 3)
+  const abilities: CombatLoadoutOverride["abilities"] = [0, 1, 2, 3, 4].map(() => ({ abilityHrid: "", level: 1 }))
+  const abilityEntries = (Array.isArray(snapshot.equippedAbilities) ? snapshot.equippedAbilities : [])
+    .filter((entry: any) => entry && entry.abilityHrid)
+    .slice()
+    .sort((a: any, b: any) => Number(a.slotNumber || 0) - Number(b.slotNumber || 0))
+  let cursor = 0
+  for (const entry of abilityEntries) {
+    const slot = Math.floor(Number(entry.slotNumber) || 0) - 1
+    const target = slot >= 0 && slot < 5 && !abilities[slot].abilityHrid ? slot : -1
+    const index = target >= 0 ? target : abilities.findIndex(item => !item.abilityHrid)
+    const position = index >= 0 ? index : (cursor < 5 ? cursor : -1)
+    if (position < 0) {
+      break
+    }
+    abilities[position] = {
+      abilityHrid: String(entry.abilityHrid || ""),
+      level: Math.max(1, Math.floor(Number(entry.level) || 1))
+    }
+    cursor = position + 1
+  }
+  return {
+    food: [0, 1, 2].map(index => food[index] || ""),
+    drinks: [0, 1, 2].map(index => drinks[index] || ""),
+    abilities
+  }
+}
+
+/** 展开/收起队友配装编辑区：首次展开时以该队友快照为初始值 */
+function togglePartyEditor(playerId: number) {
+  const key = String(playerId)
+  if (partyEditorId.value === key) {
+    partyEditorId.value = ""
+    return
+  }
+  if (!partyOverrideOf(playerId)) {
+    const member = partyMemberById(playerId)
+    if (member) {
+      params.value.partyLoadouts = {
+        ...(params.value.partyLoadouts || {}),
+        [key]: readPartyLoadoutFromSnapshot(member)
+      }
+    }
+  }
+  partyEditorId.value = key
+}
+
+function writePartyOverride(playerId: number, next: CombatLoadoutOverride) {
+  params.value.partyLoadouts = {
+    ...(params.value.partyLoadouts || {}),
+    [String(playerId)]: next
+  }
+}
+
+function setPartyFood(playerId: number, index: number, value: string) {
+  const current = partyOverrideOf(playerId)
+  if (!current) {
+    return
+  }
+  const food = [...current.food]
+  food[index] = String(value || "")
+  writePartyOverride(playerId, { ...current, food })
+}
+
+function setPartyDrink(playerId: number, index: number, value: string) {
+  const current = partyOverrideOf(playerId)
+  if (!current) {
+    return
+  }
+  const drinks = [...current.drinks]
+  drinks[index] = String(value || "")
+  writePartyOverride(playerId, { ...current, drinks })
+}
+
+function setPartyAbility(playerId: number, index: number, value: string) {
+  const current = partyOverrideOf(playerId)
+  if (!current) {
+    return
+  }
+  const abilities = current.abilities.map(entry => ({ ...entry }))
+  abilities[index] = { abilityHrid: String(value || ""), level: abilities[index]?.level || 1 }
+  writePartyOverride(playerId, { ...current, abilities })
+}
+
+function setPartyAbilityLevel(playerId: number, index: number, event: Event) {
+  const current = partyOverrideOf(playerId)
+  if (!current) {
+    return
+  }
+  const parsed = Math.floor(Number((event.target as HTMLInputElement).value))
+  const abilities = current.abilities.map(entry => ({ ...entry }))
+  abilities[index] = {
+    abilityHrid: abilities[index]?.abilityHrid || "",
+    level: Math.min(400, Math.max(1, Number.isFinite(parsed) ? parsed : 1))
+  }
+  writePartyOverride(playerId, { ...current, abilities })
+}
+
+/** 放弃手动覆盖，恢复该队友快照自带配置 */
+function resetPartyOverride(playerId: number) {
+  const next = { ...(params.value.partyLoadouts || {}) }
+  delete next[String(playerId)]
+  params.value.partyLoadouts = next
+  partyEditorId.value = ""
+}
 
 /** 当前模式下的战斗目标列表：区域 / 地下城（参考实现的 Combat Type 切换） */
 const actionList = computed(() => params.value.useDungeon ? dungeons.value : zones.value)
@@ -1729,9 +1898,17 @@ const showScrollUsage = computed(() =>
 )
 
 const CHART_COLORS = ["#14b8a6", "#f59e0b", "#60a5fa", "#f472b6", "#a78bfa"]
-const CHART_MAX_POINTS = 200
+const CHART_MAX_POINTS = 1200
+/** 图表上下留白（视口百分比），保证 0 与满值都能画在边框内 */
+const CHART_PAD_TOP = 3
+const CHART_PAD_BOTTOM = 3
 
-/** HP/MP 曲线：引擎单轮才采样 timeSeriesData，这里按等距抽样后归一化到 0–100 视口 */
+/**
+ * HP/MP 曲线：与参考站 TimeSeriesChart 同口径——所有玩家共用同一条纵轴（引擎输出的绝对值），
+ * 不逐玩家归一化。引擎每 1000 个事件采样一次（含 maxHp/maxMp），因此：
+ * 1）纵轴上限取所有采样中的真实上限（maxHp/maxMp），曲线不会画出超过上限的值；
+ * 2）缺失采样保持断线，绝不当作 0（否则会出现凭空掉到 0 的假谷）。
+ */
 function buildChartSeries(kind: "hp" | "mp") {
   const raw = simResult.value?.timeSeriesData
   const timestamps: number[] = Array.isArray(raw?.timestamps) ? raw.timestamps.map((value: unknown) => Number(value) || 0) : []
@@ -1739,6 +1916,11 @@ function buildChartSeries(kind: "hp" | "mp") {
     return []
   }
   const players = (raw?.players || {}) as Record<string, Record<string, number[]>>
+  const entries = Object.entries(players)
+  if (entries.length === 0) {
+    return []
+  }
+  const poolKey = kind === "hp" ? "maxHp" : "maxMp"
   const total = timestamps[timestamps.length - 1] || 0
   const count = Math.min(CHART_MAX_POINTS, timestamps.length)
   const stride = count > 1 ? (timestamps.length - 1) / (count - 1) : 1
@@ -1747,28 +1929,78 @@ function buildChartSeries(kind: "hp" | "mp") {
     indices.push(Math.min(timestamps.length - 1, Math.round(index * stride)))
   }
 
-  return Object.entries(players).map(([hrid, series], playerIndex) => {
+  // 纵轴上限：优先取引擎记录的真实上限，取不到时退回观测峰值
+  let axisMax = 0
+  for (const [, series] of entries) {
+    for (const index of indices) {
+      const limit = Number(series?.[poolKey]?.[index])
+      if (Number.isFinite(limit) && limit > axisMax) {
+        axisMax = limit
+      }
+    }
+  }
+  if (axisMax <= 0) {
+    for (const [, series] of entries) {
+      for (const index of indices) {
+        const value = Number(series?.[kind]?.[index])
+        if (Number.isFinite(value) && value > axisMax) {
+          axisMax = value
+        }
+      }
+    }
+  }
+  const scale = Math.max(1, axisMax)
+
+  return entries.map(([hrid, series], playerIndex) => {
     const values = indices.map(index => Number(series?.[kind]?.[index]))
-    const peak = Math.max(1, ...values.filter(value => Number.isFinite(value) && value > 0))
-    const points = indices.map((index, position) => {
+    const limits = indices.map(index => Number(series?.[poolKey]?.[index]))
+    let peak = 0
+    let pool = 0
+    const segments: string[] = []
+    let current: string[] = []
+    indices.forEach((index, position) => {
+      const value = values[position]
+      if (!Number.isFinite(value)) {
+        if (current.length > 0) {
+          segments.push(current.join(" "))
+          current = []
+        }
+        return
+      }
+      const limit = Number.isFinite(limits[position]) && limits[position] > 0 ? limits[position] : scale
+      pool = Math.max(pool, limit)
+      const clamped = Math.min(Math.max(0, value), limit)
+      peak = Math.max(peak, clamped)
       const x = total > 0 ? (timestamps[index] / total) * 100 : (position / Math.max(1, count - 1)) * 100
-      const value = Number.isFinite(values[position]) ? Math.max(0, values[position]) : 0
-      const y = 100 - Math.min(100, (value / peak) * 100)
-      return `${x.toFixed(2)},${y.toFixed(2)}`
-    }).join(" ")
+      // 留出上下各 3% 的边距，避免 0 与满值被 SVG 边框裁掉而看起来"缺一段"
+      const ratio = Math.min(100, (clamped / scale) * 100)
+      const y = CHART_PAD_TOP + (1 - ratio / 100) * (100 - CHART_PAD_TOP - CHART_PAD_BOTTOM)
+      current.push(`${x.toFixed(2)},${y.toFixed(2)}`)
+    })
+    if (current.length > 0) {
+      segments.push(current.join(" "))
+    }
     const row = outcome.value?.summaryRows?.find(item => item.playerHrid === hrid)
     return {
       hrid,
       name: row?.playerName || hrid,
       color: CHART_COLORS[playerIndex % CHART_COLORS.length],
-      points,
-      peak
+      segments,
+      peak,
+      pool: pool > 0 ? pool : scale,
+      scale
     }
   })
 }
 
 const hpSeries = computed(() => buildChartSeries("hp"))
 const mpSeries = computed(() => buildChartSeries("mp"))
+
+/** 引擎每 1000 个战斗事件采样一次，采样点数决定曲线精细度 */
+const seriesSampleCount = computed(() => {
+  const raw = (simResult.value as Record<string, any> | null)?.timeSeriesData
+  return Array.isArray(raw?.timestamps) ? raw.timestamps.length : 0
+})
 
 /** 批量结果顶部统计与 CSV 导出（参考实现 Batch Results 头部的 Targets/Rows/Best Profit） */
 const batchBestRow = computed(() => batchSortedRows.value[0] || null)
@@ -2123,6 +2355,7 @@ async function startBatch() {
       targets,
       snapshot: snapshot.value,
       partySnapshots: partySnapshots.value,
+      partyLoadouts: partyLoadouts.value,
       extra: {
         mooPass: Boolean(params.value.mooPass),
         comExp: Math.min(20, Math.max(0, Math.floor(Number(params.value.comExp) || 0))),
@@ -2214,6 +2447,7 @@ async function start() {
       combatLoadout: params.value.combatLoadout,
       snapshot: snapshot.value,
       partySnapshots: partySnapshots.value,
+      partyLoadouts: partyLoadouts.value,
       extra: {
         mooPass: Boolean(params.value.mooPass),
         comExp: Math.min(20, Math.max(0, Math.floor(Number(params.value.comExp) || 0))),
@@ -2457,11 +2691,77 @@ function errorText(code: string) {
         </div>
 
         <div v-if="partyMembers.length > 0" class="party-list">
-          <div v-for="member in partyMembers" :key="member.playerId" class="party-item">
-            <span class="party-name">{{ member.name }}</span>
-            <button type="button" class="tool-btn is-ghost" @click="removePartyMember(member.playerId)">
-              {{ t("移除") }}
-            </button>
+          <div v-for="member in partyMembers" :key="member.playerId" class="party-member">
+            <div class="party-item">
+              <span class="party-name">{{ member.name }}</span>
+              <span v-if="partyOverrideOf(member.playerId)" class="party-badge">{{ t("已自定义") }}</span>
+              <button type="button" class="tool-btn is-ghost" @click="togglePartyEditor(member.playerId)">
+                {{ partyEditorId === String(member.playerId) ? t("收起") : t("编辑配装") }}
+              </button>
+              <button type="button" class="tool-btn is-ghost" @click="removePartyMember(member.playerId)">
+                {{ t("移除") }}
+              </button>
+            </div>
+
+            <div v-if="partyEditorId === String(member.playerId) && partyOverrideOf(member.playerId)" class="loadout-grid party-loadout-grid">
+              <div class="loadout-block">
+                <h3 class="stat-section-title">
+                  {{ t("食物") }}
+                </h3>
+                <label v-for="index in 3" :key="`party-food-${member.playerId}-${index}`" class="tool-field">
+                  <span class="tool-label">{{ t("食物 {0}", [index]) }}</span>
+                  <ToolSelect
+                    :model-value="partyOverrideOf(member.playerId)?.food?.[index - 1] || ''"
+                    :options="loadoutFoodOptions"
+                    @update:model-value="setPartyFood(member.playerId, index - 1, $event)"
+                  />
+                </label>
+              </div>
+
+              <div class="loadout-block">
+                <h3 class="stat-section-title">
+                  {{ t("饮品") }}
+                </h3>
+                <label v-for="index in 3" :key="`party-drink-${member.playerId}-${index}`" class="tool-field">
+                  <span class="tool-label">{{ t("饮品 {0}", [index]) }}</span>
+                  <ToolSelect
+                    :model-value="partyOverrideOf(member.playerId)?.drinks?.[index - 1] || ''"
+                    :options="loadoutDrinkOptions"
+                    @update:model-value="setPartyDrink(member.playerId, index - 1, $event)"
+                  />
+                </label>
+              </div>
+
+              <div class="loadout-block is-wide">
+                <h3 class="stat-section-title">
+                  {{ t("技能") }}
+                </h3>
+                <div v-for="index in 5" :key="`party-ability-${member.playerId}-${index}`" class="loadout-ability-row">
+                  <span class="loadout-slot-label">{{ t("技能槽 {0}", [index]) }}</span>
+                  <ToolSelect
+                    :model-value="partyOverrideOf(member.playerId)?.abilities?.[index - 1]?.abilityHrid || ''"
+                    :options="loadoutAbilityOptionsForSlot(index - 1)"
+                    @update:model-value="setPartyAbility(member.playerId, index - 1, $event)"
+                  />
+                  <label class="tool-field loadout-level">
+                    <span class="tool-label">{{ t("Lv") }}</span>
+                    <input
+                      class="tool-input is-sm"
+                      type="number"
+                      min="1"
+                      max="400"
+                      :value="partyOverrideOf(member.playerId)?.abilities?.[index - 1]?.level || 1"
+                      @change="setPartyAbilityLevel(member.playerId, index - 1, $event)"
+                    >
+                  </label>
+                </div>
+                <div class="party-loadout-actions">
+                  <button type="button" class="tool-btn is-ghost" @click="resetPartyOverride(member.playerId)">
+                    {{ t("恢复该队友快照") }}
+                  </button>
+                </div>
+              </div>
+            </div>
           </div>
         </div>
 
@@ -2880,28 +3180,43 @@ function errorText(code: string) {
                 {{ t("无数据") }}
               </div>
               <template v-else>
-                <svg class="chart-canvas" viewBox="0 0 100 100" preserveAspectRatio="none">
-                  <polyline
-                    v-for="line in chart.series"
-                    :key="line.hrid"
-                    :points="line.points"
-                    fill="none"
-                    :stroke="line.color"
-                    stroke-width="1"
-                    vector-effect="non-scaling-stroke"
-                  />
-                </svg>
+                <div class="chart-plot">
+                  <div class="chart-axis">
+                    <span>{{ Format.number(chart.series[0]?.scale || 0) }}</span>
+                    <span>{{ Format.number(0) }}</span>
+                  </div>
+                  <svg class="chart-canvas" viewBox="0 0 100 100" preserveAspectRatio="none">
+                    <line
+                      v-for="ratio in [25, 50, 75]"
+                      :key="`grid-${chart.key}-${ratio}`"
+                      x1="0"
+                      :y1="CHART_PAD_TOP + (1 - ratio / 100) * (100 - CHART_PAD_TOP - CHART_PAD_BOTTOM)"
+                      x2="100"
+                      :y2="CHART_PAD_TOP + (1 - ratio / 100) * (100 - CHART_PAD_TOP - CHART_PAD_BOTTOM)"
+                      class="chart-grid-line"
+                    />
+                    <polyline
+                      v-for="segment in chart.series.flatMap(line => line.segments.map((points, index) => ({ key: `${line.hrid}-${index}`, points, color: line.color })))"
+                      :key="segment.key"
+                      :points="segment.points"
+                      fill="none"
+                      :stroke="segment.color"
+                      stroke-width="1"
+                      vector-effect="non-scaling-stroke"
+                    />
+                  </svg>
+                </div>
                 <div class="chart-legend">
                   <span v-for="line in chart.series" :key="`legend-${line.hrid}`" class="chart-legend-item">
                     <i :style="{ background: line.color }" />
-                    {{ line.name }} · {{ Format.number(line.peak) }}
+                    {{ line.name }} · {{ Format.number(line.peak) }} / {{ Format.number(line.pool) }}
                   </span>
                 </div>
               </template>
             </div>
           </div>
           <p class="combat-note">
-            {{ t("曲线按模拟时间归一化，仅单轮模拟采集") }}
+            {{ t("采样 {0} 点 · 每 1000 个战斗事件采集一次，模拟时长越长曲线越细（仅单轮采集）", [seriesSampleCount]) }}
           </p>
         </section>
         </template>
@@ -4199,8 +4514,34 @@ function errorText(code: string) {
   min-width: 0;
 }
 
+.chart-plot {
+  display: flex;
+  gap: 6px;
+  align-items: stretch;
+}
+
+.chart-axis {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  padding: 2px 0 4px;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--text-3);
+  text-align: right;
+}
+
+.chart-grid-line {
+  stroke: color-mix(in srgb, var(--text) 12%, transparent);
+  stroke-width: 1;
+  stroke-dasharray: 2 3;
+  vector-effect: non-scaling-stroke;
+}
+
 .chart-canvas {
   display: block;
+  flex: 1;
+  min-width: 0;
   width: 100%;
   height: 180px;
   border: 1px solid var(--line);
@@ -4765,6 +5106,40 @@ function errorText(code: string) {
   font-size: 13px;
   border: 1px solid var(--tool-border, #2a2f3a);
   border-radius: 8px;
+}
+
+.party-member {
+  display: grid;
+  gap: 8px;
+}
+
+.party-badge {
+  padding: 1px 6px;
+  font-size: 11px;
+  line-height: 1.6;
+  color: var(--brass, #c9a227);
+  border: 1px solid currentColor;
+  border-radius: 999px;
+}
+
+.party-item .party-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.party-loadout-grid {
+  padding: 10px;
+  border: 1px solid var(--tool-border, #2a2f3a);
+  border-radius: 8px;
+}
+
+.party-loadout-actions {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 8px;
 }
 
 .party-add {

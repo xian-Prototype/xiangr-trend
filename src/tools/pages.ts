@@ -17,6 +17,8 @@ export const TOOL_PAGE_COMPONENTS: Partial<Record<ToolRouteKey, ReturnType<typeo
   enhanposest: defineAsyncComponent(() => import("./pages/EnhanposestPage.vue")),
   dungeon: defineAsyncComponent(() => import("./pages/DungeonPage.vue")),
   combat: defineAsyncComponent(() => import("./pages/CombatPage.vue")),
+  advisor: defineAsyncComponent(() => import("./pages/AdvisorPage.vue")),
+  foodoptimizer: defineAsyncComponent(() => import("./pages/FoodOptimizerPage.vue")),
   skilling: defineAsyncComponent(() => import("./pages/SkillingPage.vue")),
   assets: defineAsyncComponent(() => import("./pages/AssetsPage.vue"))
 }

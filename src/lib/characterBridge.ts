@@ -235,8 +235,61 @@ async function fetchLatestScriptVersion() {
   }
 }
 
-export async function inspectImportScript(): Promise<ImportScriptState> {
-  const root = document.documentElement
+/**
+ * 主站「复制角色数据」按钮导出的分享档案（`sharableCharacter` + `currentCombatLoadout`）
+ * 是否可直接作为模拟快照。官方「分享档案」只带公开字段，没有装配数据，不能用于模拟。
+ */
+export interface PartySnapshotParseResult {
+  ok: boolean
+  name: string
+  payload: Record<string, any>
+  /** true 表示是官方分享档案但缺少装配（currentCombatLoadout）数据 */
+  needsLoadout: boolean
+}
+
+/** 兼容两类载荷：本站快照（含 characterItems）与主站复制出的分享装配档案 */
+export function parsePartySnapshotText(text: string): PartySnapshotParseResult {
+  const trimmed = String(text || "").trim()
+  const failed: PartySnapshotParseResult = { ok: false, name: "", payload: {}, needsLoadout: false }
+  if (!trimmed) {
+    return failed
+  }
+  let parsed: any
+  try {
+    parsed = JSON.parse(trimmed)
+  } catch {
+    return failed
+  }
+  const body = parsed && typeof parsed === "object" && parsed.payload && typeof parsed.payload === "object"
+    ? parsed.payload
+    : parsed
+  if (!body || typeof body !== "object") {
+    return failed
+  }
+  if (Array.isArray(body.characterItems)) {
+    return { ok: true, name: String(body.character?.name || ""), payload: body, needsLoadout: false }
+  }
+  const loadout = body.currentCombatLoadout || body.combatLoadout || body.currentLoadout || body.loadout
+  if (body.sharableCharacter && loadout && typeof loadout === "object") {
+    return { ok: true, name: String(body.sharableCharacter.name || ""), payload: body, needsLoadout: false }
+  }
+  // 主站资料弹窗下发的分享档案是「扁平」结构：sharableCharacter + wearableItemMap/
+  // equippedAbilities/combatConsumables 直接挂在顶层（引擎 selectShareableCombatSnapshot
+  // 在该结构下以自身为装配来源），因此有装备表即可导入。
+  if (body.sharableCharacter && body.hideWearableItems !== true) {
+    const wearables = body.wearableItemMap
+    const hasWearables = Boolean(wearables && typeof wearables === "object" && Object.keys(wearables).length > 0)
+    if (hasWearables || Array.isArray(body.equippedAbilities)) {
+      return { ok: true, name: String(body.sharableCharacter.name || ""), payload: body, needsLoadout: false }
+    }
+  }
+  if (body.sharableCharacter) {
+    return { ...failed, needsLoadout: true }
+  }
+  return failed
+}
+
+export async function inspectImportScript(): Promise<ImportScriptState> {  const root = document.documentElement
   const installed =
     root.hasAttribute("data-mwi-tm-import-script") || Boolean(document.getElementById("mwi-tm-import-control"))
   const version = String(root.getAttribute("data-mwi-tm-import-script-version") || "").trim()
