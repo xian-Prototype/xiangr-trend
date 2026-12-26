@@ -1,4 +1,3 @@
-import { combatStyleDetailMap, combatTriggerDependencyDetailMap } from '../combatDataBridge.js';
 // 生产桥：把 JS 侧**已构建**的单位（玩家 / 怪物实例）快照成 Rust `UnitSpec`，
 // 组装 `run_production_simulation` 请求，供 worker / 探针调用。
 //
@@ -15,6 +14,7 @@ import { combatStyleDetailMap, combatTriggerDependencyDetailMap } from '../comba
 // - 调用方必须传入**未初始化**的玩家（`permanentBuffs` 为空，等价 JS t=0 之前）：
 //   房屋 / 公会 / 成就 / 区域 / 额外增益的合并由引擎在 t=0 自行完成，桥接重复合并会翻倍；
 // - 怪物模板按 `(zoneHrid, difficultyTier)` 缓存：模板只读，可跨模拟复用。
+import { combatStyleDetailMap, combatTriggerDependencyDetailMap } from '../combatDataBridge.js';
 import Ability from '../combatsimulator/ability.js';
 import Monster from '../combatsimulator/monster.js';
 import { itemDetailIndex } from '../shared/gameDataIndex.js';
@@ -80,6 +80,8 @@ function serializeBuff(buff) {
     ...(Number.isFinite(buff.startTime) ? { startTime: buff.startTime } : {}),
     ...(buff.multiplierForSkillHrid === undefined ? {} : { multiplierForSkillHrid: buff.multiplierForSkillHrid }),
     ...(buff.multiplierPerSkillLevel === undefined ? {} : { multiplierPerSkillLevel: buff.multiplierPerSkillLevel }),
+    ...(buff.ratioBoostCap == null ? {} : { ratioBoostCap: buff.ratioBoostCap }),
+    ...(buff.isPerDamageDealt ? { isPerDamageDealt: true } : {}),
   };
 }
 
@@ -93,6 +95,10 @@ function serializeAbilityEffect(effect) {
     damageRatio: assertFinite(effect.damageRatio, 'abilityEffect.damageRatio'),
     bonusAccuracyRatio: assertFinite(effect.bonusAccuracyRatio, 'abilityEffect.bonusAccuracyRatio'),
     armorDamageRatio: assertFinite(effect.armorDamageRatio, 'abilityEffect.armorDamageRatio'),
+    overallResistanceDamageRatio: assertFinite(
+      effect.overallResistanceDamageRatio ?? 0,
+      'abilityEffect.overallResistanceDamageRatio',
+    ),
     ...(effect.damageOverTimeRatio === undefined ? {} : { damageOverTimeRatio: effect.damageOverTimeRatio }),
     ...(effect.damageOverTimeDuration === undefined ? {} : { damageOverTimeDuration: effect.damageOverTimeDuration }),
     ...(effect.hpDrainRatio === undefined ? {} : { hpDrainRatio: effect.hpDrainRatio }),
@@ -116,6 +122,7 @@ function serializeAbility(ability) {
     cooldownDuration: assertFinite(ability.cooldownDuration, `ability ${ability.hrid}.cooldownDuration`),
     castDuration: assertFinite(ability.castDuration, `ability ${ability.hrid}.castDuration`),
     isSpecialAbility: Boolean(ability.isSpecialAbility),
+    isCharged: Boolean(ability.isCharged),
     abilityEffects: (ability.abilityEffects ?? []).map((effect) => serializeAbilityEffect(effect)),
     triggers: (ability.triggers ?? []).map((trigger) => serializeTrigger(trigger)),
     lastUsed: assertFinite(ability.lastUsed, `ability ${ability.hrid}.lastUsed`),
@@ -181,6 +188,7 @@ export function dumpUnitSpec(unit) {
   return {
     hrid: unit.hrid,
     isPlayer: Boolean(unit.isPlayer),
+    isBoss: Boolean(unit.isBoss),
     // JS 侧由真实 Player / Monster 构建：类覆写会重写「类自有」面板字段，
     // Rust 侧据此在 clearCCs 的基准刷新点恢复构造期快照。
     classOwnedStats: true,

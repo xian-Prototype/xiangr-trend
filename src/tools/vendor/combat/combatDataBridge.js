@@ -38,6 +38,7 @@ export const communityBuffTypeDetailMap = mapOf('communityBuffTypeDetailMap')
 export const equipmentTypeDetailMap = mapOf('equipmentTypeDetailMap')
 export const openableLootDropMap = mapOf('openableLootDropMap')
 export const itemLocationDetailMap = mapOf('itemLocationDetailMap')
+export const shopItemDetailMap = mapOf('shopItemDetailMap')
 export const enhancementLevelSuccessRateTable = gameData?.enhancementLevelSuccessRateTable || []
 export const enhancementLevelTotalBonusMultiplierTable = gameData?.enhancementLevelTotalBonusMultiplierTable || []
 export const levelExperienceTable = gameData?.levelExperienceTable || []

@@ -1,4 +1,4 @@
-import { enhancementLevelTotalMultiplierTable, itemDetailMap } from '../combatDataBridge.js';
+import { itemDetailMap, enhancementLevelTotalMultiplierTable } from '../combatDataBridge.js';
 
 // 装备定义是模块级单例，由所有 Equipment 实例共享。player.js 中的
 // 可选总量缓存只比较对象引用，因此对这些表做字段级修改会让缓存

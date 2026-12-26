@@ -2617,4 +2617,3 @@ export function planSkillingUpgrades({
 }
 
 export { compareCandidates, createBonusTotals };
-

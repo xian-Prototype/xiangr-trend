@@ -13,13 +13,13 @@
 // 单向依赖约定：本模块不得 import assetScoreService.js（依赖方向恒为 重 → 轻）。
 // 全部函数实现搬迁自 assetScoreService 的原有私有副本（逐字保留），两侧数值口径
 // 由既有测试锁定同值，禁止各自演化。
+import { houseRoomDetailMap } from '../combatDataBridge.js';
 import { EQUIPMENT_SLOT_KEYS } from '../shared/playerConfig.js';
 import { combatGuildBuffHrids } from '../shared/guildBuffs.js';
 // 房屋原始表：生成的 houseRoomDetailIndex 精简掉了 usableInActionTypeMap，战斗房间
 // 判定（配置签名与 computePlayerAssetScore 共用同一谓词）必须读原始 houseRoomDetailMap。
 // 落点补充：该静态依赖把表挂在 playerMapper chunk（首屏预加载，见上），不因轻层常驻
 // index chunk 而变为按需数据；真正下沉需另行立项。
-import { houseRoomDetailMap } from '../combatDataBridge.js';
 
 export const ASSET_SCORE_UNIT = 1_000_000;
 export const ASSET_SCORE_VERSION = 1;
