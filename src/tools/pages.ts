@@ -23,6 +23,7 @@ export const TOOL_PAGE_COMPONENTS: Partial<Record<ToolRouteKey, ReturnType<typeo
   triggeroptimizer: defineAsyncComponent(() => import("./pages/TriggerOptimizerPage.vue")),
   queue: defineAsyncComponent(() => import("./pages/QueuePage.vue")),
   multiresults: defineAsyncComponent(() => import("./pages/MultiResultsPage.vue")),
+  settings: defineAsyncComponent(() => import("./pages/SettingsPage.vue")),
   skilling: defineAsyncComponent(() => import("./pages/SkillingPage.vue")),
   assets: defineAsyncComponent(() => import("./pages/AssetsPage.vue"))
 }

@@ -13,6 +13,7 @@ import { useSimulatorStore } from "@/ref/stores/simulatorStore.js"
 import { RUN_SCOPE_SINGLE } from "@/ref/services/simulationDomain.js"
 // @ts-ignore
 import {
+  normalizeBaselineSaleSide,
   QUEUE_MULTI_ROUND_MAX_ROUNDS,
   QUEUE_MULTI_ROUND_MIN_ROUNDS
 } from "@/ref/services/queueScoring.js"
@@ -31,7 +32,10 @@ import {
 // @ts-ignore
 import { EQUIPMENT_SLOT_KEYS, LEVEL_KEYS } from "@/ref/shared/playerConfig.js"
 // @ts-ignore
-import { resolveQueuePerformanceSubweights } from "@/ref/shared/queuePerformanceWeights.js"
+import {
+  constrainEditedQueuePerformanceWeights,
+  resolveQueuePerformanceSubweights
+} from "@/ref/shared/queuePerformanceWeights.js"
 // @ts-ignore
 import { buildChangedEquipmentKeys, buildSelectionKey } from "@/ref/services/queuePriceSelection.js"
 
@@ -48,9 +52,11 @@ export {
   buildChangedEquipmentKeys,
   buildSelectionKey,
   computeQueueChangeSummary,
+  constrainEditedQueuePerformanceWeights,
   deriveQueueVariantNameFromLabels,
   EQUIPMENT_SLOT_KEYS,
   LEVEL_KEYS,
+  normalizeBaselineSaleSide,
   QUEUE_MULTI_ROUND_MAX_ROUNDS,
   QUEUE_MULTI_ROUND_MIN_ROUNDS,
   QUEUE_PRICE_METHOD_LEFT1,
