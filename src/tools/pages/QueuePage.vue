@@ -1,5 +1,6 @@
 <script lang="ts" setup>
 import { useMemory } from "@/tools/composables/useMemory"
+import { useMainSiteImport } from "@/tools/composables/useMainSiteImport"
 import { useGameStore } from "@/tools/stores/game"
 import { readCharacterSnapshot, readPartySnapshots } from "@/lib/characterBridge"
 import ToolSelect from "@/tools/components/tool/ToolSelect.vue"
@@ -68,6 +69,7 @@ interface QueueChangeDetail {
 }
 
 const t = useTrans()
+const { requestImport } = useMainSiteImport()
 const gameStore = useGameStore()
 const store = getQueueStore()
 
@@ -411,13 +413,28 @@ async function importPlayers() {
   importError.value = ""
   importSummary.value = ""
   try {
-    const entries: Array<{ id: string, text: string }> = []
-    const main = readCharacterSnapshot<{ text?: string }>()
-    if (main?.text) {
-      entries.push({ id: "1", text: String(main.text) })
+    const collectEntries = () => {
+      const list: Array<{ id: string, text: string }> = []
+      const main = readCharacterSnapshot<{ text?: string }>()
+      if (main?.text) {
+        list.push({ id: "1", text: String(main.text) })
+      }
+      for (const member of readPartySnapshots()) {
+        list.push({ id: String(member.playerId), text: String(member.text) })
+      }
+      return list
     }
-    for (const member of readPartySnapshots()) {
-      entries.push({ id: String(member.playerId), text: String(member.text) })
+    let entries = collectEntries()
+    // 本地还没有快照时，直接在当前页向油猴脚本发起「从主站导入」
+    if (!entries.length) {
+      const scriptResult = await requestImport()
+      if (!scriptResult.ok) {
+        if (!scriptResult.cancelled) {
+          importError.value = scriptResult.message || t("从主站导入失败，请确认已登录游戏主站标签页")
+        }
+        return
+      }
+      entries = collectEntries()
     }
     if (!entries.length) {
       importError.value = t("请先在主站导入角色快照（战斗模拟页可一键导入）")

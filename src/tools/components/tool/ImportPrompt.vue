@@ -1,5 +1,6 @@
 <script lang="ts" setup>
 import { useTrans } from "@/locales"
+import { useMainSiteImport } from "@/tools/composables/useMainSiteImport"
 
 withDefaults(defineProps<{
   /** 主提示文案；默认使用站内统一的未导入提示 */
@@ -9,6 +10,16 @@ withDefaults(defineProps<{
 })
 
 const t = useTrans()
+const { importing, requestImport } = useMainSiteImport()
+const importError = ref("")
+
+async function onImport() {
+  importError.value = ""
+  const result = await requestImport()
+  if (!result.ok && !result.cancelled) {
+    importError.value = result.message || t("从主站导入失败，请确认已登录游戏主站标签页")
+  }
+}
 </script>
 
 <template>
@@ -26,11 +37,19 @@ const t = useTrans()
         {{ text || t("请先在主站使用一键导入角色快照") }}
       </p>
       <p class="import-prompt-hint">
-        {{ t("安装油猴脚本并打开已登录的游戏页后，在「资产估值」或「技能路线」页点击「从主站导入」，即可读取当前角色快照。") }}
+        {{ t("安装油猴脚本并打开已登录的游戏页后，点击「从主站导入」即可读取当前角色快照。") }}
       </p>
-      <a class="tool-btn is-ghost import-prompt-action" href="#/assets">
-        {{ t("前往资产估值并导入") }}
-      </a>
+      <div class="import-prompt-actions">
+        <button type="button" class="tool-btn is-primary import-prompt-import" :disabled="importing" @click="onImport">
+          {{ importing ? t("导入中…") : t("从主站导入") }}
+        </button>
+        <a class="tool-btn is-ghost import-prompt-action" href="#/assets">
+          {{ t("前往资产估值并导入") }}
+        </a>
+      </div>
+      <p v-if="importError" class="import-prompt-error">
+        {{ importError }}
+      </p>
     </div>
   </div>
 </template>
@@ -87,9 +106,19 @@ const t = useTrans()
   color: var(--text-3);
 }
 
-.import-prompt-action.tool-btn {
-  align-self: flex-start;
+.import-prompt-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
   margin-top: 6px;
+}
+
+.import-prompt-import.tool-btn {
+  text-decoration: none;
+}
+
+.import-prompt-action.tool-btn {
   border-color: color-mix(in srgb, var(--text-3) 45%, var(--line-strong));
   background: var(--panel);
   color: var(--text);
@@ -100,5 +129,12 @@ const t = useTrans()
   border-color: var(--brass);
   background: color-mix(in srgb, var(--brass) 10%, transparent);
   color: var(--brass);
+}
+
+.import-prompt-error {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.6;
+  color: var(--down);
 }
 </style>

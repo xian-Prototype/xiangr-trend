@@ -3,7 +3,7 @@
 // @name:zh      Xiangr 主站一键导入
 // @name:zh-CN   Xiangr 主站一键导入
 // @namespace    https://xiangr-trend.pages.dev
-// @version      0.2.1
+// @version      0.2.2
 // @license      ISC
 // @description  Import the current Milky Way Idle character or cached team into the combat simulator, enhancement simulator, or skilling planner.
 // @description:zh      将 Milky Way Idle 主站当前角色或缓存队伍导入战斗模拟器、强化模拟器或生活技能规划器。
@@ -4625,7 +4625,7 @@
 
     async function handleImportButtonClick(importMode = 'player') {
       if (state.isRequestPending) {
-        return;
+        return { ok: false, cancelled: true };
       }
 
       const requestId = createRequestId();
@@ -4637,7 +4637,7 @@
         const account = await chooseImportAccount(state.uiLanguage);
         if (!account) {
           setStatus('', 'idle');
-          return;
+          return { ok: false, cancelled: true };
         }
         const mainSiteResponse = await requestAccountImport(
           account,
@@ -4653,8 +4653,11 @@
         } else {
           await importSingleMainSiteResponse(mainSiteResponse, requestId);
         }
+        return { ok: true };
       } catch (error) {
-        setStatus(normalizeErrorMessage(error, getUiText('importFailed', state.uiLanguage)), 'error');
+        const message = normalizeErrorMessage(error, getUiText('importFailed', state.uiLanguage));
+        setStatus(message, 'error');
+        return { ok: false, message };
       } finally {
         state.isRequestPending = false;
         const { button } = getControlElements();
@@ -4664,6 +4667,46 @@
         renderControlState();
       }
     }
+
+    /**
+     * 站内页面主动发起的主站导入请求：页面 postMessage
+     * { channel: 'mwi-tm-bridge', type: 'mwi-tm-import-request', requestId, mode }
+     * 脚本执行与「从主站导入」按钮相同的流程，完成后回传
+     * { channel: 'mwi-tm-bridge', type: 'mwi-tm-import-request-result', requestId, ok, cancelled, message }。
+     * 导入的数据仍经现有 mwi-tm-import 桥接消息写入页面快照。
+     */
+    function handlePageImportRequest(event) {
+      if (!isTrustedBridgeMessageEvent(event)) {
+        return;
+      }
+      const data = event.data;
+      if (!data || typeof data !== 'object') {
+        return;
+      }
+      if (data.channel !== APP_BRIDGE_CHANNEL || data.type !== 'mwi-tm-import-request') {
+        return;
+      }
+      const requestId = String(data.requestId || '').trim();
+      if (!requestId) {
+        return;
+      }
+      const mode = data.mode === 'enhancement' || data.mode === 'skilling' ? data.mode : 'player';
+      handleImportButtonClick(mode).then((result) => {
+        pageWindow.postMessage(
+          {
+            channel: APP_BRIDGE_CHANNEL,
+            type: 'mwi-tm-import-request-result',
+            requestId,
+            ok: Boolean(result?.ok),
+            cancelled: Boolean(result?.cancelled),
+            message: String(result?.message || ''),
+          },
+          window.location.origin,
+        );
+      });
+    }
+
+    window.addEventListener('message', handlePageImportRequest);
 
     function mountImportControl() {
       const skillingActionBar = document.querySelector('[data-tm-import-anchor="skilling-actions"]');
