@@ -998,6 +998,8 @@
 }
 
 .tool-drawer-group {
+  /* 可折叠分组标题的强调色：介于未选中文字色与选中黄铜色之间，偏未选中一侧 */
+  --group-tint: color-mix(in srgb, var(--brass) 34%, var(--text-2));
   display: flex;
   flex-direction: column;
   gap: 2px;
@@ -1008,8 +1010,9 @@
   margin-top: 6px;
 }
 
-/* 嵌套子折叠组（生活向功能里的「打野」）：缩小一级并沿用父级缩进 */
+/* 嵌套子折叠组（生活向功能里的「打野」）：缩小一级并沿用父级缩进，强调色比顶层更靠近普通文字色 */
 .tool-drawer-group.is-sub {
+  --group-tint: color-mix(in srgb, var(--brass) 18%, var(--text-2));
   gap: 0;
 }
 
@@ -1030,7 +1033,7 @@
   padding: 9px 10px;
   border: 1px solid transparent;
   border-radius: 10px;
-  color: var(--text-2);
+  color: var(--group-tint, var(--text-2));
   font-size: 13.5px;
   text-align: left;
   transition: color 0.18s var(--ease), background 0.18s var(--ease), border-color 0.18s var(--ease);
@@ -1038,10 +1041,6 @@
 
 .tool-drawer-group-head:hover {
   background: var(--panel-2);
-  color: var(--text);
-}
-
-.tool-drawer-group-head.is-open {
   color: var(--text);
 }
 
