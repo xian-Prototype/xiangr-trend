@@ -182,14 +182,28 @@ function capturedLabel() {
         <input ref="fileInput" type="file" accept=".json,application/json,text/plain" hidden @change="onFile">
       </div>
 
-      <p v-if="scriptState && !scriptState.installed" class="tool-muted import-hint">
-        {{ t("未检测到导入脚本，请先安装") }}
-        <a :href="scriptInstallUrl" target="_blank" rel="noopener" class="import-link">{{ t("安装导入脚本") }}</a>
-      </p>
-      <p v-else-if="scriptState?.outdated" class="tool-muted import-hint">
-        {{ t("导入脚本有新版本（{0} → {1}），请更新", [scriptState.version || "?", scriptState.latest]) }}
-        <a :href="scriptInstallUrl" target="_blank" rel="noopener" class="import-link">{{ t("更新导入脚本") }}</a>
-      </p>
+      <div v-if="scriptState && !scriptState.installed" class="script-hint" role="status">
+        <span class="script-hint-icon" aria-hidden="true">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 3v11M7.5 9.5 12 14l4.5-4.5M4 15v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3" />
+          </svg>
+        </span>
+        <p class="script-hint-text">
+          {{ t("未检测到导入脚本，请先安装") }}
+        </p>
+        <a :href="scriptInstallUrl" target="_blank" rel="noopener" class="tool-btn is-ghost script-hint-action">{{ t("安装导入脚本") }}</a>
+      </div>
+      <div v-else-if="scriptState?.outdated" class="script-hint" role="status">
+        <span class="script-hint-icon" aria-hidden="true">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 3v11M7.5 9.5 12 14l4.5-4.5M4 15v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3" />
+          </svg>
+        </span>
+        <p class="script-hint-text">
+          {{ t("导入脚本有新版本（{0} → {1}），请更新", [scriptState.version || "?", scriptState.latest]) }}
+        </p>
+        <a :href="scriptInstallUrl" target="_blank" rel="noopener" class="tool-btn is-ghost script-hint-action">{{ t("更新导入脚本") }}</a>
+      </div>
 
       <textarea
         v-model="raw"
@@ -338,18 +352,52 @@ function capturedLabel() {
   color: var(--down);
 }
 
-.import-hint {
+/* 导入脚本提示：沿用站内提示卡风格（虚线黄铜边框 + 淡黄底 + 常驻边框按钮） */
+.script-hint {
   display: flex;
-  gap: 8px;
+  flex-wrap: wrap;
+  gap: 10px 12px;
   align-items: center;
   margin: 10px 0 0;
-  font-size: 12px;
+  padding: 10px 12px;
+  border: 1px dashed color-mix(in srgb, var(--brass) 45%, var(--line));
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--brass) 7%, transparent);
 }
 
-.import-link {
-  color: var(--up);
-  text-decoration: underline;
-  text-underline-offset: 3px;
+.script-hint-icon {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border: 1px solid color-mix(in srgb, var(--brass) 42%, transparent);
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--brass) 14%, transparent);
+  color: var(--brass);
+}
+
+.script-hint-text {
+  flex: 1 1 200px;
+  min-width: 0;
+  margin: 0;
+  font-size: 12.5px;
+  line-height: 1.6;
+  color: var(--text-2);
+}
+
+.script-hint-action.tool-btn {
+  flex: none;
+  border-color: color-mix(in srgb, var(--text-3) 45%, var(--line-strong));
+  background: var(--panel);
+  color: var(--text);
+  text-decoration: none;
+}
+
+.script-hint-action.tool-btn:hover {
+  border-color: var(--brass);
+  background: color-mix(in srgb, var(--brass) 10%, transparent);
+  color: var(--brass);
 }
 
 .kpi-grid {
