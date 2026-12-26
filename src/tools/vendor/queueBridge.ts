@@ -30,6 +30,10 @@ import {
 } from "@/ref/services/queueVariants.js"
 // @ts-ignore
 import { EQUIPMENT_SLOT_KEYS, LEVEL_KEYS } from "@/ref/shared/playerConfig.js"
+// @ts-ignore
+import { resolveQueuePerformanceSubweights } from "@/ref/shared/queuePerformanceWeights.js"
+// @ts-ignore
+import { buildChangedEquipmentKeys, buildSelectionKey } from "@/ref/services/queuePriceSelection.js"
 
 export interface QueueStore {
   [key: string]: any
@@ -41,6 +45,8 @@ export function getQueueStore(): QueueStore {
 }
 
 export {
+  buildChangedEquipmentKeys,
+  buildSelectionKey,
   computeQueueChangeSummary,
   deriveQueueVariantNameFromLabels,
   EQUIPMENT_SLOT_KEYS,
@@ -51,6 +57,7 @@ export {
   QUEUE_PRICE_METHOD_MANUAL,
   QUEUE_PRICE_METHOD_MIRROR,
   QUEUE_PRICE_METHOD_RIGHT1,
+  resolveQueuePerformanceSubweights,
   RUN_SCOPE_SINGLE
 }
 

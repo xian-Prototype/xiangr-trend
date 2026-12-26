@@ -35,6 +35,7 @@ const ICONS: Record<string, string> = {
   budgetoptimizer: "M3 7h18v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7ZM3 7l2.2-3h13.6L21 7M16 13h2",
   triggeroptimizer: "M13 2 4 14h7l-1 8 9-12h-7l1-8Z",
   queue: "M4 6h16M4 12h16M4 18h10M17 18h3M18.5 16.5v3",
+  multiresults: "M3 5h18v14H3ZM3 10h18M9 10v9",
   skilling: "M4 20V10M10 20V4M16 20v-7M22 20H2",
   assets: "M4 8h16M4 8l2-4h12l2 4M5 8v11a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V8M9 12h6"
 }
@@ -60,6 +61,7 @@ const SUBTITLES: Record<string, string> = {
   budgetoptimizer: "Budget Optimizer",
   triggeroptimizer: "Trigger Optimizer",
   queue: "Queue Runner",
+  multiresults: "Multi-Round Results",
   skilling: "Skilling Route",
   assets: "Asset Valuation"
 }
