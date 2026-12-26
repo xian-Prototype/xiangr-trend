@@ -477,6 +477,19 @@ function scrollToSection(id: string) {
   text-decoration: none;
 }
 
+/* 指南里的按钮都是跳转链接，常驻可见边框与底色，避免未悬停时被误认为普通文字 */
+.guide-page a.tool-btn.is-ghost {
+  border-color: color-mix(in srgb, var(--text-3) 45%, var(--line-strong));
+  background: var(--panel);
+  color: var(--text);
+}
+
+.guide-page a.tool-btn.is-ghost:hover {
+  border-color: var(--brass);
+  background: color-mix(in srgb, var(--brass) 10%, transparent);
+  color: var(--brass);
+}
+
 .faq-list {
   display: flex;
   flex-direction: column;
