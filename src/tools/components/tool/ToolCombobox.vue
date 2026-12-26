@@ -1,9 +1,12 @@
 <script setup lang="ts">
+import ToolItemIcon from "@/tools/components/ToolItemIcon.vue"
 import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue"
 
 interface ToolComboboxOption {
   value: string
   label: string
+  /** 可选项图标（物品 hrid）；给出时在文字前显示物品图标 */
+  hrid?: string
 }
 
 /** 自绘搜索下拉：外观沿用站内 .tool-input，展开面板与 ToolSelect 一致，聚焦后可输入关键词过滤 */
@@ -28,6 +31,14 @@ const query = ref("")
 const root = ref<HTMLElement | null>(null)
 
 const selectedOption = computed(() => props.options.find(option => option.value === props.modelValue) || null)
+
+/** 输入框前缀图标：搜索输入中隐藏，避免与匹配结果不一致 */
+const displayedIconHrid = computed(() => {
+  if (open.value && query.value.trim()) {
+    return ""
+  }
+  return selectedOption.value?.hrid || ""
+})
 
 /** 展开时输入框承载搜索词，收起时回显当前选中项 */
 const inputText = computed(() => (open.value ? query.value : (selectedOption.value?.label ?? "")))
@@ -111,7 +122,10 @@ watch(() => props.modelValue, () => {
 </script>
 
 <template>
-  <div ref="root" class="tool-combo">
+  <div ref="root" class="tool-combo" :class="{ 'has-icon': Boolean(displayedIconHrid) }">
+    <span v-if="displayedIconHrid" class="tool-combo-icon" aria-hidden="true">
+      <ToolItemIcon :hrid="displayedIconHrid" :size="20" />
+    </span>
     <input
       class="tool-input tool-combo-input"
       type="text"
@@ -139,7 +153,8 @@ watch(() => props.modelValue, () => {
           :class="{ 'is-active': option.value === modelValue }"
           @mousedown.prevent="select(option.value)"
         >
-          {{ option.label }}
+          <ToolItemIcon v-if="option.hrid" :hrid="option.hrid" :size="20" />
+          <span class="tool-combo-option-label">{{ option.label }}</span>
         </button>
       </li>
       <li v-if="hiddenCount > 0">
@@ -160,6 +175,20 @@ watch(() => props.modelValue, () => {
   width: 100%;
 }
 
+.tool-combo.has-icon .tool-combo-input {
+  padding-left: 36px;
+}
+
+.tool-combo-icon {
+  position: absolute;
+  top: 50%;
+  left: 10px;
+  display: grid;
+  place-items: center;
+  pointer-events: none;
+  transform: translateY(-50%);
+}
+
 .tool-combo-menu {
   position: absolute;
   top: calc(100% + 4px);
@@ -178,6 +207,9 @@ watch(() => props.modelValue, () => {
 }
 
 .tool-combo-menu button {
+  display: flex;
+  gap: 8px;
+  align-items: center;
   width: 100%;
   padding: 8px 10px;
   font-family: var(--font-ui);
@@ -188,6 +220,13 @@ watch(() => props.modelValue, () => {
   background: transparent;
   border: 0;
   border-radius: 7px;
+}
+
+.tool-combo-option-label {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .tool-combo-menu button:hover {

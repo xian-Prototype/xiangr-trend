@@ -148,7 +148,7 @@ function saveAndClose() {
             type="button"
             class="drink-chip"
             :class="{ 'is-on': isOn(action, tea.hrid) }"
-            :title="`${t(tea.name)} · Lv.${tea.itemLevel}`"
+            :title="t(tea.name)"
             @click="toggle(action, tea.hrid)"
           >
             <ToolItemIcon :hrid="tea.hrid" :size="22" />

@@ -1,9 +1,12 @@
 <script setup lang="ts">
+import ToolItemIcon from "@/tools/components/ToolItemIcon.vue"
 import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue"
 
 interface ToolSelectOption {
   value: string
   label: string
+  /** 可选项图标（物品 hrid）；给出时在文字前显示物品图标 */
+  hrid?: string
 }
 
 /** 自绘下拉：外观沿用站内 .tool-select，展开面板与站内弹层风格一致 */
@@ -20,9 +23,7 @@ const emit = defineEmits<{
 const open = ref(false)
 const root = ref<HTMLElement | null>(null)
 
-const currentLabel = computed(
-  () => props.options.find(option => option.value === props.modelValue)?.label ?? ""
-)
+const currentOption = computed(() => props.options.find(option => option.value === props.modelValue) || null)
 
 function toggle() {
   if (props.disabled) {
@@ -78,7 +79,10 @@ watch(() => props.modelValue, () => {
       aria-haspopup="listbox"
       @click="toggle"
     >
-      <span class="tool-dropdown-value">{{ currentLabel }}</span>
+      <span class="tool-dropdown-value">
+        <ToolItemIcon v-if="currentOption?.hrid" :hrid="currentOption.hrid" :size="20" />
+        <span class="tool-dropdown-label">{{ currentOption?.label ?? "" }}</span>
+      </span>
     </button>
     <ul v-if="open" class="tool-dropdown-menu" role="listbox">
       <li v-for="option in options" :key="option.value">
@@ -89,7 +93,8 @@ watch(() => props.modelValue, () => {
           :class="{ 'is-active': option.value === modelValue }"
           @click="select(option.value)"
         >
-          {{ option.label }}
+          <ToolItemIcon v-if="option.hrid" :hrid="option.hrid" :size="20" />
+          <span class="tool-dropdown-option-label">{{ option.label }}</span>
         </button>
       </li>
     </ul>
@@ -110,6 +115,15 @@ watch(() => props.modelValue, () => {
 }
 
 .tool-dropdown-value {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  min-width: 0;
+}
+
+.tool-dropdown-label,
+.tool-dropdown-option-label {
+  min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -133,6 +147,9 @@ watch(() => props.modelValue, () => {
 }
 
 .tool-dropdown-menu button {
+  display: flex;
+  gap: 8px;
+  align-items: center;
   width: 100%;
   padding: 8px 10px;
   font-family: var(--font-ui);

@@ -974,10 +974,10 @@ function levelLabel(key: string) {
   return t(LEVEL_LABEL_KEYS[key] || key)
 }
 
-/** 各装备槽可选物品：按装备类型现造目录（含「无」选项），选中项不在目录里时保留显示 */
-const equipmentOptionsBySlot = computed<Record<string, Array<{ value: string, label: string }>>>(() => {
+/** 各装备槽可选物品：按装备类型现造目录（含「无」选项），选项文字只保留物品名并带图标 */
+const equipmentOptionsBySlot = computed<Record<string, Array<{ value: string, label: string, hrid?: string }>>>(() => {
   const itemDetailMap = ((gameStore.gameData as Record<string, any> | null)?.itemDetailMap || {}) as Record<string, any>
-  const buckets: Record<string, Array<{ value: string, label: string, name: string, level: number }>> = {}
+  const buckets: Record<string, Array<{ value: string, label: string, name: string, level: number, hrid: string }>> = {}
   for (const slot of equipmentSlots.value) {
     buckets[slot] = []
   }
@@ -988,13 +988,13 @@ const equipmentOptionsBySlot = computed<Record<string, Array<{ value: string, la
     }
     const name = t(String(detail?.name || hrid))
     const level = Number(detail?.itemLevel) || 0
-    buckets[slot].push({ value: hrid, label: `${name} · Lv${level}`, name, level })
+    buckets[slot].push({ value: hrid, label: name, name, level, hrid })
   }
-  const result: Record<string, Array<{ value: string, label: string }>> = {}
+  const result: Record<string, Array<{ value: string, label: string, hrid?: string }>> = {}
   for (const slot of equipmentSlots.value) {
     const list = buckets[slot]
       .sort((left, right) => left.level - right.level || left.name.localeCompare(right.name))
-      .map(item => ({ value: item.value, label: item.label }))
+      .map(item => ({ value: item.value, label: item.label, hrid: item.hrid }))
     result[slot] = [{ value: "", label: t("无") }, ...list]
   }
   return result
@@ -1597,11 +1597,11 @@ function triggerValueRequired(comparatorHrid: string) {
 // —— 配装与技能槽 ——
 
 function loadoutItemOption(item: Record<string, any>) {
-  const name = t(String(item?.name || item?.hrid || ""))
-  const level = Number(item?.itemLevel) || 0
+  const hrid = String(item?.hrid || "")
   return {
-    value: String(item?.hrid || ""),
-    label: level > 0 ? `${t("Lv")}${level} ${name}` : name
+    value: hrid,
+    label: t(String(item?.name || hrid)),
+    hrid
   }
 }
 
