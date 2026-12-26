@@ -27,12 +27,12 @@ const zhCn: Record<string, string> = {
   "一键导入": "一键导入",
   "导入中…": "导入中…",
   "已导入角色数据": "已导入角色数据",
-  "未检测到导入脚本，请先安装": "未检测到导入脚本，请先安装",
+  "未检测到导入脚本，请先安装": "未检测到导入脚本，请先安装；安装后请刷新游戏页面和当前页面",
   "游戏页还没有角色数据，请先登录游戏再点一次导入": "游戏页还没有角色数据，请先登录游戏再点一次导入",
   "导入超时，请确认游戏页面已打开": "导入超时，请确认游戏页面已打开",
   "安装导入脚本": "安装导入脚本",
   "请先在游戏页面刷新一次并登录角色，再回到这里点导入": "请先在游戏页面刷新一次并登录角色，再回到这里点导入",
-  "导入脚本有新版本（{0} → {1}），请更新": "导入脚本有新版本（{0} → {1}），请更新",
+  "导入脚本有新版本（{0} → {1}），请更新": "导入脚本有新版本（{0} → {1}），请更新；更新后请刷新游戏页面和当前页面",
   "更新导入脚本": "更新导入脚本",
   "#资产导入占位": "粘贴 xiangr-character.json 的内容，或点击「选择文件」导入"
 }
@@ -65,12 +65,12 @@ const zhTw: Record<string, string> = {
   "一键导入": "一鍵匯入",
   "导入中…": "匯入中…",
   "已导入角色数据": "已匯入角色資料",
-  "未检测到导入脚本，请先安装": "未偵測到匯入腳本，請先安裝",
+  "未检测到导入脚本，请先安装": "未偵測到匯入腳本，請先安裝；安裝後請重新整理遊戲頁面與目前頁面",
   "游戏页还没有角色数据，请先登录游戏再点一次导入": "遊戲頁尚無角色資料，請先登入遊戲再點一次匯入",
   "导入超时，请确认游戏页面已打开": "匯入逾時，請確認遊戲頁面已開啟",
   "安装导入脚本": "安裝匯入腳本",
   "请先在游戏页面刷新一次并登录角色，再回到这里点导入": "請先在遊戲頁面重新整理一次並登入角色，再回到這裡點匯入",
-  "导入脚本有新版本（{0} → {1}），请更新": "匯入腳本有新版本（{0} → {1}），請更新",
+  "导入脚本有新版本（{0} → {1}），请更新": "匯入腳本有新版本（{0} → {1}），請更新；更新後請重新整理遊戲頁面與目前頁面",
   "更新导入脚本": "更新匯入腳本",
   "#资产导入占位": "貼上 xiangr-character.json 的內容，或點「選擇檔案」匯入"
 }
@@ -103,12 +103,12 @@ const en: Record<string, string> = {
   "一键导入": "Import",
   "导入中…": "Importing…",
   "已导入角色数据": "Character imported",
-  "未检测到导入脚本，请先安装": "Import script not detected, please install it first",
+  "未检测到导入脚本，请先安装": "Import script not detected. Install it first, then refresh the game page and this page.",
   "游戏页还没有角色数据，请先登录游戏再点一次导入": "The game tab has no character data yet. Log into the game, then import again",
   "导入超时，请确认游戏页面已打开": "Import timed out. Make sure the game tab is open",
   "安装导入脚本": "Install import script",
   "请先在游戏页面刷新一次并登录角色，再回到这里点导入": "Refresh the game tab once and log in, then import again here",
-  "导入脚本有新版本（{0} → {1}），请更新": "The import script has a new version ({0} → {1}). Please update.",
+  "导入脚本有新版本（{0} → {1}），请更新": "The import script has a new version ({0} → {1}). Update it, then refresh the game page and this page.",
   "更新导入脚本": "Update import script",
   "#资产导入占位": "Paste the contents of xiangr-character.json, or click Choose file"
 }
@@ -141,12 +141,12 @@ const ja: Record<string, string> = {
   "一键导入": "ワンクリック取り込み",
   "导入中…": "取り込み中…",
   "已导入角色数据": "キャラクターデータを取り込みました",
-  "未检测到导入脚本，请先安装": "取り込みスクリプトが見つかりません。先にインストールしてください",
+  "未检测到导入脚本，请先安装": "取り込みスクリプトが見つかりません。先にインストールし、ゲームページとこのページを再読み込みしてください",
   "游戏页还没有角色数据，请先登录游戏再点一次导入": "ゲーム画面にまだキャラクターデータがありません。ゲームにログインしてから再度取り込んでください",
   "导入超时，请确认游戏页面已打开": "取り込みがタイムアウトしました。ゲーム画面が開いているか確認してください",
   "安装导入脚本": "取り込みスクリプトをインストール",
   "请先在游戏页面刷新一次并登录角色，再回到这里点导入": "ゲーム画面を一度再読み込みしてログインしてから、ここで再度取り込んでください",
-  "导入脚本有新版本（{0} → {1}），请更新": "取り込みスクリプトに新しいバージョンがあります（{0} → {1}）。更新してください。",
+  "导入脚本有新版本（{0} → {1}），请更新": "取り込みスクリプトに新しいバージョンがあります（{0} → {1}）。更新し、ゲームページとこのページを再読み込みしてください。",
   "更新导入脚本": "取り込みスクリプトを更新",
   "#资产导入占位": "xiangr-character.json の内容を貼り付けるか、「ファイルを選択」で読み込んでください"
 }
@@ -179,12 +179,12 @@ const ko: Record<string, string> = {
   "一键导入": "한 번에 가져오기",
   "导入中…": "가져오는 중…",
   "已导入角色数据": "캐릭터 데이터를 가져왔습니다",
-  "未检测到导入脚本，请先安装": "가져오기 스크립트가 없습니다. 먼저 설치하세요",
+  "未检测到导入脚本，请先安装": "가져오기 스크립트가 없습니다. 먼저 설치한 뒤 게임 페이지와 현재 페이지를 새로 고침하세요.",
   "游戏页还没有角色数据，请先登录游戏再点一次导入": "게임 탭에 캐릭터 데이터가 없습니다. 게임에 로그인한 뒤 다시 시도하세요",
   "导入超时，请确认游戏页面已打开": "가져오기 시간이 초과되었습니다. 게임 탭이 열려 있는지 확인하세요",
   "安装导入脚本": "가져오기 스크립트 설치",
   "请先在游戏页面刷新一次并登录角色，再回到这里点导入": "게임 탭을 한 번 새로고침하고 로그인한 뒤 여기서 다시 가져오세요",
-  "导入脚本有新版本（{0} → {1}），请更新": "가져오기 스크립트의 새 버전이 있습니다 ({0} → {1}). 업데이트하세요.",
+  "导入脚本有新版本（{0} → {1}），请更新": "가져오기 스크립트의 새 버전이 있습니다 ({0} → {1}). 업데이트한 뒤 게임 페이지와 현재 페이지를 새로 고침하세요.",
   "更新导入脚本": "가져오기 스크립트 업데이트",
   "#资产导入占位": "xiangr-character.json 내용을 붙여넣거나 「파일 선택」으로 불러오세요"
 }
@@ -217,12 +217,12 @@ const fr: Record<string, string> = {
   "一键导入": "Importer",
   "导入中…": "Importation…",
   "已导入角色数据": "Personnage importé",
-  "未检测到导入脚本，请先安装": "Script d import introuvable, veuillez l installer",
+  "未检测到导入脚本，请先安装": "Script d'import introuvable, veuillez l'installer puis actualiser la page du jeu et cette page.",
   "游戏页还没有角色数据，请先登录游戏再点一次导入": "L onglet du jeu n a pas encore de données. Connectez-vous puis réessayez",
   "导入超时，请确认游戏页面已打开": "L import a expiré. Vérifiez que l onglet du jeu est ouvert",
   "安装导入脚本": "Installer le script d import",
   "请先在游戏页面刷新一次并登录角色，再回到这里点导入": "Rechargez l onglet du jeu et connectez-vous, puis relancez l import ici",
-  "导入脚本有新版本（{0} → {1}），请更新": "Le script d import a une nouvelle version ({0} → {1}). Veuillez le mettre a jour.",
+  "导入脚本有新版本（{0} → {1}），请更新": "Le script d'import a une nouvelle version ({0} → {1}). Veuillez le mettre à jour puis actualiser la page du jeu et cette page.",
   "更新导入脚本": "Mettre a jour le script",
   "#资产导入占位": "Collez le contenu de xiangr-character.json ou cliquez sur Choisir un fichier"
 }
@@ -255,12 +255,12 @@ const es: Record<string, string> = {
   "一键导入": "Importar",
   "导入中…": "Importando…",
   "已导入角色数据": "Personaje importado",
-  "未检测到导入脚本，请先安装": "No se detectó el script de importación, instálalo primero",
+  "未检测到导入脚本，请先安装": "No se detectó el script de importación; instálalo y actualiza la página del juego y esta página.",
   "游戏页还没有角色数据，请先登录游戏再点一次导入": "La pestaña del juego aún no tiene datos. Inicia sesión y vuelve a intentarlo",
   "导入超时，请确认游戏页面已打开": "La importación expiró. Comprueba que la pestaña del juego esté abierta",
   "安装导入脚本": "Instalar script de importación",
   "请先在游戏页面刷新一次并登录角色，再回到这里点导入": "Recarga la pestaña del juego e inicia sesión, luego importa de nuevo aquí",
-  "导入脚本有新版本（{0} → {1}），请更新": "El script de importacion tiene una version nueva ({0} → {1}). Actualizalo.",
+  "导入脚本有新版本（{0} → {1}），请更新": "El script de importación tiene una versión nueva ({0} → {1}). Actualízalo y actualiza la página del juego y esta página.",
   "更新导入脚本": "Actualizar script de importacion",
   "#资产导入占位": "Pega el contenido de xiangr-character.json o pulsa Elegir archivo"
 }
@@ -293,12 +293,12 @@ const pt: Record<string, string> = {
   "一键导入": "Importar",
   "导入中…": "Importando…",
   "已导入角色数据": "Personagem importado",
-  "未检测到导入脚本，请先安装": "Script de importação não detectado, instale primeiro",
+  "未检测到导入脚本，请先安装": "Script de importação não detectado; instale-o e atualize a página do jogo e esta página.",
   "游戏页还没有角色数据，请先登录游戏再点一次导入": "A aba do jogo ainda não tem dados. Entre no jogo e tente novamente",
   "导入超时，请确认游戏页面已打开": "A importação expirou. Verifique se a aba do jogo está aberta",
   "安装导入脚本": "Instalar script de importação",
   "请先在游戏页面刷新一次并登录角色，再回到这里点导入": "Recarregue a aba do jogo e faça login, depois importe novamente aqui",
-  "导入脚本有新版本（{0} → {1}），请更新": "O script de importacao tem uma nova versao ({0} → {1}). Atualize.",
+  "导入脚本有新版本（{0} → {1}），请更新": "O script de importação tem uma nova versão ({0} → {1}). Atualize-o e atualize a página do jogo e esta página.",
   "更新导入脚本": "Atualizar script de importacao",
   "#资产导入占位": "Cole o conteúdo de xiangr-character.json ou clique em Escolher arquivo"
 }
@@ -331,12 +331,12 @@ const ru: Record<string, string> = {
   "一键导入": "Импортировать",
   "导入中…": "Импорт…",
   "已导入角色数据": "Данные персонажа импортированы",
-  "未检测到导入脚本，请先安装": "Скрипт импорта не найден, установите его",
+  "未检测到导入脚本，请先安装": "Скрипт импорта не найден; установите его и обновите страницу игры и эту страницу.",
   "游戏页还没有角色数据，请先登录游戏再点一次导入": "В игре ещё нет данных персонажа. Войдите в игру и повторите импорт",
   "导入超时，请确认游戏页面已打开": "Время импорта истекло. Убедитесь, что вкладка игры открыта",
   "安装导入脚本": "Установить скрипт импорта",
   "请先在游戏页面刷新一次并登录角色，再回到这里点导入": "Обновите вкладку игры и войдите в аккаунт, затем повторите импорт здесь",
-  "导入脚本有新版本（{0} → {1}），请更新": "У скрипта импорта есть новая версия ({0} → {1}). Обновите его.",
+  "导入脚本有新版本（{0} → {1}），请更新": "У скрипта импорта есть новая версия ({0} → {1}). Обновите его и обновите страницу игры и эту страницу.",
   "更新导入脚本": "Обновить скрипт импорта",
   "#资产导入占位": "Вставьте содержимое xiangr-character.json или нажмите «Выбрать файл»"
 }
