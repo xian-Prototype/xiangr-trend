@@ -2,7 +2,6 @@
 import { useTrans } from "@/locales"
 import type { ToolRouteKey } from "@/tools/router"
 import { TOOL_ROUTES, navigateTool } from "@/tools/router"
-import HelpTip from "@/tools/components/tool/HelpTip.vue"
 
 const props = defineProps<{
   open: boolean
@@ -67,12 +66,6 @@ const SUBTITLES: Record<string, string> = {
   assets: "Asset Valuation"
 }
 
-/** 入口旁的小问号提示语（仅队列与多轮结果，文案键登记在 ui/toolHints.ts） */
-const ROUTE_HINTS: Record<string, string> = {
-  queue: "#队列入口说明",
-  multiresults: "#多轮结果入口说明"
-}
-
 /** 收纳进「打野」分组的栏目 */
 const JUNGLE_KEYS: ToolRouteKey[] = ["jungle", "pickout", "junglest", "junglerit", "inherit", "decompose"]
 const topRoutes = computed(() => TOOL_ROUTES.filter(item => !JUNGLE_KEYS.includes(item.key)))
@@ -129,29 +122,24 @@ onBeforeUnmount(() => {
           </header>
 
           <nav class="tool-drawer-list">
-            <div v-for="item in topRoutes" :key="item.key" class="tool-drawer-row">
-              <button
-                type="button"
-                class="tool-drawer-item"
-                :class="{ 'is-active': item.key === current, 'has-help': Boolean(ROUTE_HINTS[item.key]) }"
-                @click="pick(item.key)"
-              >
-                <span class="tool-drawer-icon">
-                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
-                    <path :d="ICONS[item.icon]" />
-                  </svg>
-                </span>
-                <span class="tool-drawer-copy">
-                  <span class="tool-drawer-label">{{ t(item.title) }}</span>
-                  <span class="tool-drawer-sub">{{ SUBTITLES[item.key] }}</span>
-                </span>
-              </button>
-              <HelpTip
-                v-if="ROUTE_HINTS[item.key]"
-                class="tool-drawer-help"
-                :text="t(ROUTE_HINTS[item.key])"
-              />
-            </div>
+            <button
+              v-for="item in topRoutes"
+              :key="item.key"
+              type="button"
+              class="tool-drawer-item"
+              :class="{ 'is-active': item.key === current }"
+              @click="pick(item.key)"
+            >
+              <span class="tool-drawer-icon">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+                  <path :d="ICONS[item.icon]" />
+                </svg>
+              </span>
+              <span class="tool-drawer-copy">
+                <span class="tool-drawer-label">{{ t(item.title) }}</span>
+                <span class="tool-drawer-sub">{{ SUBTITLES[item.key] }}</span>
+              </span>
+            </button>
 
             <div class="tool-drawer-group">
               <button
@@ -227,23 +215,3 @@ onBeforeUnmount(() => {
     </Transition>
   </Teleport>
 </template>
-
-<style scoped>
-.tool-drawer-row {
-  position: relative;
-  display: flex;
-  align-items: center;
-}
-
-.tool-drawer-item.has-help {
-  padding-right: 34px;
-}
-
-/* 小问号固定在入口右侧、与主标题行垂直居中对齐；点击只弹提示不切换页面 */
-.tool-drawer-help {
-  position: absolute;
-  top: 12px;
-  right: 12px;
-  z-index: 1;
-}
-</style>
