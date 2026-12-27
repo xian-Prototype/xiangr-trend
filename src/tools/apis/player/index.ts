@@ -5,7 +5,10 @@ import { DEFAULT_SEPCIAL_EQUIPMENT_LIST, DEFAULT_TEA } from "@/tools/config"
 import { getEquipmentTypeOf, getKeyOf } from "@/tools/utils/game"
 import { ACTION_LIST, COMMUNITY_BUFF_LIST, EQUIPMENT_LIST, HOUSE_MAP, useGameStoreOutside } from "@/tools/stores/game"
 import { usePlayerStoreOutside } from "@/tools/stores/player"
+import { readCharacterSnapshot } from "@/lib/characterBridge"
 import { getCommunityBuffDetailOf, getGameDataApi, getItemDetailOf, getPriceOf } from "../game"
+import { buildPersonalizedContext } from "./personalized"
+import type { PersonalizedContext } from "./personalized"
 
 /** 改 */
 export function setActionConfigApi(config: ActionConfig, index: number) {
@@ -39,6 +42,8 @@ let equipmentList = [] as ItemDetail[]
 let allEquipmentList = [] as ItemDetail[]
 let teaList = [] as ItemDetail[]
 let buffs = {} as Record<NoncombatStatsProp, number>
+/** 利润排行「个性化」上下文：非空时优先使用导入的角色快照计算 */
+let personalizedContext: PersonalizedContext | null = null
 
 watch (() => useGameStoreOutside().gameData, () => {
   if (!useGameStoreOutside().gameData) return
@@ -116,7 +121,56 @@ function initDefaultSpecialEquipmentMap() {
  * @param action
  */
 export function getActionConfigOf(action: Action) {
+  const base = getBaseActionConfigOf(action)
+  if (!personalizedContext) {
+    return base
+  }
+  const level = personalizedContext.levels[action]
+  if (level === undefined) {
+    return base
+  }
+  return { ...base, playerLevel: level }
+}
+
+/** 普通模式（玩家配置）下的动作配置，供 initBuffMap 与个性化合并使用 */
+function getBaseActionConfigOf(action: Action) {
   return playerConfig.actionConfigMap.get(action) ?? defaultPlayerConfig.actionConfigMap.get(action)!
+}
+
+/** 重建个性化上下文：使用已导入的角色快照 + 当前选择的饮料 */
+export function syncPersonalizedContextFromSnapshot() {
+  const saved = readCharacterSnapshot<{ text?: string }>()
+  const gameData = useGameStoreOutside().gameData as unknown as Record<string, any> | null
+  if (!saved?.text || !gameData?.itemDetailMap) {
+    personalizedContext = null
+    return false
+  }
+  try {
+    const parsed = JSON.parse(saved.text)
+    const payload = parsed?.payload && typeof parsed.payload === "object" ? parsed.payload : parsed
+    const teaByAction: Partial<Record<Action, string[]>> = {}
+    for (const action of ACTION_LIST) {
+      teaByAction[action] = [...(getBaseActionConfigOf(action).tea || [])]
+    }
+    personalizedContext = buildPersonalizedContext(payload, gameData, teaByAction)
+    return Boolean(personalizedContext)
+  } catch (e) {
+    console.error(e)
+    personalizedContext = null
+    return false
+  }
+}
+
+export function clearPersonalizedContext() {
+  personalizedContext = null
+}
+
+export function hasActivePersonalizedContext() {
+  return Boolean(personalizedContext)
+}
+
+export function getPersonalizedContextSignature() {
+  return personalizedContext?.signature || ""
 }
 
 export function getToolListOf(action: Action) {
@@ -230,7 +284,7 @@ function initBuffMap() {
 
   for (const action of ACTION_LIST) {
     // 职业装备
-    const actionConfig = getActionConfigOf(action)
+    const actionConfig = getBaseActionConfigOf(action)
     for (const ac of Object.values(actionConfig)) {
       if (ac && typeof ac === "object" && !Array.isArray(ac) && ac.hrid) {
         const item = getItemDetailOf(ac.hrid)
@@ -294,11 +348,13 @@ function initBuffMap() {
 }
 
 export function getBuffOf(action: Action, key: NoncombatStatsKey) {
-  return (buffs[`${action}${key}`] || 0) + (buffs[`skilling${key}`] || 0)
+  const activeBuffs: Record<string, number> = personalizedContext ? personalizedContext.buffs : buffs
+  return (activeBuffs[`${action}${key}`] || 0) + (activeBuffs[`skilling${key}`] || 0)
 }
 
 export function getDrinkConcentration() {
-  return buffs.drinkConcentration || 0
+  const activeBuffs: Record<string, number> = personalizedContext ? personalizedContext.buffs : buffs
+  return activeBuffs.drinkConcentration || 0
 }
 
 export function getPlayerLevelOf(action: Action) {

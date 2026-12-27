@@ -98,6 +98,7 @@ export const useGameStore = defineStore("game", {
     gameData: getGameData(),
     marketData: getMarketData(),
     leaderboardCache: {} as { [time: number]: Calculator[] },
+    personalizedLeaderboardCache: {} as { [key: string]: Calculator[] },
     enhanposerCache: {} as { [time: number]: WorkflowCalculator[] },
     manualchemyCache: {} as { [time: number]: Calculator[] },
     jungleCache: {} as { [key: string]: WorkflowCalculator[] },
@@ -200,6 +201,15 @@ export const useGameStore = defineStore("game", {
     clearLeaderBoardCache() {
       this.leaderboardCache = {}
     },
+    getPersonalizedLeaderboardCache(key: string) {
+      return this.personalizedLeaderboardCache[key]
+    },
+    setPersonalizedLeaderboardCache(list: Calculator[], key: string) {
+      this.personalizedLeaderboardCache = { [key]: list }
+    },
+    clearPersonalizedLeaderboardCache() {
+      this.personalizedLeaderboardCache = {}
+    },
     getEnhanposerCache() {
       return this.enhanposerCache[this.marketData!.timestamp]
     },
@@ -274,6 +284,7 @@ export const useGameStore = defineStore("game", {
 
     clearAllCaches() {
       this.clearLeaderBoardCache()
+      this.clearPersonalizedLeaderboardCache()
       this.clearManualchemyCache()
       this.clearInheritCache()
       this.clearDecomposeCache()

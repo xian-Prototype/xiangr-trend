@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="zh">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Xiangr Import Probe</title>
+    <style>
+      html,
+      body {
+        margin: 0;
+        padding: 0;
+        background: transparent;
+      }
+    </style>
+  </head>
+  <body>
+    <script>
+      (function () {
+        var BRIDGE_CHANNEL = "mwi-tm-bridge"
+        var PROBE_CHANNEL = "xiangr-tm-probe"
+        var IMPORT_MESSAGE = "mwi-tm-import"
+        var RESULT_MESSAGE = "mwi-tm-import-result"
+        var REQUEST_TYPE = "mwi-tm-import-request"
+        var REQUEST_RESULT_TYPE = "mwi-tm-import-request-result"
+        var THEME_VARS = [
+          "--card", "--card-foreground", "--primary", "--primary-foreground", "--primary-hover",
+          "--muted-foreground", "--border", "--input", "--background", "--foreground", "--accent",
+          "--destructive", "--radius", "--modal-backdrop", "--font-body", "--font-heading"
+        ]
+
+        function syncThemeFromParent() {
+          try {
+            if (!window.parent || window.parent === window) return
+            var parentRoot = window.parent.document.documentElement
+            if (!parentRoot) return
+            var style = window.parent.getComputedStyle(parentRoot)
+            THEME_VARS.forEach(function (name) {
+              var value = style.getPropertyValue(name)
+              if (value) document.documentElement.style.setProperty(name, value.trim())
+            })
+          } catch (_error) {}
+        }
+
+        function notifyParent(payload) {
+          try {
+            if (window.parent && window.parent !== window) {
+              window.parent.postMessage(payload, window.location.origin)
+            }
+          } catch (_error) {}
+        }
+
+        window.addEventListener("message", function (event) {
+          if (event.origin !== window.location.origin) return
+          var data = event.data
+          if (!data || typeof data !== "object") return
+
+          if (data.channel === PROBE_CHANNEL) {
+            if (data.type === "probe-import-request") {
+              syncThemeFromParent()
+              window.postMessage(
+                { channel: BRIDGE_CHANNEL, type: REQUEST_TYPE, requestId: String(data.requestId || ""), mode: "player" },
+                window.location.origin
+              )
+              return
+            }
+            if (data.type === "probe-import-ack") {
+              window.postMessage(
+                {
+                  channel: BRIDGE_CHANNEL,
+                  type: RESULT_MESSAGE,
+                  requestId: data.requestId,
+                  ok: Boolean(data.ok),
+                  message: String(data.message || ""),
+                  itemCount: Number(data.itemCount) || 0
+                },
+                window.location.origin
+              )
+              return
+            }
+            return
+          }
+
+          if (data.channel === BRIDGE_CHANNEL) {
+            if (data.type === IMPORT_MESSAGE) {
+              notifyParent({
+                channel: PROBE_CHANNEL,
+                type: "probe-import-payload",
+                requestId: data.requestId,
+                payload: data
+              })
+              return
+            }
+            if (data.type === REQUEST_RESULT_TYPE) {
+              notifyParent({
+                channel: PROBE_CHANNEL,
+                type: "probe-import-result",
+                requestId: data.requestId,
+                ok: Boolean(data.ok),
+                cancelled: Boolean(data.cancelled),
+                message: String(data.message || "")
+              })
+            }
+          }
+        })
+      })()
+    </script>
+  </body>
+</html>

@@ -11,6 +11,7 @@ import { showCalcSuccessMessage } from "@/tools/utils/message"
 import { getTrans, translate } from "@/locales"
 import { type StorageCalculatorItem, useFavoriteStoreOutside } from "@/tools/stores/favorite"
 import { useGameStoreOutside } from "@/tools/stores/game"
+import { getPersonalizedContextSignature, getPlayerLevelOf, hasActivePersonalizedContext } from "../player"
 import { getGameDataApi, getGatheringActionsOf } from "../game"
 import { handlePage, handlePush, handleSearch, handleSort } from "../utils"
 
@@ -18,8 +19,31 @@ const t = translate
 /** 查 */
 export async function getLeaderboardDataApi(params: Leaderboard.RequestData) {
   let profitList: Calculator[] = []
-  if (useGameStoreOutside().getLeaderboardCache()) {
-    profitList = useGameStoreOutside().getLeaderboardCache()
+  const store = useGameStoreOutside()
+  // 勾选个性化且快照上下文有效时使用独立的个性缓存，普通利润排行逻辑保持不变
+  const personalized = params.personalized === true && hasActivePersonalizedContext()
+  if (personalized) {
+    const cacheKey = `${store.marketData!.timestamp}:${getPersonalizedContextSignature()}`
+    const cached = store.getPersonalizedLeaderboardCache(cacheKey)
+    if (cached) {
+      profitList = cached
+    } else {
+      await new Promise(resolve => setTimeout(resolve, 100))
+      const startTime = Date.now()
+      try {
+        profitList = calcProfit()
+        profitList = profitList.concat(calcAllFlowProfit())
+      } catch (e: any) {
+        console.error(e)
+      }
+      // 计算异常时不要缓存空结果，否则一次失败会让利润排行长期停留在无数据
+      if (profitList.length) {
+        store.setPersonalizedLeaderboardCache(profitList, cacheKey)
+      }
+      showCalcSuccessMessage(startTime)
+    }
+  } else if (store.getLeaderboardCache()) {
+    profitList = store.getLeaderboardCache()
   } else {
     await new Promise(resolve => setTimeout(resolve, 100))
     const startTime = Date.now()
@@ -32,12 +56,16 @@ export async function getLeaderboardDataApi(params: Leaderboard.RequestData) {
 
     // 计算异常时不要缓存空结果，否则一次失败会让利润排行长期停留在无数据
     if (profitList.length) {
-      useGameStoreOutside().setLeaderBoardCache(profitList)
+      store.setLeaderBoardCache(profitList)
     }
     showCalcSuccessMessage(startTime)
   }
   profitList.forEach(item => item.favorite = useFavoriteStoreOutside().hasFavorite(item))
   profitList = profitList.filter(item => item.actionLevel >= (params.actionLevel || 0))
+  if (params.hideInaccessible) {
+    // 当前等级取 getPlayerLevelOf：已计入所选饮料的临时等级加成与工匠茶等行动等级要求提升
+    profitList = profitList.filter(item => item.actionLevel <= getPlayerLevelOf(item.action))
+  }
 
   return handlePage(handleSort(handleSearch(profitList, params), params), params)
 }

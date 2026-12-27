@@ -5,10 +5,12 @@ import { cloneDeep, debounce } from "lodash-es"
 import { WorkflowCalculator } from "@/tools/calculator/workflow"
 import { addFavoriteApi, deleteFavoriteApi, getFavoriteDataApi } from "@/tools/apis/favorite"
 import { getLeaderboardDataApi } from "@/tools/apis/leaderboard"
-import { getActionConfigOf } from "@/tools/apis/player"
+import { clearPersonalizedContext, getPlayerLevelOf, syncPersonalizedContextFromSnapshot } from "@/tools/apis/player"
+import { CHARACTER_IMPORTED_EVENT, hasCharacterSnapshot, probeImportScriptInstall } from "@/lib/characterBridge"
 import { useMemory } from "@/tools/composables/useMemory"
 import { usePagination } from "@/tools/composables/usePagination"
 import { usePriceStatus } from "@/tools/composables/usePriceStatus"
+import { useImportScriptState } from "@/tools/composables/useImportScriptState"
 import { useFavoriteStore } from "@/tools/stores/favorite"
 import { useGameStore } from "@/tools/stores/game"
 import { usePlayerStore } from "@/tools/stores/player"
@@ -24,6 +26,7 @@ import DrinkPicker from "@/tools/components/tool/DrinkPicker.vue"
 import GameInfo from "@/tools/components/tool/GameInfo.vue"
 import ManualPriceCard from "@/tools/components/tool/ManualPriceCard.vue"
 import PriceStatusSelect from "@/tools/components/tool/PriceStatusSelect.vue"
+import PersonalizedImportDialog from "@/tools/components/tool/PersonalizedImportDialog.vue"
 
 const { t } = useI18n()
 
@@ -42,17 +45,166 @@ const ldSearchData = useMemory("dashboard-leaderboard-search-data", {
   name: "",
   project: "",
   profitRate: 10,
-  banEquipment: true
+  banEquipment: true,
+  personalized: false,
+  hideInaccessible: false
+})
+if (typeof ldSearchData.value.personalized !== "boolean") {
+  ldSearchData.value.personalized = false
+}
+if (typeof ldSearchData.value.hideInaccessible !== "boolean") {
+  ldSearchData.value.hideInaccessible = false
+}
+
+/** 是否已导入角色快照（个性化计算与等级过滤依赖它） */
+const snapshotAvailable = ref(hasCharacterSnapshot())
+
+/** 同步个性化上下文：勾选个性化且有快照时启用，否则回到默认配置 */
+function syncPersonalized() {
+  if (ldSearchData.value.personalized && snapshotAvailable.value) {
+    return syncPersonalizedContextFromSnapshot()
+  }
+  clearPersonalizedContext()
+  return false
+}
+
+watch([
+  () => ldSearchData.value.personalized,
+  snapshotAvailable,
+  () => usePlayerStore().config,
+  () => useGameStore().gameData
+], () => {
+  syncPersonalized()
+}, { immediate: true })
+
+function onCharacterImported() {
+  snapshotAvailable.value = hasCharacterSnapshot()
+  if (!snapshotAvailable.value) {
+    ldSearchData.value.personalized = false
+  }
+  syncPersonalized()
+  getLeaderboardData()
+}
+
+const { state: importScriptState, refresh: refreshImportScript } = useImportScriptState()
+const personalizeDialogOpen = ref(false)
+const personalizeDialogMode = ref<"install" | "update" | "import">("import")
+const personalizeDialogVersion = computed(() => importScriptState.value?.version || "")
+const personalizeDialogLatest = computed(() => importScriptState.value?.latest || "")
+
+/** 点击安装/更新脚本后等待用户切回本站，自动探测脚本是否已安装成功 */
+let awaitingInstall = false
+let installWatchTimer: number | undefined
+let installProbeBusy = false
+
+function stopAwaitingInstall() {
+  awaitingInstall = false
+  if (installWatchTimer) {
+    window.clearTimeout(installWatchTimer)
+    installWatchTimer = undefined
+  }
+}
+
+function onInstallClicked() {
+  stopAwaitingInstall()
+  awaitingInstall = true
+  installWatchTimer = window.setTimeout(() => {
+    awaitingInstall = false
+    installWatchTimer = undefined
+  }, 120000)
+}
+
+async function checkPendingInstall() {
+  if (!awaitingInstall || document.visibilityState !== "visible" || installProbeBusy) {
+    return
+  }
+  installProbeBusy = true
+  try {
+    const probed = await probeImportScriptInstall()
+    if (!probed?.installed || !awaitingInstall) {
+      return
+    }
+    stopAwaitingInstall()
+    importScriptState.value = probed
+    personalizeDialogMode.value = probed.outdated ? "update" : "import"
+    personalizeDialogOpen.value = true
+  } finally {
+    installProbeBusy = false
+  }
+}
+
+/** 未导入角色数据时点击个性化：先检测脚本是否安装，再决定提示安装或引导导入 */
+async function openPersonalizeDialog() {
+  try {
+    await refreshImportScript()
+  } catch {
+    // 检测失败按未安装处理
+  }
+  if (!importScriptState.value?.installed) {
+    // 当前页面没被注入不代表脚本没安装（刚安装但未刷新本页），用同源探针帧复核
+    const probed = await probeImportScriptInstall()
+    if (probed?.installed) {
+      importScriptState.value = probed
+    }
+  }
+  const script = importScriptState.value
+  if (!script?.installed) {
+    personalizeDialogMode.value = "install"
+  } else if (script.outdated) {
+    personalizeDialogMode.value = "update"
+  } else {
+    personalizeDialogMode.value = "import"
+  }
+  personalizeDialogOpen.value = true
+}
+
+async function onPersonalizedChange(event: Event) {
+  const input = event.target as HTMLInputElement
+  const next = input.checked
+  if (next && !snapshotAvailable.value) {
+    // 没有角色数据时不勾选，先弹出安装 / 导入引导
+    input.checked = false
+    await openPersonalizeDialog()
+    return
+  }
+  ldSearchData.value.personalized = next
+  handleSearchLD()
+}
+
+function onPersonalizeImported() {
+  snapshotAvailable.value = hasCharacterSnapshot()
+  if (!snapshotAvailable.value) {
+    return
+  }
+  ldSearchData.value.personalized = true
+  syncPersonalized()
+  handleSearchLD()
+}
+
+onMounted(() => {
+  snapshotAvailable.value = hasCharacterSnapshot()
+  window.addEventListener(CHARACTER_IMPORTED_EVENT, onCharacterImported)
+  document.addEventListener("visibilitychange", checkPendingInstall)
+  window.addEventListener("focus", checkPendingInstall)
+})
+onBeforeUnmount(() => {
+  window.removeEventListener(CHARACTER_IMPORTED_EVENT, onCharacterImported)
+  document.removeEventListener("visibilitychange", checkPendingInstall)
+  window.removeEventListener("focus", checkPendingInstall)
+  stopAwaitingInstall()
+  clearPersonalizedContext()
 })
 
 const loadingLD = ref(false)
 
 const getLeaderboardData = debounce(() => {
+  const personalizedActive = syncPersonalized()
   loadingLD.value = true
   getLeaderboardDataApi({
     currentPage: paginationDataLD.currentPage!,
     size: paginationDataLD.pageSize!,
     ...ldSearchData.value,
+    personalized: personalizedActive,
     sort: sortLD.value
   }).then((data) => {
     paginationDataLD.total = data.total
@@ -95,7 +247,10 @@ watch([
   () => useGameStore().marketData,
   () => usePlayerStore().config,
   () => useGameStore().buyStatus,
-  () => useGameStore().sellStatus
+  () => useGameStore().sellStatus,
+  () => useGameStore().gameData,
+  () => ldSearchData.value.personalized,
+  snapshotAvailable
 ], getLeaderboardData, { immediate: true })
 
 const { paginationData: paginationDataMN, handleCurrentChange: handleCurrentChangeFR, handleSizeChange: handleSizeChangeFR } = usePagination({}, "dashboard-favorite-pagination")
@@ -289,6 +444,28 @@ function isSorted(prop: string) {
               <input v-model="ldSearchData.banEquipment" type="checkbox" @change="handleSearchLD">
               <span>{{ t("排除装备") }}</span>
             </label>
+            <label
+              class="tool-check filter-check"
+              :title="t('#利润排行个性化提示')"
+            >
+              <input
+                :checked="ldSearchData.personalized"
+                type="checkbox"
+                @change="onPersonalizedChange"
+              >
+              <span>{{ t("个性化") }}</span>
+            </label>
+            <label
+              class="tool-check filter-check"
+              :title="t('#按等级过滤提示')"
+            >
+              <input
+                v-model="ldSearchData.hideInaccessible"
+                type="checkbox"
+                @change="handleSearchLD"
+              >
+              <span>{{ t("不显示高于当前等级的行动") }}</span>
+            </label>
           </div>
           <div class="board-head-aside">
             <DrinkPicker />
@@ -369,7 +546,7 @@ function isSorted(prop: string) {
                   </td>
                   <td class="project-cell">{{ row.project }}</td>
                   <td class="is-center is-num">
-                    <div :class="row.actionLevel > getActionConfigOf(row.action).playerLevel ? 'red' : ''">
+                    <div :class="row.actionLevel > getPlayerLevelOf(row.action) ? 'red' : ''">
                       {{ row.actionLevel }}
                     </div>
                   </td>
@@ -588,6 +765,14 @@ function isSorted(prop: string) {
 
     <ActionDetail v-model="detailVisible" :data="currentRow" />
     <ActionPrice v-model="priceVisible" :data="currentPriceRow" />
+    <PersonalizedImportDialog
+      v-model:open="personalizeDialogOpen"
+      :mode="personalizeDialogMode"
+      :version="personalizeDialogVersion"
+      :latest="personalizeDialogLatest"
+      @imported="onPersonalizeImported"
+      @install-clicked="onInstallClicked"
+    />
   </div>
 </template>
 

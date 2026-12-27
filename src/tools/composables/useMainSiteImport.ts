@@ -1,4 +1,5 @@
 import { translate } from "@/locales"
+import { isImportScriptInjectedInPage, probeImportScriptInstall, requestImportViaProbe } from "@/lib/characterBridge"
 import { useImportScriptState } from "@/tools/composables/useImportScriptState"
 
 const BRIDGE_CHANNEL = "mwi-tm-bridge"
@@ -77,11 +78,28 @@ export function useMainSiteImport() {
     importing.value = true
     try {
       await refresh()
-      if (!state.value?.installed) {
+      let scriptState = state.value
+      if (!scriptState?.installed) {
+        // 当前页面没被注入不代表脚本没安装（刚安装但还没刷新本页），用隐藏 iframe 复核一次
+        const probed = await probeImportScriptInstall()
+        if (probed?.installed) {
+          state.value = probed
+          scriptState = probed
+        }
+      }
+      if (!scriptState?.installed) {
         return { ok: false, message: translate("未检测到导入脚本，请先安装") }
       }
-      if (state.value.outdated) {
+      if (scriptState.outdated) {
         return { ok: false, message: translate("导入脚本版本过旧，请先更新导入脚本") }
+      }
+      if (!isImportScriptInjectedInPage()) {
+        // 脚本已安装但当前主页面尚未刷新、没有常驻脚本实例，走同源探针 iframe 内的脚本完成导入
+        return await requestImportViaProbe({
+          timeoutMs: REQUEST_TIMEOUT_MS,
+          timeoutMessage: translate("等待导入脚本响应超时，请刷新页面后重试"),
+          unavailableMessage: translate("未检测到导入脚本，请先安装")
+        })
       }
       const requestId = `page-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`
       return await new Promise<MainSiteImportResult>((resolve) => {

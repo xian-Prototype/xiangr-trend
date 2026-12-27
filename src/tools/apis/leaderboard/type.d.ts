@@ -20,6 +20,10 @@ export interface RequestData {
   enhanposer?: boolean
   sort?: Sort
   actionLevel?: number
+  /** 使用导入的角色快照（装备、等级、成就、房屋等）重新计算 */
+  personalized?: boolean
+  /** 隐藏要求等级高于当前职业等级的行动（计入饮料等级加成与要求变化） */
+  hideInaccessible?: boolean
 }
 
 export type ResponseData = ApiResponseData<{

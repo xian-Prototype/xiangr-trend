@@ -113,15 +113,15 @@ function resolveCharacterPayload(payload: Record<string, any> | undefined) {
   return Array.isArray(candidate.characterItems) || Array.isArray(candidate.characterSkills) ? candidate : null
 }
 
-function handleMessage(event: MessageEvent) {
-  if (event.origin !== window.location.origin) {
-    return
-  }
-  const data = event.data as ImportMessage
-  if (!data || data.channel !== BRIDGE_CHANNEL || data.type !== IMPORT_MESSAGE) {
-    return
-  }
-  const character = resolveCharacterPayload(data.payload)
+export interface CharacterImportApplyResult {
+  ok: boolean
+  message: string
+  itemCount: number
+}
+
+/** 将脚本发来的角色载荷落盘为站内快照，并广播导入事件 */
+export function applyCharacterImportPayload(data: ImportMessage): CharacterImportApplyResult {
+  const character = resolveCharacterPayload(data?.payload)
   if (character) {
     const text = JSON.stringify({
       source: "milkywayidle",
@@ -160,14 +160,28 @@ function handleMessage(event: MessageEvent) {
       }
     }
   }
+  return {
+    ok: Boolean(character),
+    message: character ? "" : "角色数据格式无法识别",
+    itemCount: character?.characterItems?.length ?? 0
+  }
+}
+
+function handleMessage(event: MessageEvent) {
+  if (event.origin !== window.location.origin) {
+    return
+  }
+  const data = event.data as ImportMessage
+  if (!data || data.channel !== BRIDGE_CHANNEL || data.type !== IMPORT_MESSAGE) {
+    return
+  }
+  const applied = applyCharacterImportPayload(data)
   window.postMessage(
     {
       channel: BRIDGE_CHANNEL,
       type: RESULT_MESSAGE,
       requestId: data.requestId,
-      ok: Boolean(character),
-      message: character ? "" : "角色数据格式无法识别",
-      itemCount: character?.characterItems?.length ?? 0
+      ...applied
     },
     window.location.origin
   )
@@ -309,16 +323,244 @@ export function parsePartySnapshotText(text: string): PartySnapshotParseResult {
   return failed
 }
 
-export async function inspectImportScript(): Promise<ImportScriptState> {  const root = document.documentElement
-  const installed =
-    root.hasAttribute("data-mwi-tm-import-script") || Boolean(document.getElementById("mwi-tm-import-control"))
-  const version = String(root.getAttribute("data-mwi-tm-import-script-version") || "").trim()
+const SCRIPT_INSTALLED_ATTR = "data-mwi-tm-import-script"
+const SCRIPT_VERSION_ATTR = "data-mwi-tm-import-script-version"
+const PROBE_CHANNEL = "xiangr-tm-probe"
+const PROBE_PAGE_PATH = `${import.meta.env.BASE_URL}tm-probe.html`
+
+/** 当前文档是否已被脚本注入（区别于通过探针帧探测到脚本已安装） */
+export function isImportScriptInjectedInPage() {
+  const root = document.documentElement
+  return root.hasAttribute(SCRIPT_INSTALLED_ATTR) || Boolean(document.getElementById("mwi-tm-import-control"))
+}
+
+/** 通过探针 iframe 确认已安装的脚本信息：当前页未刷新时供各处检测共用 */
+let probedScriptVersion: string | null = null
+
+export async function inspectImportScript(): Promise<ImportScriptState> {
   const latest = await fetchLatestScriptVersion()
+  const directlyInstalled = isImportScriptInjectedInPage()
+  const directVersion = String(document.documentElement.getAttribute(SCRIPT_VERSION_ATTR) || "").trim()
+  const installed = directlyInstalled || probedScriptVersion !== null
+  const version = directlyInstalled ? directVersion : (probedScriptVersion || "")
   return {
     installed,
     version,
     latest,
     outdated: installed && isOlderVersion(version, latest)
   }
+}
+
+function createProbeIframe() {
+  const iframe = document.createElement("iframe")
+  iframe.setAttribute("aria-hidden", "true")
+  iframe.tabIndex = -1
+  iframe.style.cssText = "position:fixed;left:-9999px;top:0;width:1px;height:1px;border:0;opacity:0;pointer-events:none;z-index:-1;"
+  return iframe
+}
+
+function setProbeIframeVisible(iframe: HTMLIFrameElement, visible: boolean) {
+  if (visible) {
+    iframe.style.cssText = "position:fixed;inset:0;width:100vw;height:100vh;border:0;background:transparent;opacity:1;pointer-events:auto;z-index:9999;"
+    iframe.removeAttribute("aria-hidden")
+    iframe.tabIndex = 0
+  } else {
+    iframe.style.cssText = "position:fixed;left:-9999px;top:0;width:1px;height:1px;border:0;opacity:0;pointer-events:none;z-index:-1;"
+    iframe.setAttribute("aria-hidden", "true")
+    iframe.tabIndex = -1
+  }
+}
+
+function probeIframeUrl() {
+  return `${PROBE_PAGE_PATH}?t=${Date.now()}-${Math.random().toString(36).slice(2, 8)}`
+}
+
+function waitForProbeLoad(iframe: HTMLIFrameElement, timeoutMs = 4000) {
+  return new Promise<boolean>((resolve) => {
+    let settled = false
+    const finish = (value: boolean) => {
+      if (settled) {
+        return
+      }
+      settled = true
+      window.clearTimeout(timer)
+      resolve(value)
+    }
+    const timer = window.setTimeout(() => finish(false), timeoutMs)
+    iframe.addEventListener("load", () => finish(true), { once: true })
+    iframe.addEventListener("error", () => finish(false), { once: true })
+  })
+}
+
+function readProbeScriptMarker(iframe: HTMLIFrameElement) {
+  try {
+    const root = iframe.contentDocument?.documentElement
+    if (!root?.hasAttribute(SCRIPT_INSTALLED_ATTR)) {
+      return null
+    }
+    return String(root.getAttribute(SCRIPT_VERSION_ATTR) || "").trim()
+  } catch {
+    return null
+  }
+}
+
+async function waitForProbeScriptMarker(iframe: HTMLIFrameElement) {
+  for (let attempt = 0; attempt < 7; attempt += 1) {
+    if (attempt > 0) {
+      await new Promise(resolve => window.setTimeout(resolve, 80))
+    }
+    const version = readProbeScriptMarker(iframe)
+    if (version !== null) {
+      return version
+    }
+  }
+  return null
+}
+
+/**
+ * 通过同源隐藏 iframe 探测油猴脚本是否已安装。
+ * 用户刚在另一个标签页安装脚本后，当前页面没有被脚本注入（需要刷新才会注入），
+ * 但新加载的 iframe 会匹配 @match 并立刻被脚本注入并写入安装标记，因此无需刷新主页面即可感知。
+ */
+export async function probeImportScriptInstall(): Promise<ImportScriptState | null> {
+  if (typeof document === "undefined" || !document.body) {
+    return null
+  }
+  const iframe = createProbeIframe()
+  iframe.src = probeIframeUrl()
+  document.body.appendChild(iframe)
+  try {
+    const loaded = await waitForProbeLoad(iframe)
+    if (!loaded) {
+      return null
+    }
+    const version = await waitForProbeScriptMarker(iframe)
+    probedScriptVersion = version
+    const latest = await fetchLatestScriptVersion()
+    if (version === null) {
+      return { installed: false, version: "", latest, outdated: false }
+    }
+    return {
+      installed: true,
+      version,
+      latest,
+      outdated: isOlderVersion(version, latest)
+    }
+  } finally {
+    iframe.remove()
+  }
+}
+
+export interface ProbeImportResult {
+  ok: boolean
+  cancelled?: boolean
+  message?: string
+}
+
+/**
+ * 当前页面尚未被脚本注入时（刚安装脚本但未刷新），
+ * 通过同源探针 iframe 内的脚本实例完成「从主站导入」，并把角色载荷交回主页面落盘。
+ */
+export async function requestImportViaProbe(options?: {
+  timeoutMs?: number
+  timeoutMessage?: string
+  unavailableMessage?: string
+}): Promise<ProbeImportResult> {
+  if (typeof document === "undefined" || !document.body) {
+    return { ok: false, message: options?.unavailableMessage || "未检测到导入脚本，请先安装" }
+  }
+  const timeoutMs = options?.timeoutMs ?? 180000
+  const iframe = createProbeIframe()
+  iframe.src = probeIframeUrl()
+  document.body.appendChild(iframe)
+  const loaded = await waitForProbeLoad(iframe, 5000)
+  if (!loaded) {
+    iframe.remove()
+    return { ok: false, message: options?.unavailableMessage || "未检测到导入脚本，请先安装" }
+  }
+  const version = await waitForProbeScriptMarker(iframe)
+  if (version === null) {
+    iframe.remove()
+    return { ok: false, message: options?.unavailableMessage || "未检测到导入脚本，请先安装" }
+  }
+
+  const requestId = `probe-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`
+  return await new Promise<ProbeImportResult>((resolve) => {
+    let settled = false
+    let pickerVisible = false
+    const pickerTimer = window.setInterval(() => {
+      try {
+        const hasPicker = Boolean(iframe.contentDocument?.getElementById("mwi-tm-account-picker"))
+        if (hasPicker !== pickerVisible) {
+          pickerVisible = hasPicker
+          setProbeIframeVisible(iframe, pickerVisible)
+        }
+      } catch {
+        // iframe 已被移除
+      }
+    }, 200)
+
+    const finish = (result: ProbeImportResult) => {
+      if (settled) {
+        return
+      }
+      settled = true
+      window.clearTimeout(timer)
+      window.clearInterval(pickerTimer)
+      window.removeEventListener("message", onMessage)
+      iframe.remove()
+      resolve(result)
+    }
+
+    const timer = window.setTimeout(() => {
+      finish({ ok: false, message: options?.timeoutMessage || "等待导入脚本响应超时，请刷新页面后重试" })
+    }, timeoutMs)
+
+    function onMessage(event: MessageEvent) {
+      if (event.origin !== window.location.origin || event.source !== iframe.contentWindow) {
+        return
+      }
+      const data = event.data
+      if (!data || typeof data !== "object" || data.channel !== PROBE_CHANNEL) {
+        return
+      }
+      if (data.type === "probe-import-payload") {
+        const applied = applyCharacterImportPayload((data.payload || {}) as ImportMessage)
+        try {
+          iframe.contentWindow?.postMessage(
+            {
+              channel: PROBE_CHANNEL,
+              type: "probe-import-ack",
+              requestId: data.requestId,
+              ok: applied.ok,
+              message: applied.message,
+              itemCount: applied.itemCount
+            },
+            window.location.origin
+          )
+        } catch {
+          // iframe 不可用时按失败结果处理
+        }
+        return
+      }
+      if (data.type === "probe-import-result") {
+        finish({
+          ok: Boolean(data.ok),
+          cancelled: Boolean(data.cancelled),
+          message: String(data.message || "")
+        })
+      }
+    }
+
+    window.addEventListener("message", onMessage)
+    try {
+      iframe.contentWindow?.postMessage(
+        { channel: PROBE_CHANNEL, type: "probe-import-request", requestId },
+        window.location.origin
+      )
+    } catch {
+      finish({ ok: false, message: options?.unavailableMessage || "未检测到导入脚本，请先安装" })
+    }
+  })
 }
 
