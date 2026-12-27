@@ -110,17 +110,7 @@ const inJungleGroup = computed(() => JUNGLE_KEYS.includes(props.current))
 const combatOpen = ref(COMBAT_KEYS.includes(props.current))
 const inCombatGroup = computed(() => COMBAT_KEYS.includes(props.current))
 
-watch(() => props.current, (current) => {
-  if (LIFE_ALL_KEYS.includes(current)) {
-    lifeOpen.value = true
-  }
-  if (JUNGLE_KEYS.includes(current)) {
-    jungleOpen.value = true
-  }
-  if (COMBAT_KEYS.includes(current)) {
-    combatOpen.value = true
-  }
-})
+watch(() => props.current, () => openActiveGroups())
 
 function pick(key: ToolRouteKey) {
   navigateTool(key)
@@ -133,9 +123,47 @@ function onKeydown(event: KeyboardEvent) {
   }
 }
 
-watch(() => props.open, (open) => {
+const listRef = ref<HTMLElement | null>(null)
+
+/** 打开抽屉时确保当前页面所在分组处于展开状态 */
+function openActiveGroups() {
+  if (LIFE_ALL_KEYS.includes(props.current)) {
+    lifeOpen.value = true
+  }
+  if (JUNGLE_KEYS.includes(props.current)) {
+    jungleOpen.value = true
+  }
+  if (COMBAT_KEYS.includes(props.current)) {
+    combatOpen.value = true
+  }
+}
+
+/** 打开抽屉时把当前页面所在条目滚动到列表可视区域中部 */
+async function scrollActiveIntoView() {
+  await nextTick()
+  const list = listRef.value
+  if (!list) {
+    return
+  }
+  const active = list.querySelector<HTMLElement>(".tool-drawer-item.is-active")
+  if (!active) {
+    return
+  }
+  const listRect = list.getBoundingClientRect()
+  const itemRect = active.getBoundingClientRect()
+  const offset = itemRect.top - listRect.top - (listRect.height - itemRect.height) / 2
+  list.scrollTop = Math.max(0, list.scrollTop + offset)
+}
+
+watch(() => props.open, async (open) => {
   if (open) {
     document.addEventListener("keydown", onKeydown)
+    openActiveGroups()
+    await scrollActiveIntoView()
+    // 抽屉入场动画期间尺寸还在变化，下一帧再校正一次
+    requestAnimationFrame(() => {
+      void scrollActiveIntoView()
+    })
   } else {
     document.removeEventListener("keydown", onKeydown)
   }
@@ -164,7 +192,7 @@ onBeforeUnmount(() => {
             </button>
           </header>
 
-          <nav class="tool-drawer-list">
+          <nav ref="listRef" class="tool-drawer-list">
             <div class="tool-drawer-group">
               <button
                 type="button"
