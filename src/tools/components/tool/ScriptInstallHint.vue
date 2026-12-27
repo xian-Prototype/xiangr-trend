@@ -1,6 +1,5 @@
 <script lang="ts" setup>
 import { IMPORT_SCRIPT_URL, probeImportScriptInstall } from "@/lib/characterBridge"
-import { openUserScriptWithManagerDetection } from "@/lib/scriptManager"
 import { useImportScriptState } from "@/tools/composables/useImportScriptState"
 import ScriptManagerGuideDialog from "@/tools/components/tool/ScriptManagerGuideDialog.vue"
 import { useTrans } from "@/locales"
@@ -16,8 +15,6 @@ const t = useTrans()
 const { state } = useImportScriptState()
 const scriptInstallUrl = IMPORT_SCRIPT_URL
 const managerGuideOpen = ref(false)
-const checkingInstall = ref(false)
-let detectionSeq = 0
 let awaitingInstall = false
 let awaitTimer: number | undefined
 
@@ -59,8 +56,6 @@ onBeforeUnmount(() => {
   document.removeEventListener("visibilitychange", checkInstalledAfterReturn)
   window.removeEventListener("focus", checkInstalledAfterReturn)
   stopAwaitInstall()
-  detectionSeq += 1
-  checkingInstall.value = false
 })
 
 function onInstallClick(event: MouseEvent) {
@@ -68,32 +63,9 @@ function onInstallClick(event: MouseEvent) {
     startAwaitInstall()
     return
   }
-  if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) {
-    return
-  }
-  if (checkingInstall.value) {
-    event.preventDefault()
-    return
-  }
-  const { popup, detection } = openUserScriptWithManagerDetection(scriptInstallUrl)
-  if (!popup) {
-    startAwaitInstall()
-    return
-  }
+  // 首次安装先展示脚本管理器教程，避免浏览器把 .user.js 当成文件直接下载
   event.preventDefault()
-  checkingInstall.value = true
-  const seq = ++detectionSeq
-  void detection.then((result) => {
-    if (seq !== detectionSeq) {
-      return
-    }
-    checkingInstall.value = false
-    if (result === "no-manager") {
-      managerGuideOpen.value = true
-      return
-    }
-    startAwaitInstall()
-  })
+  managerGuideOpen.value = true
 }
 
 function onGuideInstallClick() {
@@ -146,12 +118,9 @@ const actionLabel = computed(() => (mode.value === "update" ? t("更新导入脚
       target="_blank"
       rel="noopener noreferrer"
       class="tool-btn is-ghost script-hint-action"
-      :class="{ 'is-loading': checkingInstall }"
-      :aria-disabled="checkingInstall || undefined"
       @click="onInstallClick"
     >
-      <span v-if="checkingInstall" class="script-hint-spinner" aria-hidden="true" />
-      {{ checkingInstall ? t("正在检测脚本管理器…") : actionLabel }}
+      {{ actionLabel }}
     </a>
     <ScriptManagerGuideDialog v-model:open="managerGuideOpen" @install-clicked="onGuideInstallClick" />
   </div>
@@ -215,35 +184,5 @@ const actionLabel = computed(() => (mode.value === "update" ? t("更新导入脚
   border-color: var(--brass);
   background: color-mix(in srgb, var(--brass) 10%, transparent);
   color: var(--brass);
-}
-
-.script-hint-action.is-loading {
-  cursor: progress;
-  opacity: 0.85;
-  pointer-events: none;
-}
-
-.script-hint-spinner {
-  display: inline-block;
-  width: 12px;
-  height: 12px;
-  margin-right: 6px;
-  border: 2px solid color-mix(in srgb, currentColor 30%, transparent);
-  border-top-color: currentColor;
-  border-radius: 50%;
-  vertical-align: -2px;
-  animation: script-hint-spin 0.7s linear infinite;
-}
-
-@keyframes script-hint-spin {
-  to {
-    transform: rotate(360deg);
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .script-hint-spinner {
-    animation: none;
-  }
 }
 </style>
