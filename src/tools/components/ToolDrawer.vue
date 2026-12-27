@@ -70,13 +70,13 @@ const SUBTITLES: Record<string, string> = {
   guide: "User Guide"
 }
 
-/** 收纳进「打野」分组的栏目 */
+/** 收纳进「打野」分组的栏目（放在生活向功能最后） */
 const JUNGLE_KEYS: ToolRouteKey[] = ["jungle", "pickout", "junglest", "junglerit", "inherit", "decompose"]
-/** 生活向功能：市场行情、制作炼金、打野（子折叠组）与强化 */
-const LIFE_BEFORE_JUNGLE_KEYS: ToolRouteKey[] = ["trend", "dashboard", "manualchemy"]
+/** 生活向功能：市场行情、制作炼金、技能路线与强化，打野子折叠组排在其后 */
+const LIFE_BEFORE_JUNGLE_KEYS: ToolRouteKey[] = ["trend", "dashboard", "manualchemy", "skilling"]
 const LIFE_AFTER_JUNGLE_KEYS: ToolRouteKey[] = ["enhancer", "enhancest", "enhanposer", "enhanposest"]
-const LIFE_ALL_KEYS: ToolRouteKey[] = [...LIFE_BEFORE_JUNGLE_KEYS, ...JUNGLE_KEYS, ...LIFE_AFTER_JUNGLE_KEYS]
-/** 战斗向功能：战斗模拟、刷图推荐、地牢收益、优化器、技能路线、队列、多轮结果与设置 */
+const LIFE_ALL_KEYS: ToolRouteKey[] = [...LIFE_BEFORE_JUNGLE_KEYS, ...LIFE_AFTER_JUNGLE_KEYS, ...JUNGLE_KEYS]
+/** 战斗向功能：战斗模拟、刷图推荐、地牢收益、优化器、队列、多轮结果与设置 */
 const COMBAT_KEYS: ToolRouteKey[] = [
   "combat",
   "advisor",
@@ -84,7 +84,6 @@ const COMBAT_KEYS: ToolRouteKey[] = [
   "foodoptimizer",
   "budgetoptimizer",
   "triggeroptimizer",
-  "skilling",
   "queue",
   "multiresults",
   "settings"
@@ -235,6 +234,25 @@ onBeforeUnmount(() => {
                   </span>
                 </button>
 
+                <button
+                  v-for="item in lifeAfterJungleRoutes"
+                  :key="item.key"
+                  type="button"
+                  class="tool-drawer-item"
+                  :class="{ 'is-active': item.key === current }"
+                  @click="pick(item.key)"
+                >
+                  <span class="tool-drawer-icon">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+                      <path :d="ICONS[item.icon]" />
+                    </svg>
+                  </span>
+                  <span class="tool-drawer-copy">
+                    <span class="tool-drawer-label">{{ t(item.title) }}</span>
+                    <span class="tool-drawer-sub">{{ SUBTITLES[item.key] }}</span>
+                  </span>
+                </button>
+
                 <div class="tool-drawer-group is-sub">
                   <button
                     type="button"
@@ -278,25 +296,6 @@ onBeforeUnmount(() => {
                     </button>
                   </div>
                 </div>
-
-                <button
-                  v-for="item in lifeAfterJungleRoutes"
-                  :key="item.key"
-                  type="button"
-                  class="tool-drawer-item"
-                  :class="{ 'is-active': item.key === current }"
-                  @click="pick(item.key)"
-                >
-                  <span class="tool-drawer-icon">
-                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
-                      <path :d="ICONS[item.icon]" />
-                    </svg>
-                  </span>
-                  <span class="tool-drawer-copy">
-                    <span class="tool-drawer-label">{{ t(item.title) }}</span>
-                    <span class="tool-drawer-sub">{{ SUBTITLES[item.key] }}</span>
-                  </span>
-                </button>
               </div>
             </div>
 

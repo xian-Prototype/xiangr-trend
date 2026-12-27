@@ -1010,6 +1010,11 @@
   margin-top: 6px;
 }
 
+/* 排在条目之后的子折叠组（生活向功能末尾的「打野」）同样留出间距 */
+.tool-drawer-item + .tool-drawer-group {
+  margin-top: 6px;
+}
+
 /* 嵌套子折叠组（生活向功能里的「打野」）：缩小一级并沿用父级缩进，强调色比顶层更靠近普通文字色 */
 .tool-drawer-group.is-sub {
   --group-tint: color-mix(in srgb, var(--brass) 50%, var(--text-2));

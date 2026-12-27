@@ -1,11 +1,13 @@
 <script lang="ts" setup>
-import { useMemory } from "@/tools/composables/useMemory"
+import { useToolParams } from "@/tools/composables/useToolParams"
 import { useMainSiteImport } from "@/tools/composables/useMainSiteImport"
 import { useGameStore } from "@/tools/stores/game"
 import { readCharacterSnapshot, readPartySnapshots } from "@/lib/characterBridge"
 import ToolSelect from "@/tools/components/tool/ToolSelect.vue"
 import HelpTip from "@/tools/components/tool/HelpTip.vue"
 import ScriptInstallHint from "@/tools/components/tool/ScriptInstallHint.vue"
+import ResetParamsButton from "@/tools/components/tool/ResetParamsButton.vue"
+import ClearCharacterData from "@/tools/components/tool/ClearCharacterData.vue"
 import ToolModal from "@/tools/components/ToolModal.vue"
 import * as Format from "@/tools/utils/format"
 import { useTrans } from "@/locales"
@@ -73,7 +75,7 @@ const { requestImport } = useMainSiteImport()
 const gameStore = useGameStore()
 const store = getQueueStore()
 
-const params = useMemory("queue-params", DEFAULT_PARAMS) as Ref<QueueParams>
+const { params, reset: resetParams } = useToolParams("queue-params", DEFAULT_PARAMS)
 if (typeof params.value.useDungeon !== "boolean") {
   params.value.useDungeon = DEFAULT_PARAMS.useDungeon
 }
@@ -1430,6 +1432,9 @@ onMounted(() => {
           <HelpTip class="title-help" :text="t('#队列说明')" />
         </div>
       </div>
+      <div class="tool-head-actions">
+        <ClearCharacterData />
+      </div>
     </header>
 
     <!-- 目标场景 -->
@@ -1438,9 +1443,12 @@ onMounted(() => {
         <h2 class="tool-card-title">
           {{ t("目标场景") }}
         </h2>
-        <button type="button" class="tool-btn is-primary" :disabled="running || importing" @click="importPlayers">
-          {{ importing ? t("导入中…") : t("导入角色数据") }}
-        </button>
+        <div class="tool-head-actions">
+          <ResetParamsButton @reset="resetParams" />
+          <button type="button" class="tool-btn is-primary" :disabled="running || importing" @click="importPlayers">
+            {{ importing ? t("导入中…") : t("导入角色数据") }}
+          </button>
+        </div>
       </div>
       <form class="filter-bar" @submit.prevent>
         <label class="tool-field">

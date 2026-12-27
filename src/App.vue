@@ -208,8 +208,10 @@ const NOTICE_KEY = "xiangr-trend:notice-snooze"
 const NOTICE_VERSION = "xmas-2026-12-v2"
 const NOTICE_SNOOZE_MS = 7 * 24 * 60 * 60 * 1000
 const noticeOpen = ref(false)
-/** 公告关闭后全屏播放一遍圣诞树粒子动画，播完自动收起 */
+/** 圣诞树动画：由顶栏「圣诞」按钮触发，播完自动收起 */
 const xmasOpen = ref(false)
+/** 顶栏入口使用的彩色圣诞树图标 */
+const XMAS_ICON_SRC = `${import.meta.env.BASE_URL}xmas/tree-icon.svg`
 
 function shouldShowNotice() {
   const record = readJSON<{ version?: string, until?: number }>(NOTICE_KEY, {})
@@ -221,13 +223,11 @@ function shouldShowNotice() {
 
 function dismissNotice() {
   noticeOpen.value = false
-  xmasOpen.value = true
 }
 
 function snoozeNotice() {
   writeJSON(NOTICE_KEY, { version: NOTICE_VERSION, until: Date.now() + NOTICE_SNOOZE_MS })
   noticeOpen.value = false
-  xmasOpen.value = true
 }
 const chartState = ref<ChartState>(historyEnabled ? "loading" : "empty")
 const pickerOpen = ref(false)
@@ -566,6 +566,16 @@ watch(isTrend, (trend) => {
       </div>
 
       <div class="topbar-actions">
+        <button
+          type="button"
+          class="tool-menu-trigger xmas-trigger"
+          :aria-label="t('圣诞祝福')"
+          :title="t('圣诞祝福')"
+          @click="xmasOpen = true"
+        >
+          <img class="xmas-trigger-icon" :src="XMAS_ICON_SRC" alt="" aria-hidden="true" />
+        </button>
+
         <button
           type="button"
           class="tool-menu-trigger"
@@ -1007,6 +1017,13 @@ watch(isTrend, (trend) => {
   display: flex;
   gap: 8px;
   align-items: center;
+}
+
+/* 顶栏圣诞树入口：使用彩色图标资源，尺寸与其它图标按钮对齐 */
+.xmas-trigger-icon {
+  display: block;
+  width: 19px;
+  height: 19px;
 }
 
 .about-trigger {

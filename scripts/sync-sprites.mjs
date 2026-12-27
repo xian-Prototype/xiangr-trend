@@ -17,6 +17,7 @@ import { fileURLToPath } from "node:url"
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..")
 const CATALOG_FILE = path.join(ROOT, "public/data/items.json")
+const GAME_DATA_FILE = path.join(ROOT, "public/data/data.json")
 const SPRITE_FILE = path.join(ROOT, "public/sprites/items.svg")
 const ORIGIN = "https://www.milkywayidle.com"
 
@@ -57,6 +58,14 @@ console.log(`官方雪碧图 ${spriteUrl.replace(ORIGIN, "")}：${official.size}
 
 const catalog = JSON.parse(fs.readFileSync(CATALOG_FILE, "utf8"))
 const wanted = new Set(Object.keys(catalog.items).map(hrid => hrid.replace("/items/", "")))
+
+// 游戏数据里的全部物品也纳入：地牢产出、代币等不可交易物品同样需要图标
+if (fs.existsSync(GAME_DATA_FILE)) {
+  const gameData = JSON.parse(fs.readFileSync(GAME_DATA_FILE, "utf8"))
+  for (const hrid of Object.keys(gameData.itemDetailMap || {})) {
+    wanted.add(hrid.replace("/items/", ""))
+  }
+}
 
 const previous = fs.existsSync(SPRITE_FILE) ? parseSymbols(fs.readFileSync(SPRITE_FILE, "utf8")) : new Map()
 for (const id of previous.keys()) {

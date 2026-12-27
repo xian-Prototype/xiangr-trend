@@ -1,14 +1,18 @@
 <script lang="ts" setup>
-import { useMemory } from "@/tools/composables/useMemory"
+import { useToolParams } from "@/tools/composables/useToolParams"
 import { useGameStore } from "@/tools/stores/game"
 import { usePriceStore } from "@/tools/stores/price"
 import { loadDungeonCalculator, loadPriceTableBuilder } from "@/tools/vendor/load"
 import * as Format from "@/tools/utils/format"
 import ToolItemIcon from "@/tools/components/ToolItemIcon.vue"
+import ToolSelect from "@/tools/components/tool/ToolSelect.vue"
+import ResetParamsButton from "@/tools/components/tool/ResetParamsButton.vue"
 import HelpTip from "@/tools/components/tool/HelpTip.vue"
 import { useTrans } from "@/locales"
 
 type KeySource = "market" | "craft"
+/** 每日消耗品成本的输入单位：个（金币）/ 千 / 百万 / 十亿 */
+type CostUnit = "unit" | "K" | "M" | "B"
 type DungeonSortKey = "perRunProfit" | "hourlyProfit" | "perMemberDaily" | "teamDaily"
 
 interface DungeonEntry {
@@ -69,25 +73,73 @@ interface DungeonParams {
   guzzlingPouch: boolean
   guzzlingLevel: number
   dailyConsumablesCost: number
+  /** 每日消耗品成本的输入单位，存储始终按金币 */
+  dailyConsumablesCostUnit: CostUnit
 }
 
 const t = useTrans()
 const gameStore = useGameStore()
 const priceStore = usePriceStore()
 
-const params = useMemory("dungeon-params", {
+const DEFAULT_PARAMS: DungeonParams = {
   dungeonHrid: "",
   tier: 0,
   partySize: 5,
   buffLevel: 0,
   runMinutes: 0,
-  keySource: "market" as KeySource,
+  keySource: "market",
   saleTaxPercent: 4,
   artisanTea: false,
   guzzlingPouch: false,
   guzzlingLevel: 0,
-  dailyConsumablesCost: 0
-}) as Ref<DungeonParams>
+  dailyConsumablesCost: 0,
+  dailyConsumablesCostUnit: "unit"
+}
+
+const { params, reset: resetParams } = useToolParams("dungeon-params", DEFAULT_PARAMS)
+
+/** 旧版本保存的参数没有单位字段，补一次默认值 */
+if (params.value.dailyConsumablesCostUnit === undefined) {
+  params.value.dailyConsumablesCostUnit = "unit"
+}
+
+const COST_UNIT_MULTIPLIER: Record<CostUnit, number> = {
+  unit: 1,
+  K: 1_000,
+  M: 1_000_000,
+  B: 1_000_000_000
+}
+
+const costUnitOptions = computed(() => [
+  { value: "unit", label: t("个") },
+  { value: "K", label: "K" },
+  { value: "M", label: "M" },
+  { value: "B", label: "B" }
+])
+
+const costUnitProxy = computed({
+  get: () => params.value.dailyConsumablesCostUnit,
+  set: (value: string) => {
+    params.value.dailyConsumablesCostUnit = (value in COST_UNIT_MULTIPLIER ? value : "unit") as CostUnit
+  }
+})
+
+/** 按当前单位展示的每日消耗品成本 */
+const dailyCostText = computed(() => {
+  const cost = Math.max(0, Number(params.value.dailyConsumablesCost) || 0)
+  const unit = params.value.dailyConsumablesCostUnit || "unit"
+  return String(Math.round((cost / COST_UNIT_MULTIPLIER[unit]) * 100) / 100)
+})
+
+/** 单位为负数或非法输入时按 0 处理 */
+function onDailyCostChange(event: Event) {
+  const input = event.target as HTMLInputElement
+  const parsed = Number(input.value)
+  const positive = Number.isFinite(parsed) && parsed > 0 ? parsed : 0
+  const unit = params.value.dailyConsumablesCostUnit || "unit"
+  params.value.dailyConsumablesCost = Math.round(positive * COST_UNIT_MULTIPLIER[unit])
+  input.value = dailyCostText.value
+}
 
 const sortBy = ref<DungeonSortKey>("perRunProfit")
 /** 行情 / 自定义价格变化后强制重算 */
@@ -154,6 +206,26 @@ watch(catalog, (list) => {
 }, { immediate: true })
 
 const tierOptions = computed(() => Array.from({ length: (entry.value?.maxTier ?? 0) + 1 }, (_, index) => index))
+
+/** 地牢下拉：带官方动作图标，名称走多语言 */
+const dungeonOptions = computed(() => catalog.value.map(item => ({
+  value: item.hrid,
+  label: t(item.name),
+  hrid: item.hrid
+})))
+
+const keySourceOptions = computed(() => [
+  { value: "market", label: t("市场购买") },
+  { value: "craft", label: t("自制") }
+])
+
+/** 自绘下拉只回传字符串，这里收回成联合类型 */
+const keySourceProxy = computed({
+  get: () => params.value.keySource,
+  set: (value: string) => {
+    params.value.keySource = value as KeySource
+  }
+})
 
 const runParams = computed<DungeonParams>(() => {
   const base = params.value
@@ -304,19 +376,15 @@ function isPositive(value: number) {
         <h2 class="tool-card-title">
           {{ t("地牢收益") }}
         </h2>
+        <div class="tool-head-actions">
+          <ResetParamsButton @reset="resetParams" />
+        </div>
       </div>
 
       <form class="filter-bar" @submit.prevent>
         <label class="tool-field field-dungeon">
           <span class="tool-label">{{ t("地牢") }}</span>
-          <div class="dungeon-picker">
-            <ToolItemIcon :hrid="params.dungeonHrid" :size="20" />
-            <select v-model="params.dungeonHrid" class="tool-select">
-              <option v-for="item in catalog" :key="item.hrid" :value="item.hrid">
-                {{ t(item.name) }}
-              </option>
-            </select>
-          </div>
+          <ToolSelect v-model="params.dungeonHrid" :options="dungeonOptions" />
         </label>
 
         <div class="tool-field">
@@ -363,20 +431,29 @@ function isPositive(value: number) {
 
         <label class="tool-field">
           <span class="tool-label">{{ t("钥匙来源") }}</span>
-          <select v-model="params.keySource" class="tool-select">
-            <option value="market">
-              {{ t("市场购买") }}
-            </option>
-            <option value="craft">
-              {{ t("自制") }}
-            </option>
-          </select>
+          <ToolSelect v-model="keySourceProxy" :options="keySourceOptions" />
         </label>
 
-        <label class="tool-field">
-          <span class="tool-label">{{ t("每日消耗品成本") }}</span>
-          <input v-model.number="params.dailyConsumablesCost" class="tool-input is-num" type="number" min="0" placeholder="0">
-        </label>
+        <div class="tool-field">
+          <span class="tool-label">
+            <span class="label-with-help">
+              {{ t("每日消耗品成本") }}
+              <HelpTip :text="t('#每日消耗品成本说明')" />
+            </span>
+          </span>
+          <div class="unit-field">
+            <input
+              class="tool-input is-num"
+              type="number"
+              min="0"
+              step="any"
+              :value="dailyCostText"
+              placeholder="0"
+              @change="onDailyCostChange"
+            >
+            <ToolSelect v-model="costUnitProxy" class="unit-select" :options="costUnitOptions" />
+          </div>
+        </div>
 
         <label class="tool-field">
           <span class="tool-label">{{ t("自制等级") }}</span>
@@ -570,7 +647,7 @@ function isPositive(value: number) {
     <section class="tool-card">
       <div class="tool-card-head">
         <h2 class="tool-card-title">
-          {{ t("四地牢对比") }}
+          {{ t("地牢对比") }}
         </h2>
       </div>
 
@@ -670,15 +747,28 @@ function isPositive(value: number) {
   grid-column: span 2;
 }
 
-.dungeon-picker {
+/* 标签文字与问号同排，问号紧跟文字而不是被推到单元格右侧 */
+.label-with-help {
+  display: inline-flex;
+  gap: 6px;
+  align-items: center;
+}
+
+/* 成本输入框 + 单位下拉同格 */
+.unit-field {
   display: flex;
   gap: 8px;
   align-items: center;
 }
 
-.dungeon-picker .tool-select {
+.unit-field .tool-input {
   flex: 1;
   min-width: 0;
+}
+
+.unit-field .unit-select {
+  flex: none;
+  width: 84px;
 }
 
 /* 两个勾选项合并成一格，挨在一起，不按网格宽度拉开 */

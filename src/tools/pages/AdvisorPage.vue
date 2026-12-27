@@ -1,5 +1,5 @@
 <script lang="ts" setup>
-import { useMemory } from "@/tools/composables/useMemory"
+import { useToolParams } from "@/tools/composables/useToolParams"
 import { useGameStore } from "@/tools/stores/game"
 import { getCombatRuntime } from "@/tools/vendor/load"
 import { cancelAdvisorScan, runAdvisorScan } from "@/tools/vendor/advisorClient"
@@ -10,6 +10,8 @@ import { CHARACTER_IMPORTED_EVENT, parsePartySnapshotText, readPartySnapshots } 
 import { navigateTool } from "@/tools/router"
 import ToolSelect from "@/tools/components/tool/ToolSelect.vue"
 import ImportPrompt from "@/tools/components/tool/ImportPrompt.vue"
+import ClearCharacterData from "@/tools/components/tool/ClearCharacterData.vue"
+import ResetParamsButton from "@/tools/components/tool/ResetParamsButton.vue"
 import ScriptInstallHint from "@/tools/components/tool/ScriptInstallHint.vue"
 import { useImportScriptState } from "@/tools/composables/useImportScriptState"
 import ToolItemIcon from "@/tools/components/ToolItemIcon.vue"
@@ -28,6 +30,8 @@ interface AdvisorParams {
   refineTopCount: number
   refineRounds: number
   simulationMinutes: number
+  /** 模拟时长的展示单位，存储始终按分钟 */
+  simulationUnit: "minutes" | "hours"
   parallel: number
   customProfitWeight: number
   customXpWeight: number
@@ -44,6 +48,7 @@ const DEFAULT_PARAMS: AdvisorParams = {
   refineTopCount: 8,
   refineRounds: 20,
   simulationMinutes: 1440,
+  simulationUnit: "minutes",
   parallel: Math.max(1, Math.min(4, (navigator.hardwareConcurrency || 4) - 1)),
   customProfitWeight: 0.5,
   customXpWeight: 0.5,
@@ -54,7 +59,7 @@ const t = useTrans()
 const { missing: importScriptMissing } = useImportScriptState()
 const gameStore = useGameStore()
 
-const params = useMemory("advisor-params", DEFAULT_PARAMS) as Ref<AdvisorParams>
+const { params, reset: resetParams } = useToolParams("advisor-params", DEFAULT_PARAMS)
 for (const [key, value] of Object.entries(DEFAULT_PARAMS)) {
   if ((params.value as unknown as Record<string, unknown>)[key] === undefined) {
     (params.value as unknown as Record<string, unknown>)[key] = value
@@ -128,6 +133,38 @@ function currentFilters() {
 }
 
 const isIroncow = computed(() => params.value.goalPreset === "ironcow")
+
+/** 模拟时长单位：内部一律按分钟存储 */
+const durationUnitOptions = computed(() => [
+  { value: "minutes", label: t("分钟") },
+  { value: "hours", label: t("小时") }
+])
+
+const durationUnitProxy = computed({
+  get: () => params.value.simulationUnit,
+  set: (value: string) => {
+    params.value.simulationUnit = value === "hours" ? "hours" : "minutes"
+  }
+})
+
+/** 按当前单位展示的时长文本，最多两位小数 */
+const durationText = computed(() => {
+  const minutes = Math.max(1, Math.floor(Number(params.value.simulationMinutes) || 1))
+  if (params.value.simulationUnit === "hours") {
+    return String(Math.round((minutes / 60) * 100) / 100)
+  }
+  return String(minutes)
+})
+
+/** 只接受正数：留空、负数或非法输入回落到 1，并按单位换算成分钟存储 */
+function onDurationChange(event: Event) {
+  const input = event.target as HTMLInputElement
+  const parsed = Number(input.value)
+  const positive = Number.isFinite(parsed) && parsed > 0 ? parsed : 1
+  const minutes = params.value.simulationUnit === "hours" ? Math.round(positive * 60) : Math.round(positive)
+  params.value.simulationMinutes = Math.min(2880, Math.max(1, minutes))
+  input.value = durationText.value
+}
 
 /** 「精算前 N 名」里的 N 跟随实际配置的目标数；输入框留空或非法时回退默认 8 名 */
 const refineLabel = computed(() => {
@@ -397,18 +434,27 @@ onBeforeUnmount(() => {
   <div class="tool-page">
     <header class="tool-head">
       <div class="tool-head-main">
-        <h1 class="tool-title">
-          {{ t("刷图推荐") }}
-        </h1>
-        <HelpTip :text="t('#刷图推荐说明')" />
+        <div class="title-row">
+          <h1 class="tool-title">
+            {{ t("刷图推荐") }}
+          </h1>
+          <HelpTip class="title-help" :text="t('#刷图推荐说明')" />
+        </div>
+      </div>
+      <div class="tool-head-actions">
+        <ClearCharacterData />
       </div>
     </header>
 
     <section class="tool-card">
       <div class="tool-card-head">
         <h2 class="tool-card-title">
-          {{ t("推荐配置") }}
+          {{ t("配置") }}
+          <HelpTip :text="t('将光标置于输入框内，使用鼠标滚轮即可便捷地调节数值')" />
         </h2>
+        <div class="tool-head-actions">
+          <ResetParamsButton @reset="resetParams" />
+        </div>
       </div>
       <form class="filter-bar" @submit.prevent>
         <label class="tool-field">
@@ -431,30 +477,43 @@ onBeforeUnmount(() => {
           <input v-model.number="params.quickRounds" class="tool-input is-num" type="number" min="1" max="10" :disabled="running">
         </label>
 
-        <label class="tool-field">
-          <span class="tool-label">{{ t("模拟分钟") }}</span>
-          <input v-model.number="params.simulationMinutes" class="tool-input is-num" type="number" min="1" max="2880" :disabled="running">
-        </label>
+        <div class="tool-field">
+          <span class="tool-label">{{ t("模拟时长") }}</span>
+          <div class="duration-field">
+            <input
+              class="tool-input is-num"
+              type="number"
+              min="0.01"
+              step="any"
+              :value="durationText"
+              :disabled="running"
+              @change="onDurationChange"
+            >
+            <ToolSelect v-model="durationUnitProxy" class="duration-unit" :options="durationUnitOptions" :disabled="running" />
+          </div>
+        </div>
 
         <label class="tool-field">
           <span class="tool-label">{{ t("并行线程") }}</span>
           <input v-model.number="params.parallel" class="tool-input is-num" type="number" min="1" max="8" :disabled="running">
         </label>
 
-        <label class="tool-check">
-          <input v-model="params.includeGroupZones" type="checkbox" :disabled="running">
-          <span>{{ t("刷星球") }}</span>
-        </label>
+        <div class="tool-field check-row">
+          <label class="tool-check">
+            <input v-model="params.includeGroupZones" type="checkbox" :disabled="running">
+            <span>{{ t("刷星球") }}</span>
+          </label>
 
-        <label class="tool-check">
-          <input v-model="params.includeSoloZones" type="checkbox" :disabled="running">
-          <span>{{ t("刷单体") }}</span>
-        </label>
+          <label class="tool-check">
+            <input v-model="params.includeSoloZones" type="checkbox" :disabled="running">
+            <span>{{ t("刷单体") }}</span>
+          </label>
 
-        <label class="tool-check">
-          <input v-model="params.refineTopEnabled" type="checkbox" :disabled="running">
-          <span>{{ refineLabel }}</span>
-        </label>
+          <label class="tool-check">
+            <input v-model="params.refineTopEnabled" type="checkbox" :disabled="running">
+            <span>{{ refineLabel }}</span>
+          </label>
+        </div>
 
         <label v-if="params.refineTopEnabled" class="tool-field">
           <span class="tool-label">{{ t("精算目标数") }}</span>
@@ -645,6 +704,70 @@ onBeforeUnmount(() => {
 </template>
 
 <style scoped>
+/* 标题与说明问号同排，问号靠标题右上角 */
+.title-row {
+  display: inline-flex;
+  align-items: flex-start;
+  gap: 4px;
+}
+
+.title-help {
+  margin-top: 4px;
+  margin-left: 6px;
+}
+
+/* 参数区：等宽网格均匀排布，标签紧跟自己的输入框 */
+.filter-bar {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px 14px;
+  align-items: end;
+}
+
+.filter-bar .tool-label {
+  font-size: 12px;
+  letter-spacing: 0.08em;
+  white-space: nowrap;
+}
+
+/* 模拟时长与单位下拉同一格：输入框占满剩余宽度 */
+.duration-field {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+
+.duration-field .tool-input {
+  flex: 1;
+  min-width: 0;
+}
+
+.duration-field .duration-unit {
+  flex: none;
+  width: 104px;
+}
+
+/* 三个勾选项合占一整行，保留间距避免挤在一起 */
+.check-row {
+  grid-column: 1 / -1;
+  flex-flow: row wrap;
+  gap: 10px 22px;
+  align-items: center;
+  height: 36px;
+}
+
+@media (max-width: 820px) {
+  .filter-bar {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 520px) {
+  .filter-bar {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
 .drop-picker {
   display: flex;
   flex-direction: column;

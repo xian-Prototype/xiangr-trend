@@ -186,6 +186,26 @@ export function readCharacterSnapshot<T = Record<string, any>>(): T | null {
   }
 }
 
+/** 是否已导入当前角色（个人）快照 */
+export function hasCharacterSnapshot(): boolean {
+  const saved = readCharacterSnapshot<{ text?: string }>()
+  return Boolean(saved && typeof saved.text === "string" && saved.text)
+}
+
+/** 只清除当前角色（个人）快照 */
+export function clearCharacterSnapshot() {
+  writeJSON(SNAPSHOT_KEY, {})
+  window.dispatchEvent(new CustomEvent(CHARACTER_IMPORTED_EVENT))
+}
+
+/** 同时清除当前角色与队友快照 */
+export function clearAllCharacterSnapshots() {
+  writeJSON(SNAPSHOT_KEY, {})
+  writePartyStore({ members: [] })
+  window.dispatchEvent(new CustomEvent(CHARACTER_IMPORTED_EVENT))
+  window.dispatchEvent(new CustomEvent(PARTY_IMPORTED_EVENT))
+}
+
 export const IMPORT_SCRIPT_URL = `${import.meta.env.BASE_URL}userscript/mwi-main-site-import.user.js`
 
 export interface ImportScriptState {

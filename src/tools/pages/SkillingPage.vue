@@ -1,7 +1,7 @@
 <script lang="ts" setup>
 import type { PlanMode } from "@/tools/vendor/skillingClient"
 import { parseSnapshot } from "@/tools/calculator/assets"
-import { useMemory } from "@/tools/composables/useMemory"
+import { useToolParams } from "@/tools/composables/useToolParams"
 import { useGameStore } from "@/tools/stores/game"
 import { usePriceStore } from "@/tools/stores/price"
 import { getSkillingRuntime } from "@/tools/vendor/load"
@@ -13,6 +13,8 @@ import { getKeyOf } from "@/tools/utils/game"
 import { ACTION_ICON_KEYS } from "@/tools/utils/actionIconKeys"
 import HelpTip from "@/tools/components/tool/HelpTip.vue"
 import ScriptInstallHint from "@/tools/components/tool/ScriptInstallHint.vue"
+import ClearCharacterData from "@/tools/components/tool/ClearCharacterData.vue"
+import ResetParamsButton from "@/tools/components/tool/ResetParamsButton.vue"
 import ToolSelect from "@/tools/components/tool/ToolSelect.vue"
 import ToolItemIcon from "@/tools/components/ToolItemIcon.vue"
 import { useTrans } from "@/locales"
@@ -31,7 +33,7 @@ const SKILL_LABELS: Record<string, string> = {
   "/skills/tailoring": "Tailoring"
 }
 
-const params = useMemory("skilling-params", {
+const DEFAULT_PARAMS = {
   skillHrid: "",
   fromLevel: 1,
   toLevel: 100,
@@ -42,7 +44,9 @@ const params = useMemory("skilling-params", {
   exp: 0,
   saleTaxPercent: 4,
   useSnapshot: true
-})
+}
+
+const { params, reset: resetParams } = useToolParams("skilling-params", DEFAULT_PARAMS)
 
 /** 资产估值页导入的角色快照，在这里复用其装备 / 饮品 / 房屋等加成 */
 const snapshot = shallowRef<{ payload: Record<string, any> } | null>(null)
@@ -361,6 +365,9 @@ function duration(hours: number) {
           {{ t("生活技能路线") }}
         </h1>
       </div>
+      <div class="tool-head-actions">
+        <ClearCharacterData />
+      </div>
     </header>
 
     <section class="tool-card">
@@ -370,6 +377,7 @@ function duration(hours: number) {
           <HelpTip :text="t('#技能路线说明')" />
         </h2>
         <div class="head-actions" data-tm-import-anchor="simulator-home-actions">
+          <ResetParamsButton @reset="resetParams" />
           <!-- 油猴脚本会把「一键导入」按钮插到这个占位后面 -->
           <span data-tm-import-reference="import-export" hidden />
           <span v-if="loading" class="tool-tag">

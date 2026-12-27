@@ -12,6 +12,7 @@ import type {
 } from "@/tools/vendor/combatClient"
 import { parseSnapshot } from "@/tools/calculator/assets"
 import { useMemory } from "@/tools/composables/useMemory"
+import { useToolParams } from "@/tools/composables/useToolParams"
 import { useGameStore } from "@/tools/stores/game"
 import { getCombatRuntime, getCombatTriggerRuntime } from "@/tools/vendor/load"
 import {
@@ -34,6 +35,8 @@ import {
 import ToolItemIcon from "@/tools/components/ToolItemIcon.vue"
 import ToolCombobox from "@/tools/components/tool/ToolCombobox.vue"
 import ImportPrompt from "@/tools/components/tool/ImportPrompt.vue"
+import ClearCharacterData from "@/tools/components/tool/ClearCharacterData.vue"
+import ResetParamsButton from "@/tools/components/tool/ResetParamsButton.vue"
 import ScriptInstallHint from "@/tools/components/tool/ScriptInstallHint.vue"
 import { useImportScriptState } from "@/tools/composables/useImportScriptState"
 import ToolSelect from "@/tools/components/tool/ToolSelect.vue"
@@ -217,7 +220,7 @@ function normalizeCombatParams(raw: Partial<CombatParams> | null | undefined): C
   return next
 }
 
-const params = useMemory("combat-params", DEFAULT_PARAMS) as Ref<CombatParams>
+const { params, reset: resetParams } = useToolParams("combat-params", DEFAULT_PARAMS)
 params.value = normalizeCombatParams(params.value)
 
 type CombatAction = { hrid: string, name: string, maxDifficulty: number, maxSpawnCount: number }
@@ -2981,6 +2984,9 @@ function errorText(code: string) {
           {{ t("战斗模拟") }}
         </h1>
       </div>
+      <div class="tool-head-actions">
+        <ClearCharacterData />
+      </div>
     </header>
 
     <section class="tool-card">
@@ -2992,6 +2998,9 @@ function errorText(code: string) {
         <span v-if="characterName" class="tool-tag is-brass">
           {{ characterName }}
         </span>
+        <div class="tool-head-actions">
+          <ResetParamsButton @reset="resetParams" />
+        </div>
       </div>
 
       <form class="filter-bar" @submit.prevent>
