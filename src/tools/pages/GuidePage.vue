@@ -1,5 +1,4 @@
 <script lang="ts" setup>
-import HelpTip from "@/tools/components/tool/HelpTip.vue"
 import { useTrans } from "@/locales"
 
 const t = useTrans()
@@ -72,12 +71,9 @@ async function selectSection(id: string) {
   <div class="tool-page guide-page">
     <header class="tool-head">
       <div class="tool-head-main">
-        <div class="title-row">
-          <h1 class="tool-title">
-            {{ t("指南") }}
-          </h1>
-          <HelpTip class="title-help" :text="t('#指南说明')" />
-        </div>
+        <h1 class="tool-title">
+          {{ t("指南") }}
+        </h1>
       </div>
     </header>
 
@@ -493,17 +489,6 @@ async function selectSection(id: string) {
 .tool-title,
 .guide-title {
   font-family: var(--font-display);
-}
-
-.title-row {
-  display: inline-flex;
-  align-items: flex-start;
-  gap: 4px;
-}
-
-.title-help {
-  margin-top: 4px;
-  margin-left: 6px;
 }
 
 .guide-intro {
