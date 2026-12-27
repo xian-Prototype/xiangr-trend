@@ -3,7 +3,7 @@
 // @name:zh      Xiangr 主站一键导入
 // @name:zh-CN   Xiangr 主站一键导入
 // @namespace    https://xiangr-trend.pages.dev
-// @version      0.2.2
+// @version      0.2.3
 // @license      ISC
 // @description  Import the current Milky Way Idle character or cached team into the combat simulator, enhancement simulator, or skilling planner.
 // @description:zh      将 Milky Way Idle 主站当前角色或缓存队伍导入战斗模拟器、强化模拟器或生活技能规划器。
@@ -171,6 +171,328 @@
       labyrinthUpgradesStatusApplied: '迷宫商店升级等级已按主站数据覆盖：{count} 项（原 {previous} 项）。',
       labyrinthUpgradesStatusCleared:
         '迷宫商店升级等级已按主站数据清零（主站显示未购买）：原有 {previous} 项手动等级已被清除。',
+    },
+    zhTw: {
+      button: '從主站匯入',
+      enhancementButton: '匯入角色強化設定',
+      skillingButton: '匯入生活技能快照',
+      waitingMainSite: '等待主站回應…',
+      importingSimulator: '正在匯入到模擬器…',
+      importSuccess: '匯入成功。',
+      importFailed: '匯入失敗。',
+      noMainSiteData: '未從主站收到可匯入的資料。請確認主站分頁已開啟並已登入。',
+      simulatorImportFailed: '模擬器頁面未能完成匯入。',
+      pageBridgeTimeout: '等待頁面橋接回應逾時。',
+      mainSiteTabTimeout: '等待主站分頁回應逾時。',
+      currentCharacterNotInitialized: '目前角色尚未初始化，請重新整理一次主站分頁。',
+      unableToReadCurrentProfile: '無法讀取目前角色資料。',
+      openProfileInGameFirst: '請先在遊戲中開啟該角色的「檢視配裝」。',
+      loadoutNotSelectedNoProfile:
+        '該角色未選擇配裝，且尚未取得角色資料。請開啟該角色資料後重試。',
+      loadoutIncompleteNonCombat:
+        '已收到配裝，但戰鬥設定不完整或不是戰鬥配裝。請重新開啟組隊中的檢視配裝後重試；本次未使用個人裝備替代。',
+      loadoutMissingMetadata:
+        '已取得戰鬥配裝，但缺少該角色的等級、建築、成就或神龕資料。請開啟該角色資料補齊後重試；已取得的戰鬥配裝會保留。',
+      ownPartyLoadoutIdInvalid: '本人的隊伍配裝識別碼無效，請等待主站隊伍資料更新後重試。',
+      ownPartyLoadoutNotSynced:
+        '本人的隊伍配裝 {loadoutId} 尚未同步或已被刪除，請等待主站配裝資料更新或重新選擇配裝後重試。',
+      ownPartyLoadoutIdentityMismatch: '本人的隊伍配裝身分不符，已取消匯入。請重新整理主站後重試。',
+      ownPartyLoadoutIncomplete: '本人的隊伍戰鬥配裝資料不完整，請等待主站資料更新後重試；未使用目前穿戴或舊快取補齊。',
+      viewLoadoutCacheExpired: '配裝快取已過期，請重新開啟檢視配裝後重試。',
+      teammateLoadoutNotCaptured:
+        '尚未取得該隊友的組隊配裝，或配裝快取已過期。請開啟該隊友的檢視配裝後重試；本次未使用個人裝備替代。',
+      copyProfileButton: '複製角色資料',
+      copyProfileButtonTitle: '複製該角色資料（JSON）用於戰鬥模擬器',
+      copyProfileSuccess: '角色資料已複製。',
+      copyProfileFailed: '複製失敗。',
+      marketValuesStatusReady: '官方估值已透傳：{count} 個物品。',
+      marketValuesStatusSynthetic: '合成中價估值已透傳：{count} 個物品（非官方估算，與 MWITools 口徑或有 4-5% 偏差）。',
+      marketValuesStatusMixed:
+        '官方估值已透傳：{officialCount} 個物品 + 合成中價估值：{syntheticCount} 個物品（合成部分非官方估算，與 MWITools 口徑或有 4-5% 偏差）。',
+      marketValuesStatusEmpty: '官方估值：0 個物品（資產分將使用掛單價）。',
+      labyrinthUpgradesStatusApplied: '迷宮商店升級等級已按主站資料覆蓋：{count} 項（原 {previous} 項）。',
+      labyrinthUpgradesStatusCleared:
+        '迷宮商店升級等級已按主站資料歸零（主站顯示未購買）：原有 {previous} 項手動等級已被清除。',
+    },
+    ja: {
+      button: 'メインサイトから取り込み',
+      enhancementButton: 'キャラクター強化設定を取り込む',
+      skillingButton: '生活スキルのスナップショットを取り込む',
+      waitingMainSite: 'メインサイトの応答を待っています…',
+      importingSimulator: 'シミュレーターへ取り込み中…',
+      importSuccess: '取り込みに成功しました。',
+      importFailed: '取り込みに失敗しました。',
+      noMainSiteData:
+        'メインサイトのタブから取り込めるデータを受信できませんでした。ログイン済みのメインサイトタブが開いているか確認してください。',
+      simulatorImportFailed: 'シミュレーターページが取り込みを完了できませんでした。',
+      pageBridgeTimeout: 'ページブリッジの応答待ちがタイムアウトしました。',
+      mainSiteTabTimeout: 'メインサイトタブの応答待ちがタイムアウトしました。',
+      currentCharacterNotInitialized: '現在のキャラクターが初期化されていません。メインサイトのタブを一度再読み込みしてください。',
+      unableToReadCurrentProfile: '現在のプロフィールを読み取れません。',
+      openProfileInGameFirst: 'まずゲーム内でこのキャラクターの「装備を表示」を開いてください。',
+      loadoutNotSelectedNoProfile:
+        'このキャラクターには装備が選択されておらず、プロフィールも取得できていません。プロフィールを開いてから再試行してください。',
+      loadoutIncompleteNonCombat:
+        '装備は受信しましたが、戦闘設定が不完全か戦闘用装備ではありません。パーティの「装備を表示」を開き直して再試行してください。個人装備での代替は行いません。',
+      loadoutMissingMetadata:
+        '戦闘装備は取得できましたが、このキャラクターのレベル・建物・実績・祠のデータがありません。プロフィールを開いて補完してから再試行してください。取得済みの装備は保持されます。',
+      ownPartyLoadoutIdInvalid: '自分のパーティ装備の識別子が無効です。メインサイトのパーティデータ更新後に再試行してください。',
+      ownPartyLoadoutNotSynced:
+        '自分のパーティ装備 {loadoutId} はまだ同期されていないか削除されています。メインサイトの装備データ更新を待つか、装備を選び直してから再試行してください。',
+      ownPartyLoadoutIdentityMismatch: '自分のパーティ装備の身元が一致しないため、取り込みを中止しました。メインサイトを再読み込みして再試行してください。',
+      ownPartyLoadoutIncomplete:
+        '自分のパーティ戦闘装備のデータが不完全です。メインサイトのデータ更新後に再試行してください。現在の装備や古いキャッシュでの補完は行いません。',
+      viewLoadoutCacheExpired: '装備キャッシュの有効期限が切れました。「装備を表示」を開き直して再試行してください。',
+      teammateLoadoutNotCaptured:
+        'このメンバーのパーティ装備は未取得か、キャッシュの有効期限が切れています。そのメンバーの「装備を表示」を開いてから再試行してください。個人装備での代替は行いません。',
+      copyProfileButton: 'キャラクターデータをコピー',
+      copyProfileButtonTitle: 'このキャラクターのデータを JSON でコピー（戦闘シミュレーター用）',
+      copyProfileSuccess: 'キャラクターデータをコピーしました。',
+      copyProfileFailed: 'コピーに失敗しました。',
+      marketValuesStatusReady: '公式推定値を反映しました：{count} 件。',
+      marketValuesStatusSynthetic:
+        '合成中間価格の推定値を反映しました：{count} 件（非公式の推定値で、MWITools とは 4〜5% 程度ずれる場合があります）。',
+      marketValuesStatusMixed:
+        '公式推定値を反映：{officialCount} 件 + 合成中間価格の推定値：{syntheticCount} 件（合成部分は非公式で、MWITools とは 4〜5% 程度ずれる場合があります）。',
+      marketValuesStatusEmpty: '公式推定値：0 件（資産スコアは注文板価格を使用します）。',
+      labyrinthUpgradesStatusApplied: '迷宮商店のアップグレードレベルをメインサイトのデータで上書きしました：{count} 件（以前 {previous} 件）。',
+      labyrinthUpgradesStatusCleared:
+        '迷宮商店のアップグレードレベルをメインサイトのデータでリセットしました（メインサイトでは未購入）：既存の手動レベル {previous} 件を削除しました。',
+    },
+    ko: {
+      button: '메인 사이트에서 가져오기',
+      enhancementButton: '캐릭터 강화 설정 가져오기',
+      skillingButton: '생활 스킬 스냅샷 가져오기',
+      waitingMainSite: '메인 사이트 응답을 기다리는 중…',
+      importingSimulator: '시뮬레이터로 가져오는 중…',
+      importSuccess: '가져오기에 성공했습니다.',
+      importFailed: '가져오기에 실패했습니다.',
+      noMainSiteData: '메인 사이트 탭에서 가져올 데이터를 받지 못했습니다. 로그인한 메인 사이트 탭이 열려 있는지 확인하세요.',
+      simulatorImportFailed: '시뮬레이터 페이지가 가져오기를 완료하지 못했습니다.',
+      pageBridgeTimeout: '페이지 브리지 응답 대기 시간이 초과되었습니다.',
+      mainSiteTabTimeout: '메인 사이트 탭 응답 대기 시간이 초과되었습니다.',
+      currentCharacterNotInitialized: '현재 캐릭터가 초기화되지 않았습니다. 메인 사이트 탭을 한 번 새로 고치세요.',
+      unableToReadCurrentProfile: '현재 프로필을 읽을 수 없습니다.',
+      openProfileInGameFirst: '먼저 게임에서 이 캐릭터의 "장비 보기"를 여세요.',
+      loadoutNotSelectedNoProfile:
+        '이 캐릭터에는 선택된 장비가 없고 프로필도 아직 수집되지 않았습니다. 프로필을 연 뒤 다시 시도하세요.',
+      loadoutIncompleteNonCombat:
+        '장비는 받았지만 전투 설정이 불완전하거나 전투용 장비가 아닙니다. 파티의 "장비 보기"를 다시 연 뒤 재시도하세요. 개인 장비로 대체하지 않았습니다.',
+      loadoutMissingMetadata:
+        '전투 장비는 수집했지만 이 캐릭터의 레벨, 건물, 업적, 신사 데이터가 없습니다. 프로필을 열어 보완한 뒤 다시 시도하세요. 수집된 전투 장비는 유지됩니다.',
+      ownPartyLoadoutIdInvalid: '본인 파티 장비 식별자가 올바르지 않습니다. 메인 사이트 파티 데이터가 갱신된 뒤 다시 시도하세요.',
+      ownPartyLoadoutNotSynced:
+        '본인 파티 장비 {loadoutId} 이(가) 아직 동기화되지 않았거나 삭제되었습니다. 메인 사이트 장비 데이터 갱신을 기다리거나 장비를 다시 선택한 뒤 재시도하세요.',
+      ownPartyLoadoutIdentityMismatch: '본인 파티 장비의 신원이 일치하지 않아 가져오기를 취소했습니다. 메인 사이트를 새로 고친 뒤 다시 시도하세요.',
+      ownPartyLoadoutIncomplete: '본인 파티 전투 장비 데이터가 불완전합니다. 메인 사이트 데이터 갱신 후 다시 시도하세요. 현재 착용 장비나 이전 캐시로 보완하지 않았습니다.',
+      viewLoadoutCacheExpired: '장비 캐시가 만료되었습니다. "장비 보기"를 다시 연 뒤 재시도하세요.',
+      teammateLoadoutNotCaptured:
+        '이 팀원의 파티 장비를 아직 수집하지 못했거나 캐시가 만료되었습니다. 해당 팀원의 "장비 보기"를 연 뒤 다시 시도하세요. 개인 장비로 대체하지 않았습니다.',
+      copyProfileButton: '캐릭터 데이터 복사',
+      copyProfileButtonTitle: '이 캐릭터 데이터를 JSON으로 복사(전투 시뮬레이터용)',
+      copyProfileSuccess: '캐릭터 데이터를 복사했습니다.',
+      copyProfileFailed: '복사에 실패했습니다.',
+      marketValuesStatusReady: '공식 추정값을 전달했습니다: {count}개 아이템.',
+      marketValuesStatusSynthetic:
+        '합성 중간가 추정값을 전달했습니다: {count}개 아이템(비공식 추정치로 MWITools와 4~5% 정도 차이가 날 수 있습니다).',
+      marketValuesStatusMixed:
+        '공식 추정값 전달: {officialCount}개 + 합성 중간가 추정값: {syntheticCount}개(합성 부분은 비공식이며 MWITools와 4~5% 정도 차이가 날 수 있습니다).',
+      marketValuesStatusEmpty: '공식 추정값: 0개 아이템(자산 점수는 호가 가격을 사용합니다).',
+      labyrinthUpgradesStatusApplied: '미궁 상점 업그레이드 레벨을 메인 사이트 데이터로 덮어썼습니다: {count}개(이전 {previous}개).',
+      labyrinthUpgradesStatusCleared:
+        '미궁 상점 업그레이드 레벨을 메인 사이트 데이터로 초기화했습니다(메인 사이트에 구매 기록 없음): 기존 수동 레벨 {previous}개를 삭제했습니다.',
+    },
+    fr: {
+      button: 'Importer depuis le site principal',
+      enhancementButton: "Importer la configuration d'amélioration",
+      skillingButton: "Importer l'instantané des compétences de vie",
+      waitingMainSite: 'En attente de la réponse du site principal…',
+      importingSimulator: 'Importation dans le simulateur…',
+      importSuccess: 'Importation réussie.',
+      importFailed: "Échec de l'importation.",
+      noMainSiteData:
+        "Aucune donnée importable n'a été reçue de l'onglet du site principal. Vérifiez qu'un onglet du site principal connecté est ouvert.",
+      simulatorImportFailed: "La page du simulateur n'a pas pu terminer l'importation.",
+      pageBridgeTimeout: "Délai d'attente dépassé pour la réponse du pont de page.",
+      mainSiteTabTimeout: "Délai d'attente dépassé pour la réponse de l'onglet du site principal.",
+      currentCharacterNotInitialized: "Le personnage actuel n'est pas initialisé. Actualisez une fois l'onglet du site principal.",
+      unableToReadCurrentProfile: 'Impossible de lire le profil actuel.',
+      openProfileInGameFirst: "Ouvrez d'abord « Voir l'équipement » pour ce personnage dans le jeu.",
+      loadoutNotSelectedNoProfile:
+        "Ce personnage n'a pas d'équipement sélectionné et aucun profil n'a encore été capturé. Ouvrez le profil du personnage, puis réessayez.",
+      loadoutIncompleteNonCombat:
+        "Un équipement a été reçu, mais sa configuration de combat est incomplète ou il ne s'agit pas d'un équipement de combat. Rouvrez « Voir l'équipement » dans le groupe, puis réessayez ; l'équipement personnel n'a pas été utilisé en remplacement.",
+      loadoutMissingMetadata:
+        "Un équipement de combat a été capturé, mais ce personnage n'a pas de données de niveau, de bâtiments, de succès ou de sanctuaire. Ouvrez le profil du personnage pour les capturer, puis réessayez ; l'équipement capturé est conservé.",
+      ownPartyLoadoutIdInvalid:
+        "L'identifiant de l'équipement de groupe sélectionné pour votre personnage est invalide. Attendez la mise à jour des données de groupe du site principal, puis réessayez.",
+      ownPartyLoadoutNotSynced:
+        "L'équipement de groupe {loadoutId} sélectionné pour votre personnage n'a pas été synchronisé ou a été supprimé. Attendez la mise à jour des données du site principal, ou resélectionnez l'équipement, puis réessayez.",
+      ownPartyLoadoutIdentityMismatch:
+        "L'équipement de groupe sélectionné pour votre personnage ne correspond pas à son identité ; l'importation a été annulée. Actualisez le site principal, puis réessayez.",
+      ownPartyLoadoutIncomplete:
+        "L'équipement de combat de groupe sélectionné pour votre personnage est incomplet. Attendez la mise à jour des données du site principal, puis réessayez ; l'équipement actuel ou un ancien cache n'a pas été utilisé.",
+      viewLoadoutCacheExpired: "Le cache de l'équipement a expiré. Rouvrez « Voir l'équipement », puis réessayez.",
+      teammateLoadoutNotCaptured:
+        "L'équipement de groupe de ce coéquipier n'a pas été capturé, ou le cache a expiré. Ouvrez « Voir l'équipement » de ce coéquipier, puis réessayez ; l'équipement personnel n'a pas été utilisé en remplacement.",
+      copyProfileButton: 'Copier les données du personnage',
+      copyProfileButtonTitle: 'Copier les données de ce personnage en JSON pour le simulateur de combat',
+      copyProfileSuccess: 'Données du personnage copiées.',
+      copyProfileFailed: 'Échec de la copie.',
+      marketValuesStatusReady: 'Estimations officielles transmises : {count} objets.',
+      marketValuesStatusSynthetic:
+        'Estimations de prix moyen synthétiques transmises : {count} objets (non officielles ; écart d’environ 4-5 % avec MWITools).',
+      marketValuesStatusMixed:
+        'Estimations officielles transmises : {officialCount} objets + estimations synthétiques : {syntheticCount} objets (partie synthétique non officielle ; écart d’environ 4-5 % avec MWITools).',
+      marketValuesStatusEmpty: 'Estimations officielles : 0 objet (le score d’actifs utilise les prix du carnet d’ordres).',
+      labyrinthUpgradesStatusApplied:
+        'Niveaux d’amélioration de la boutique du labyrinthe écrasés par les données du site principal : {count} niveau(x) (avant : {previous}).',
+      labyrinthUpgradesStatusCleared:
+        'Niveaux d’amélioration de la boutique du labyrinthe réinitialisés par les données du site principal (aucun achat sur le site principal) : {previous} niveau(x) manuel(s) effacé(s).',
+    },
+    es: {
+      button: 'Importar del sitio principal',
+      enhancementButton: 'Importar configuración de mejora',
+      skillingButton: 'Importar instantánea de habilidades de vida',
+      waitingMainSite: 'Esperando la respuesta del sitio principal…',
+      importingSimulator: 'Importando al simulador…',
+      importSuccess: 'Importación correcta.',
+      importFailed: 'Error en la importación.',
+      noMainSiteData:
+        'No se recibieron datos importables de la pestaña del sitio principal. Comprueba que haya una pestaña del sitio principal con la sesión iniciada.',
+      simulatorImportFailed: 'La página del simulador no pudo completar la importación.',
+      pageBridgeTimeout: 'Se agotó el tiempo de espera de la respuesta del puente de página.',
+      mainSiteTabTimeout: 'Se agotó el tiempo de espera de la respuesta de la pestaña del sitio principal.',
+      currentCharacterNotInitialized: 'El personaje actual no está inicializado. Actualiza una vez la pestaña del sitio principal.',
+      unableToReadCurrentProfile: 'No se puede leer el perfil actual.',
+      openProfileInGameFirst: 'Primero abre «Ver equipo» para este personaje en el juego.',
+      loadoutNotSelectedNoProfile:
+        'Este personaje no tiene equipo seleccionado y aún no se ha capturado ningún perfil. Abre el perfil del personaje y vuelve a intentarlo.',
+      loadoutIncompleteNonCombat:
+        'Se recibió un equipo, pero su configuración de combate está incompleta o no es un equipo de combate. Vuelve a abrir «Ver equipo» en el grupo e inténtalo de nuevo; no se usó el equipo personal como sustituto.',
+      loadoutMissingMetadata:
+        'Se capturó un equipo de combate, pero este personaje no tiene datos de nivel, edificios, logros ni santuario. Abre el perfil del personaje para capturarlos y vuelve a intentarlo; el equipo capturado se conserva.',
+      ownPartyLoadoutIdInvalid:
+        'El identificador del equipo de grupo seleccionado para tu personaje no es válido. Espera a que se actualicen los datos de grupo del sitio principal y vuelve a intentarlo.',
+      ownPartyLoadoutNotSynced:
+        'El equipo de grupo {loadoutId} seleccionado para tu personaje no se ha sincronizado o se ha eliminado. Espera a que se actualicen los datos del sitio principal o vuelve a seleccionar el equipo.',
+      ownPartyLoadoutIdentityMismatch:
+        'El equipo de grupo seleccionado para tu personaje no coincide con su identidad, así que se canceló la importación. Actualiza el sitio principal y vuelve a intentarlo.',
+      ownPartyLoadoutIncomplete:
+        'El equipo de combate de grupo seleccionado para tu personaje está incompleto. Espera a que se actualicen los datos del sitio principal y vuelve a intentarlo; no se usó el equipo actual ni una caché antigua.',
+      viewLoadoutCacheExpired: 'La caché del equipo ha caducado. Vuelve a abrir «Ver equipo» e inténtalo de nuevo.',
+      teammateLoadoutNotCaptured:
+        'El equipo de grupo de este compañero no se ha capturado o la caché ha caducado. Abre «Ver equipo» de ese compañero y vuelve a intentarlo; no se usó el equipo personal como sustituto.',
+      copyProfileButton: 'Copiar datos del personaje',
+      copyProfileButtonTitle: 'Copiar los datos de este personaje en JSON para el simulador de combate',
+      copyProfileSuccess: 'Datos del personaje copiados.',
+      copyProfileFailed: 'Error al copiar.',
+      marketValuesStatusReady: 'Estimaciones oficiales transferidas: {count} objetos.',
+      marketValuesStatusSynthetic:
+        'Estimaciones sintéticas de precio medio transferidas: {count} objetos (no oficiales; desviación de ~4-5 % frente a MWITools).',
+      marketValuesStatusMixed:
+        'Estimaciones oficiales transferidas: {officialCount} objetos + estimaciones sintéticas de precio medio: {syntheticCount} objetos (parte sintética no oficial; desviación de ~4-5 % frente a MWITools).',
+      marketValuesStatusEmpty: 'Estimaciones oficiales: 0 objetos (la puntuación de activos usa los precios del libro de órdenes).',
+      labyrinthUpgradesStatusApplied:
+        'Niveles de mejora de la tienda del laberinto sobrescritos con los datos del sitio principal: {count} nivel(es) (antes {previous}).',
+      labyrinthUpgradesStatusCleared:
+        'Niveles de mejora de la tienda del laberinto restablecidos con los datos del sitio principal (sin compras en el sitio principal): se borraron {previous} nivel(es) manual(es).',
+    },
+    pt: {
+      button: 'Importar do site principal',
+      enhancementButton: 'Importar configuração de aprimoramento',
+      skillingButton: 'Importar snapshot de habilidades de vida',
+      waitingMainSite: 'Aguardando resposta do site principal…',
+      importingSimulator: 'Importando para o simulador…',
+      importSuccess: 'Importação concluída.',
+      importFailed: 'Falha na importação.',
+      noMainSiteData:
+        'Nenhum dado importável foi recebido da aba do site principal. Verifique se há uma aba do site principal conectada aberta.',
+      simulatorImportFailed: 'A página do simulador não conseguiu concluir a importação.',
+      pageBridgeTimeout: 'Tempo esgotado aguardando a resposta da ponte de página.',
+      mainSiteTabTimeout: 'Tempo esgotado aguardando a resposta da aba do site principal.',
+      currentCharacterNotInitialized: 'O personagem atual não foi inicializado. Atualize uma vez a aba do site principal.',
+      unableToReadCurrentProfile: 'Não foi possível ler o perfil atual.',
+      openProfileInGameFirst: 'Primeiro abra «Ver equipamento» deste personagem no jogo.',
+      loadoutNotSelectedNoProfile:
+        'Este personagem não tem equipamento selecionado e nenhum perfil foi capturado ainda. Abra o perfil do personagem e tente novamente.',
+      loadoutIncompleteNonCombat:
+        'Um equipamento foi recebido, mas a configuração de combate está incompleta ou não é um equipamento de combate. Reabra «Ver equipamento» no grupo e tente novamente; o equipamento pessoal não foi usado como substituto.',
+      loadoutMissingMetadata:
+        'Um equipamento de combate foi capturado, mas este personagem não tem dados de nível, construções, conquistas ou santuário. Abra o perfil do personagem para capturá-los e tente novamente; o equipamento capturado é mantido.',
+      ownPartyLoadoutIdInvalid:
+        'O identificador do equipamento de grupo selecionado para o seu personagem é inválido. Aguarde a atualização dos dados de grupo do site principal e tente novamente.',
+      ownPartyLoadoutNotSynced:
+        'O equipamento de grupo {loadoutId} selecionado para o seu personagem não foi sincronizado ou foi excluído. Aguarde a atualização dos dados do site principal ou selecione o equipamento novamente.',
+      ownPartyLoadoutIdentityMismatch:
+        'O equipamento de grupo selecionado para o seu personagem não corresponde à identidade dele, então a importação foi cancelada. Atualize o site principal e tente novamente.',
+      ownPartyLoadoutIncomplete:
+        'O equipamento de combate de grupo selecionado para o seu personagem está incompleto. Aguarde a atualização dos dados do site principal e tente novamente; o equipamento atual ou um cache antigo não foi usado.',
+      viewLoadoutCacheExpired: 'O cache do equipamento expirou. Reabra «Ver equipamento» e tente novamente.',
+      teammateLoadoutNotCaptured:
+        'O equipamento de grupo deste companheiro não foi capturado ou o cache expirou. Abra «Ver equipamento» desse companheiro e tente novamente; o equipamento pessoal não foi usado como substituto.',
+      copyProfileButton: 'Copiar dados do personagem',
+      copyProfileButtonTitle: 'Copiar os dados deste personagem em JSON para o simulador de combate',
+      copyProfileSuccess: 'Dados do personagem copiados.',
+      copyProfileFailed: 'Falha ao copiar.',
+      marketValuesStatusReady: 'Estimativas oficiais transferidas: {count} itens.',
+      marketValuesStatusSynthetic:
+        'Estimativas sintéticas de preço médio transferidas: {count} itens (não oficiais; desvio de ~4-5% em relação ao MWITools).',
+      marketValuesStatusMixed:
+        'Estimativas oficiais transferidas: {officialCount} itens + estimativas sintéticas de preço médio: {syntheticCount} itens (parte sintética não oficial; desvio de ~4-5% em relação ao MWITools).',
+      marketValuesStatusEmpty: 'Estimativas oficiais: 0 itens (a pontuação de ativos usa os preços do livro de ofertas).',
+      labyrinthUpgradesStatusApplied:
+        'Níveis de aprimoramento da loja do labirinto sobrescritos pelos dados do site principal: {count} nível(is) (antes {previous}).',
+      labyrinthUpgradesStatusCleared:
+        'Níveis de aprimoramento da loja do labirinto redefinidos pelos dados do site principal (sem compras no site principal): {previous} nível(is) manual(is) apagado(s).',
+    },
+    ru: {
+      button: 'Импорт с основного сайта',
+      enhancementButton: 'Импортировать настройки улучшения',
+      skillingButton: 'Импортировать снимок жизненных навыков',
+      waitingMainSite: 'Ожидание ответа основного сайта…',
+      importingSimulator: 'Импорт в симулятор…',
+      importSuccess: 'Импорт выполнен.',
+      importFailed: 'Не удалось выполнить импорт.',
+      noMainSiteData:
+        'С вкладки основного сайта не получено данных для импорта. Убедитесь, что открыта вкладка основного сайта с выполненным входом.',
+      simulatorImportFailed: 'Страница симулятора не смогла завершить импорт.',
+      pageBridgeTimeout: 'Время ожидания ответа моста страницы истекло.',
+      mainSiteTabTimeout: 'Время ожидания ответа вкладки основного сайта истекло.',
+      currentCharacterNotInitialized: 'Текущий персонаж не инициализирован. Обновите вкладку основного сайта один раз.',
+      unableToReadCurrentProfile: 'Не удалось прочитать текущий профиль.',
+      openProfileInGameFirst: 'Сначала откройте «Показать снаряжение» для этого персонажа в игре.',
+      loadoutNotSelectedNoProfile:
+        'У этого персонажа не выбрано снаряжение и профиль ещё не получен. Откройте профиль персонажа и повторите попытку.',
+      loadoutIncompleteNonCombat:
+        'Снаряжение получено, но боевая настройка неполная или это не боевое снаряжение. Снова откройте «Показать снаряжение» в группе и повторите попытку; личное снаряжение не использовалось как замена.',
+      loadoutMissingMetadata:
+        'Боевое снаряжение получено, но у персонажа нет данных об уровне, постройках, достижениях или святилище. Откройте профиль персонажа, чтобы дополнить их, и повторите попытку; полученное снаряжение сохранено.',
+      ownPartyLoadoutIdInvalid:
+        'Идентификатор группового снаряжения, выбранного для вашего персонажа, недействителен. Дождитесь обновления данных группы и повторите попытку.',
+      ownPartyLoadoutNotSynced:
+        'Групповое снаряжение {loadoutId}, выбранное для вашего персонажа, не синхронизировано или удалено. Дождитесь обновления данных основного сайта или выберите снаряжение заново.',
+      ownPartyLoadoutIdentityMismatch:
+        'Групповое снаряжение, выбранное для вашего персонажа, не совпадает с его личностью, поэтому импорт отменён. Обновите основной сайт и повторите попытку.',
+      ownPartyLoadoutIncomplete:
+        'Данные группового боевого снаряжения для вашего персонажа неполные. Дождитесь обновления данных основного сайта и повторите попытку; текущее снаряжение или старый кэш не использовались.',
+      viewLoadoutCacheExpired: 'Кэш снаряжения устарел. Снова откройте «Показать снаряжение» и повторите попытку.',
+      teammateLoadoutNotCaptured:
+        'Групповое снаряжение этого союзника не получено или кэш устарел. Откройте «Показать снаряжение» этого союзника и повторите попытку; личное снаряжение не использовалось как замена.',
+      copyProfileButton: 'Скопировать данные персонажа',
+      copyProfileButtonTitle: 'Скопировать данные персонажа в JSON для боевого симулятора',
+      copyProfileSuccess: 'Данные персонажа скопированы.',
+      copyProfileFailed: 'Не удалось скопировать.',
+      marketValuesStatusReady: 'Официальные оценки переданы: {count} предметов.',
+      marketValuesStatusSynthetic:
+        'Синтетические оценки средней цены переданы: {count} предметов (неофициальные; отклонение около 4-5% от MWITools).',
+      marketValuesStatusMixed:
+        'Официальные оценки переданы: {officialCount} предметов + синтетические оценки средней цены: {syntheticCount} предметов (синтетическая часть неофициальна; отклонение около 4-5% от MWITools).',
+      marketValuesStatusEmpty: 'Официальные оценки: 0 предметов (оценка активов использует цены стакана заявок).',
+      labyrinthUpgradesStatusApplied:
+        'Уровни улучшений магазина лабиринта перезаписаны данными основного сайта: {count} шт. (было {previous}).',
+      labyrinthUpgradesStatusCleared:
+        'Уровни улучшений магазина лабиринта сброшены по данным основного сайта (покупок нет): удалено {previous} ручных уровней.',
     },
   };
   const pageWindow = typeof unsafeWindow !== 'undefined' ? unsafeWindow : window;
@@ -1995,17 +2317,25 @@
     } catch (_error) {}
   }
 
+  /** 支持的界面语言：与站内九语言保持一致（zh / zhTw / en / ja / ko / fr / es / pt / ru） */
+  const UI_LANGUAGES = ['zh', 'zhTw', 'en', 'ja', 'ko', 'fr', 'es', 'pt', 'ru'];
+
   function normalizeUiLanguage(value) {
     const normalized = String(value || '')
       .trim()
       .toLowerCase();
+    if (!normalized) return '';
+    if (normalized === 'zhcn' || normalized === 'zh-tw' || normalized === 'zhtw') {
+      return normalized === 'zhcn' ? 'zh' : 'zhTw';
+    }
     if (normalized.startsWith('zh')) {
-      return 'zh';
+      const isTraditional = /-(tw|hk|mo)\b/.test(normalized) || normalized.includes('hant');
+      return isTraditional ? 'zhTw' : 'zh';
     }
-    if (normalized.startsWith('en')) {
-      return 'en';
-    }
-    return '';
+    const matched = UI_LANGUAGES.find(
+      (code) => code !== 'zh' && code !== 'zhTw' && normalized.startsWith(code),
+    );
+    return matched || '';
   }
 
   function resolveUiLanguage(preferredLanguage = '') {
@@ -2013,6 +2343,14 @@
     if (explicitLanguage) {
       return explicitLanguage;
     }
+
+    try {
+      // 站内页面把当前语言写在 lang-storage-key（zhCn / zhTw / ja …），优先读取
+      const siteLanguage = normalizeUiLanguage(window.localStorage?.getItem('lang-storage-key'));
+      if (siteLanguage) {
+        return siteLanguage;
+      }
+    } catch (_error) {}
 
     try {
       const storedLanguage = normalizeUiLanguage(window.localStorage?.getItem('i18nextLng'));
@@ -2026,8 +2364,6 @@
       return documentLanguage;
     }
 
-    // 项目默认语言为中文：非中/英环境（如 ja、fr 等）统一回退到 zh 而非 en。
-    // 这是刻意行为（脚本 UI 以中文为主），与 index.html 的 lang="zh" 保持一致。
     return normalizeUiLanguage(navigator.language) || 'zh';
   }
 
@@ -2942,7 +3278,8 @@
 
   function chooseImportAccount(language = 'zh') {
     const accounts = discoverOnlineAccounts();
-    const en = language === 'en';
+    // 角色选择框只区分中/非中文案：中文系用中文，其余语言统一用英文
+    const en = !resolveUiLanguage(language).startsWith('zh');
     if (!accounts.length)
       throw new Error(
         en
