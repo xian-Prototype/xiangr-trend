@@ -341,8 +341,8 @@ export default {
   "暂无该物品的历史数据": "Aún no hay datos históricos para este objeto",
   "（未收录）": " (no incluido)",
   "关于": "Acerca de",
-  "有更好的翻译？": "¿Tienes una mejor traducción?",
-  "有更好的建议？": "¿Tienes una mejor sugerencia?",
+  "计算结果不准？": "¿Los resultados no son exactos?",
+  "语言/图标显示错误？": "¿Errores de visualización de idioma o iconos?",
   "请联系我：": "Por favor, contáctame：",
 
   // Tendencia de precios (v2)

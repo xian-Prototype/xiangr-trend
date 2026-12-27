@@ -58,10 +58,10 @@ onBeforeUnmount(() => {
 
           <div class="about-body">
             <p class="about-line">
-              {{ t("有更好的翻译？") }}
+              {{ t("计算结果不准？") }}
             </p>
             <p class="about-line">
-              {{ t("有更好的建议？") }}
+              {{ t("语言/图标显示错误？") }}
             </p>
           </div>
 

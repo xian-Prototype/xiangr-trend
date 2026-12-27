@@ -386,8 +386,8 @@ export default {
   "暂无该物品的历史数据": "No history data for this item yet",
   "（未收录）": " (not listed)",
   "关于": "About",
-  "有更好的翻译？": "Know a better translation?",
-  "有更好的建议？": "Have a better suggestion?",
+  "计算结果不准？": "Results seem inaccurate?",
+  "语言/图标显示错误？": "Language or icon display errors?",
   "请联系我：": "Please contact me:",
 
   // Price trend (v2)
