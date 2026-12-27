@@ -1,7 +1,9 @@
 <script lang="ts" setup>
 import { IMPORT_SCRIPT_URL } from "@/lib/characterBridge"
+import { openUserScriptWithManagerDetection } from "@/lib/scriptManager"
 import { useMainSiteImport } from "@/tools/composables/useMainSiteImport"
 import ToolModal from "@/tools/components/ToolModal.vue"
+import ScriptManagerGuideDialog from "@/tools/components/tool/ScriptManagerGuideDialog.vue"
 import { useTrans } from "@/locales"
 
 const props = defineProps<{
@@ -21,6 +23,9 @@ const t = useTrans()
 const { importing, requestImport } = useMainSiteImport()
 const importError = ref("")
 const scriptInstallUrl = IMPORT_SCRIPT_URL
+const managerGuideOpen = ref(false)
+const checkingManager = ref(false)
+let detectionSeq = 0
 
 const title = computed(() => {
   if (props.mode === "install") {
@@ -57,16 +62,60 @@ const actionLabel = computed(() => (props.mode === "update" ? t("更新导入脚
 watch(() => props.open, (open) => {
   if (open) {
     importError.value = ""
+    managerGuideOpen.value = false
+    return
   }
+  detectionSeq += 1
+  checkingManager.value = false
 })
 
 function close() {
   emit("update:open", false)
 }
 
-function onInstallClick() {
+function onInstallClick(event: MouseEvent) {
+  // 更新脚本时已确定浏览器装有脚本管理器，直接走默认链接行为
+  if (props.mode !== "install") {
+    emit("install-clicked")
+    close()
+    return
+  }
+  // 组合键 / 中键保留默认新标签页行为，不做检测
+  if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) {
+    return
+  }
+  if (checkingManager.value) {
+    event.preventDefault()
+    return
+  }
+
+  const { popup, detection } = openUserScriptWithManagerDetection(scriptInstallUrl)
+  if (!popup) {
+    // 新标签页被拦截时退回默认链接导航
+    emit("install-clicked")
+    close()
+    return
+  }
+  event.preventDefault()
+  checkingManager.value = true
+  const seq = ++detectionSeq
+  void detection.then((result) => {
+    if (seq !== detectionSeq) {
+      return
+    }
+    checkingManager.value = false
+    if (result === "no-manager") {
+      close()
+      managerGuideOpen.value = true
+      return
+    }
+    emit("install-clicked")
+    close()
+  })
+}
+
+function onGuideInstallClick() {
   emit("install-clicked")
-  close()
 }
 
 async function onImport() {
@@ -120,9 +169,12 @@ async function onImport() {
         target="_blank"
         rel="noopener noreferrer"
         class="tool-btn is-primary personalize-dialog-action"
+        :class="{ 'is-loading': checkingManager }"
+        :aria-disabled="checkingManager || undefined"
         @click="onInstallClick"
       >
-        {{ actionLabel }}
+        <span v-if="checkingManager" class="personalize-dialog-spinner" aria-hidden="true" />
+        {{ checkingManager ? t("正在检测脚本管理器…") : actionLabel }}
       </a>
       <button
         v-else
@@ -136,6 +188,7 @@ async function onImport() {
       </button>
     </template>
   </ToolModal>
+  <ScriptManagerGuideDialog v-model:open="managerGuideOpen" @install-clicked="onGuideInstallClick" />
 </template>
 
 <style scoped>
@@ -201,6 +254,12 @@ async function onImport() {
   align-items: center;
   justify-content: center;
   text-decoration: none;
+}
+
+.personalize-dialog-action.is-loading {
+  cursor: progress;
+  opacity: 0.88;
+  pointer-events: none;
 }
 
 .personalize-dialog-spinner {
