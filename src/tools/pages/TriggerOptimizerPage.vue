@@ -4,11 +4,13 @@ import { useMainSiteImport } from "@/tools/composables/useMainSiteImport"
 import { useGameStore } from "@/tools/stores/game"
 import { readCharacterSnapshot, readPartySnapshots } from "@/lib/characterBridge"
 import ToolSelect from "@/tools/components/tool/ToolSelect.vue"
+import ToolItemIcon from "@/tools/components/ToolItemIcon.vue"
 import HelpTip from "@/tools/components/tool/HelpTip.vue"
 import ScriptInstallHint from "@/tools/components/tool/ScriptInstallHint.vue"
 import ResetParamsButton from "@/tools/components/tool/ResetParamsButton.vue"
 import ClearCharacterData from "@/tools/components/tool/ClearCharacterData.vue"
 import * as Format from "@/tools/utils/format"
+import { resolveCombatIconHrid } from "@/tools/utils/game"
 import { useTrans } from "@/locales"
 import { getDefaultTriggerDtosForHrid, unwrapStationSnapshot } from "@/tools/vendor/foodOptimizerBridge"
 import {
@@ -174,7 +176,15 @@ const targetHrid = computed({
 
 const targetOptions = computed(() => {
   const list = params.value.useDungeon ? store.options?.dungeons || [] : store.options?.zones || []
-  return list.map((entry: Record<string, any>) => ({ value: String(entry.hrid), label: actionName(String(entry.hrid)) }))
+  const gameData = gameStore.gameData as Record<string, any> | null
+  return list.map((entry: Record<string, any>) => {
+    const hrid = String(entry.hrid)
+    return {
+      value: hrid,
+      label: actionName(hrid),
+      hrid: resolveCombatIconHrid(hrid, gameData) || hrid
+    }
+  })
 })
 
 const maxDifficulty = computed(() => {
@@ -992,6 +1002,7 @@ onMounted(() => {
               :disabled="running"
               @click="toggleLockedAbility(slot.abilityHrid)"
             >
+              <ToolItemIcon :hrid="slot.abilityHrid" :size="16" />
               <span class="lock-chip-name">{{ abilityName(slot.abilityHrid) }}</span>
               <span class="lock-chip-state">{{ slot.locked ? t("已锁定") : t("不锁定") }}</span>
             </button>
@@ -1158,7 +1169,10 @@ onMounted(() => {
             :class="{ 'is-adopted': isAdopted(choice) }"
           >
             <div class="ability-head">
-              <strong class="ability-name">{{ abilityName(String(choice.abilityHrid || "")) }}</strong>
+              <span class="ability-name">
+                <ToolItemIcon :hrid="String(choice.abilityHrid || '')" :size="18" />
+                <span>{{ abilityName(String(choice.abilityHrid || "")) }}</span>
+              </span>
               <span v-if="choice.locked" class="tool-tag">{{ t("已锁定") }}</span>
               <span v-else-if="isAdopted(choice)" class="tool-tag is-brass">{{ t("推荐采纳") }}</span>
               <span v-else class="tool-tag">{{ t("保持当前配置") }}</span>
@@ -1512,6 +1526,10 @@ onMounted(() => {
 }
 
 .ability-name {
+  display: inline-flex;
+  gap: 7px;
+  align-items: center;
+  min-width: 0;
   font-size: 14px;
   font-weight: 600;
   color: var(--text);

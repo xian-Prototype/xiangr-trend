@@ -1,6 +1,10 @@
 <script lang="ts" setup>
 import type { AssetGroupKey, AssetSummary, SnapshotPayload } from "@/tools/calculator/assets"
 import { parseSnapshot, summarizeAssets, totalSkillLevel } from "@/tools/calculator/assets"
+import { buildAssetValueSeries, collectHoldings } from "@/tools/calculator/assetHistory"
+import type { AssetValuePoint } from "@/tools/calculator/assetHistory"
+import { isHistoryEnabled } from "@/lib/history"
+import AssetValueChart from "@/tools/components/AssetValueChart.vue"
 import { useMemory } from "@/tools/composables/useMemory"
 import { useGameStore } from "@/tools/stores/game"
 import { usePriceStore } from "@/tools/stores/price"
@@ -42,6 +46,54 @@ const summary = computed<AssetSummary | null>(() => {
 })
 
 const skillLevel = computed(() => (payload.value ? totalSkillLevel(payload.value) : 0))
+
+/* -------------------------------- 价值曲线 -------------------------------- */
+
+/** 是否配置了历史数据源；没有源时不展示价值曲线卡片 */
+const historyAvailable = isHistoryEnabled()
+
+const valueDays = ref<7 | 30>(7)
+const valueState = ref<"idle" | "loading" | "ready" | "empty" | "error">("idle")
+const valuePoints = ref<AssetValuePoint[]>([])
+const valueProgress = ref({ done: 0, total: 0 })
+const valueTimeZone = Intl.DateTimeFormat().resolvedOptions().timeZone || "Asia/Shanghai"
+let valueRequest = 0
+
+async function loadValueCurve() {
+  const data = payload.value
+  if (!historyAvailable || !data) {
+    valueState.value = "idle"
+    valuePoints.value = []
+    return
+  }
+  const current = ++valueRequest
+  valueState.value = "loading"
+  valueProgress.value = { done: 0, total: 0 }
+  try {
+    const holdings = collectHoldings(data)
+    const series = await buildAssetValueSeries(holdings, valueDays.value, (done, total) => {
+      if (current === valueRequest) {
+        valueProgress.value = { done, total }
+      }
+    })
+    if (current !== valueRequest) {
+      return
+    }
+    valuePoints.value = series
+    valueState.value = series.length > 1 ? "ready" : "empty"
+  } catch (err) {
+    if (current !== valueRequest) {
+      return
+    }
+    console.error(err)
+    valuePoints.value = []
+    valueState.value = "error"
+  }
+}
+
+watch([payload, valueDays], () => {
+  loadValueCurve()
+}, { immediate: true })
 
 function apply(text: string, remember: boolean) {
   const parsed = parseSnapshot(text)
@@ -227,6 +279,58 @@ function capturedLabel() {
         </div>
       </section>
 
+      <section v-if="historyAvailable" class="tool-card">
+        <div class="tool-card-head">
+          <h2 class="tool-card-title">
+            {{ t("价值曲线") }}
+            <HelpTip :text="t('#价值曲线说明')" />
+          </h2>
+          <div class="value-range">
+            <button
+              type="button"
+              class="tool-btn is-ghost"
+              :class="{ 'is-active': valueDays === 7 }"
+              @click="valueDays = 7"
+            >
+              {{ t("近 7 天") }}
+            </button>
+            <button
+              type="button"
+              class="tool-btn is-ghost"
+              :class="{ 'is-active': valueDays === 30 }"
+              @click="valueDays = 30"
+            >
+              {{ t("近 30 天") }}
+            </button>
+          </div>
+        </div>
+
+        <div class="value-chart">
+          <AssetValueChart
+            v-if="valueState === 'ready'"
+            :points="valuePoints"
+            :time-zone="valueTimeZone"
+          />
+          <div v-else-if="valueState === 'loading'" class="value-placeholder">
+            <span class="skeleton-line skeleton-line-a" />
+            <p class="tool-muted">
+              {{ t("正在计算价值曲线") }}
+              <template v-if="valueProgress.total > 0">
+                {{ valueProgress.done }} / {{ valueProgress.total }}
+              </template>
+            </p>
+          </div>
+          <div v-else class="value-placeholder">
+            <p class="tool-muted">
+              {{ valueState === "error" ? t("价值曲线计算失败，请稍后重试") : t("该时间段内暂无足够的价格历史") }}
+            </p>
+            <button v-if="valueState === 'error'" type="button" class="tool-btn is-ghost" @click="loadValueCurve">
+              {{ t("重试") }}
+            </button>
+          </div>
+        </div>
+      </section>
+
       <section class="tool-card">
         <div class="tool-card-head">
           <h2 class="tool-card-title">
@@ -272,10 +376,12 @@ function capturedLabel() {
               <template v-for="group in visibleGroups" :key="group.key">
                 <tr v-for="row in group.rows" :key="`${row.group}-${row.itemHrid}-${row.enhancementLevel}`">
                   <td>
-                    <ToolItemIcon :hrid="row.group === 'house' ? '' : row.itemHrid" />
+                    <ToolItemIcon :hrid="row.itemHrid" />
                   </td>
-                  <td class="cell-name">
-                    {{ t(row.name) }}
+                  <td>
+                    <span class="asset-name">
+                      {{ t(row.name) }}
+                    </span>
                   </td>
                   <td class="is-center tool-muted">
                     {{ t(group.label) }}
@@ -399,6 +505,56 @@ function capturedLabel() {
 
   .group-share {
     display: none;
+  }
+}
+
+/* 明细表：名称与图标垂直居中 */
+.asset-name {
+  display: inline-flex;
+  align-items: center;
+  min-height: 28px;
+  line-height: 1.35;
+}
+
+/* 价值曲线：时间范围切换与图表容器 */
+.value-range {
+  display: inline-flex;
+  flex: none;
+  gap: 6px;
+}
+
+.value-range .tool-btn.is-active {
+  border-color: color-mix(in srgb, var(--brass) 60%, transparent);
+  background: color-mix(in srgb, var(--brass) 16%, transparent);
+  color: var(--brass);
+}
+
+.value-chart {
+  height: 300px;
+  min-height: 220px;
+}
+
+.value-placeholder {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  align-items: center;
+  justify-content: center;
+  height: 100%;
+  border: 1px dashed color-mix(in srgb, var(--line) 80%, transparent);
+  border-radius: 12px;
+}
+
+.value-placeholder .skeleton-line {
+  width: min(360px, 80%);
+  height: 10px;
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--text-3) 16%, transparent);
+}
+
+@media (max-width: 640px) {
+  .value-chart {
+    height: 240px;
   }
 }
 </style>

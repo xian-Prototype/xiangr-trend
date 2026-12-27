@@ -10,6 +10,7 @@ import ScriptInstallHint from "@/tools/components/tool/ScriptInstallHint.vue"
 import ResetParamsButton from "@/tools/components/tool/ResetParamsButton.vue"
 import ClearCharacterData from "@/tools/components/tool/ClearCharacterData.vue"
 import * as Format from "@/tools/utils/format"
+import { resolveCombatIconHrid } from "@/tools/utils/game"
 import { useTrans } from "@/locales"
 import {
   applyOptimizerTarget,
@@ -80,12 +81,17 @@ const activePlayerId = computed({
   }
 })
 
-const zoneOptions = computed(() =>
-  (store.options?.zones || []).map((zone: Record<string, any>) => ({
-    value: String(zone.hrid),
-    label: actionName(String(zone.hrid))
-  }))
-)
+const zoneOptions = computed(() => {
+  const gameData = gameStore.gameData as Record<string, any> | null
+  return (store.options?.zones || []).map((zone: Record<string, any>) => {
+    const hrid = String(zone.hrid)
+    return {
+      value: hrid,
+      label: actionName(hrid),
+      hrid: resolveCombatIconHrid(hrid, gameData) || hrid
+    }
+  })
+})
 
 const difficultyOptions = computed(() => {
   const max = Math.max(0, Math.floor(Number(store.currentMaxDifficulty) || 0))

@@ -1,12 +1,17 @@
 /**
- * 重建 public/sprites/items.svg
+ * 重建本站用到的全部图标雪碧图
  *
- * 数据来源：官方 Web 客户端的物品雪碧图
- *   https://www.milkywayidle.com/static/media/items_sprite.<hash>.svg
+ * 数据来源：官方 Web 客户端的雪碧图
+ *   https://www.milkywayidle.com/static/media/<name>_sprite.<hash>.svg
  * 哈希每次发版都会变，所以先从官方主分块里解析出当前文件名。
  *
- * 只保留本站需要的图标：public/data/items.json 里的可交易物品，
- * 以及旧雪碧图里已有但目录没收录的（避免图标回退）。
+ * 产物
+ *   sprites/items.svg          物品（只保留本站目录与游戏数据里出现过的）
+ *   sprites/house_rooms.svg    房屋房间（misc_sprite 的 house_*，去掉前缀）
+ *   sprites/guild_shrines.svg  公会神龛（misc_sprite 的 guild_shrine_*，去掉前缀）
+ *   sprites/achievements.svg   成就（id 与 hrid 尾段一致）
+ *   sprites/abilities.svg      技能（id 与 hrid 尾段一致）
+ *   sprites/monsters.svg       怪物（id 与 hrid 尾段一致）
  *
  * 用法
  *   pnpm sync:sprites
@@ -29,17 +34,28 @@ async function fetchText(url) {
   return response.text()
 }
 
-/** 官方雪碧图文件名带内容哈希，需从主分块里取 */
-async function resolveSpriteUrl() {
+/** 官方主分块（含全部雪碧图文件名的内容哈希），只拉取一次 */
+let cachedMainJs = null
+
+async function getMainChunk() {
+  if (cachedMainJs) {
+    return cachedMainJs
+  }
   const html = await fetchText(`${ORIGIN}/`)
   const mainMatch = html.match(/src="(\/static\/js\/main\.[a-z0-9]+\.chunk\.js)"/)
   if (!mainMatch) {
     throw new Error("找不到主分块，官方站点结构可能变了")
   }
-  const mainJs = await fetchText(`${ORIGIN}${mainMatch[1]}`)
-  const spriteMatch = mainJs.match(/static\/media\/items_sprite\.[a-z0-9]+\.svg/)
+  cachedMainJs = await fetchText(`${ORIGIN}${mainMatch[1]}`)
+  return cachedMainJs
+}
+
+/** 雪碧图文件名带内容哈希，需从主分块里解析 */
+async function resolveSpriteUrl(name) {
+  const mainJs = await getMainChunk()
+  const spriteMatch = mainJs.match(new RegExp(`static/media/${name}\\.[a-z0-9]+\\.svg`))
   if (!spriteMatch) {
-    throw new Error("主分块里找不到 items_sprite，官方站点结构可能变了")
+    throw new Error(`主分块里找不到 ${name}，官方站点结构可能变了`)
   }
   return `${ORIGIN}/${spriteMatch[0]}`
 }
@@ -52,7 +68,7 @@ function parseSymbols(svg) {
   return symbols
 }
 
-const spriteUrl = await resolveSpriteUrl()
+const spriteUrl = await resolveSpriteUrl("items_sprite")
 const official = parseSymbols(await fetchText(spriteUrl))
 console.log(`官方雪碧图 ${spriteUrl.replace(ORIGIN, "")}：${official.size} 个图标`)
 
@@ -90,3 +106,60 @@ if (missing.length) {
 if (dropped.length) {
   console.log(`移除：${dropped.join(" ")}`)
 }
+
+/* ------------------------- 房屋房间 / 公会神龛图标 ------------------------- */
+
+/**
+ * 房屋与神龛图标在官方 misc_sprite 里，id 形如 house_archery_range / guild_shrine_force
+ * 本站按 hrid 拼接成 sprites/house_rooms.svg#archery_range、sprites/guild_shrines.svg#force，
+ * 所以写入时去掉对应前缀
+ */
+const MISC_SPRITE_FILE = path.join(ROOT, "public/sprites/house_rooms.svg")
+const SHRINE_SPRITE_FILE = path.join(ROOT, "public/sprites/guild_shrines.svg")
+
+/** 从 misc_sprite 里抽出指定前缀的 symbol，并把 id 前缀去掉 */
+function extractPrefixedSymbols(svg, prefix) {
+  const pattern = new RegExp(`<symbol\\b[^>]*id="${prefix}[a-z_]+"[^>]*>[\\s\\S]*?</symbol>`, "g")
+  return [...svg.matchAll(pattern)]
+    .map(match => match[0].replace(new RegExp(`<symbol([^>]*)id="${prefix}([a-z_]+)"`), '<symbol$1id="$2"'))
+    .sort()
+}
+
+const miscUrl = await resolveSpriteUrl("misc_sprite")
+const miscSvg = await fetchText(miscUrl)
+const defsBlock = miscSvg.match(/<defs[\s\S]*?<\/defs>/)?.[0] ?? ""
+
+for (const [file, prefix, label] of [
+  [MISC_SPRITE_FILE, "house_", "房屋"],
+  [SHRINE_SPRITE_FILE, "guild_shrine_", "公会神龛"]
+]) {
+  const symbols = extractPrefixedSymbols(miscSvg, prefix)
+  if (!symbols.length) {
+    continue
+  }
+  fs.writeFileSync(file, `<?xml version="1.0" encoding="utf-8"?><svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink">${defsBlock}${symbols.join("")}</svg>`)
+  console.log(`已写入 ${path.relative(ROOT, file)}：${symbols.length} 个${label}图标`)
+}
+
+/* --------------------------- 成就 / 技能 / 怪物图标 --------------------------- */
+
+/**
+ * 这三类图标的 symbol id 与 hrid 尾段完全一致，
+ * 本站按 hrid 拼成 sprites/achievements.svg#xxx 等，整份搬运即可
+ */
+for (const [spriteName, fileName, label] of [
+  ["achievements_sprite", "achievements.svg", "成就"],
+  ["abilities_sprite", "abilities.svg", "技能"],
+  ["combat_monsters_sprite", "monsters.svg", "怪物"]
+]) {
+  const raw = await fetchText(await resolveSpriteUrl(spriteName))
+  const defs = raw.match(/<defs[\s\S]*?<\/defs>/)?.[0] ?? ""
+  const symbols = [...raw.matchAll(/<symbol\b[^>]*>[\s\S]*?<\/symbol>/g)].map(match => match[0])
+  if (!symbols.length) {
+    continue
+  }
+  const file = path.join(ROOT, "public/sprites", fileName)
+  fs.writeFileSync(file, `<?xml version="1.0" encoding="utf-8"?><svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink">${defs}${symbols.join("")}</svg>`)
+  console.log(`已写入 ${path.relative(ROOT, file)}：${symbols.length} 个${label}图标`)
+}
+

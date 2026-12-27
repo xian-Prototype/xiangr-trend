@@ -42,6 +42,7 @@ import { useImportScriptState } from "@/tools/composables/useImportScriptState"
 import ToolSelect from "@/tools/components/tool/ToolSelect.vue"
 import HelpTip from "@/tools/components/tool/HelpTip.vue"
 import * as Format from "@/tools/utils/format"
+import { resolveCombatIconHrid } from "@/tools/utils/game"
 import { currentLang, useTrans } from "@/locales"
 
 type CombatRunScope = "single" | "all_group_zones" | "all_solo_zones" | "all_labyrinths"
@@ -734,14 +735,21 @@ watch(() => params.value.mode, () => {
   }
 })
 
+/** 目标图标：单体区域换成同名怪物 hrid，星球 / 地牢沿用 action hrid */
+function combatIconHrid(hrid: string) {
+  return resolveCombatIconHrid(hrid, gameStore.gameData as Record<string, any> | null) || hrid
+}
+
 const actionOptions = computed(() => actionList.value.map(action => ({
   value: action.hrid,
-  label: t(action.name)
+  label: t(action.name),
+  hrid: combatIconHrid(action.hrid)
 })))
 
 const labyrinthOptions = computed(() => labyrinths.value.map(entry => ({
   value: entry.hrid,
-  label: t(entry.name)
+  label: t(entry.name),
+  hrid: combatIconHrid(entry.hrid)
 })))
 
 const difficultySelectOptions = computed(() => difficultyOptions.value.map(level => ({
@@ -778,7 +786,7 @@ function crateOptionsOf(kind: CrateKind) {
   const list = crateOptions.value[kind] || []
   return [
     { value: "", label: t("无") },
-    ...list.map(crate => ({ value: crate.hrid, label: t(crate.name) }))
+    ...list.map(crate => ({ value: crate.hrid, label: t(crate.name), hrid: crate.hrid }))
   ]
 }
 
@@ -1634,7 +1642,8 @@ const loadoutAbilityOptions = computed(() => {
     { value: "", label: t("无") },
     ...((index?.abilityOptions || []) as Record<string, any>[]).map((ability: Record<string, any>) => ({
       value: String(ability?.hrid || ""),
-      label: t(String(ability?.name || ability?.hrid || ""))
+      label: t(String(ability?.name || ability?.hrid || "")),
+      hrid: String(ability?.hrid || "")
     }))
   ]
 })
@@ -1645,7 +1654,8 @@ const loadoutSpecialAbilityOptions = computed(() => {
     { value: "", label: t("无") },
     ...((index?.specialAbilityOptions || []) as Record<string, any>[]).map((ability: Record<string, any>) => ({
       value: String(ability?.hrid || ""),
-      label: t(String(ability?.name || ability?.hrid || ""))
+      label: t(String(ability?.name || ability?.hrid || "")),
+      hrid: String(ability?.hrid || "")
     }))
   ]
 })
@@ -1846,7 +1856,7 @@ async function onPresetFileChange(event: Event) {
 /** 批量范围里可勾选的区域（组队区域 / 单人区域 / 迷宫） */
 const scopeZoneList = computed(() => {
   if (params.value.mode === "labyrinth") {
-    return labyrinths.value.map(entry => ({ hrid: entry.hrid, name: entry.name }))
+    return labyrinths.value.map(entry => ({ hrid: entry.hrid, name: entry.name, icon: combatIconHrid(entry.hrid) }))
   }
   if (params.value.runScope === "single") {
     return []
@@ -1854,7 +1864,7 @@ const scopeZoneList = computed(() => {
   const list = params.value.runScope === "all_group_zones"
     ? zones.value.filter(zone => zone.maxSpawnCount > 1)
     : zones.value.filter(zone => zone.maxSpawnCount === 1)
-  return list.map(zone => ({ hrid: zone.hrid, name: zone.name }))
+  return list.map(zone => ({ hrid: zone.hrid, name: zone.name, icon: combatIconHrid(zone.hrid) }))
 })
 
 function isBatchZoneSelected(hrid: string) {
@@ -3144,6 +3154,7 @@ function errorText(code: string) {
               :checked="isBatchZoneSelected(zone.hrid)"
               @change="toggleBatchZone(zone.hrid)"
             >
+            <ToolItemIcon :hrid="zone.icon" :size="16" />
             <span class="scroll-name">{{ t(zone.name) }}</span>
           </label>
         </div>
@@ -3591,7 +3602,10 @@ function errorText(code: string) {
               <strong class="metric-value">{{ row.value }}</strong>
             </div>
             <div v-for="row in monsterKillRows" :key="`monster-${row.id}`" class="metric-row is-muted">
-              <span class="metric-name">{{ row.label }}</span>
+              <span class="metric-name">
+                <ToolItemIcon :hrid="row.id" :size="16" />
+                <span>{{ row.label }}</span>
+              </span>
               <strong class="metric-value">{{ row.value }}</strong>
             </div>
           </div>
@@ -3993,7 +4007,10 @@ function errorText(code: string) {
 
             <div v-for="detail in damageDoneDetails" :key="`done-${detail.id}`" class="damage-detail">
               <p class="damage-detail-title">
-                {{ monsterLabel(detail.id) }}
+                <span class="monster-title">
+                  <ToolItemIcon :hrid="detail.id" :size="16" />
+                  <span>{{ monsterLabel(detail.id) }}</span>
+                </span>
               </p>
               <div class="summary-table-wrap">
                 <table class="summary-table">
@@ -4069,7 +4086,10 @@ function errorText(code: string) {
 
             <div v-for="detail in damageTakenDetails" :key="`taken-${detail.id}`" class="damage-detail">
               <p class="damage-detail-title">
-                {{ monsterLabel(detail.id) }}
+                <span class="monster-title">
+                  <ToolItemIcon :hrid="detail.id" :size="16" />
+                  <span>{{ monsterLabel(detail.id) }}</span>
+                </span>
               </p>
               <div class="summary-table-wrap">
                 <table class="summary-table">
@@ -4269,7 +4289,10 @@ function errorText(code: string) {
               <tbody>
                 <tr v-for="row in bossRows" :key="`boss-${row.id}`">
                   <td class="col-name">
-                    {{ monsterLabel(row.id) }}
+                    <span class="monster-title">
+                      <ToolItemIcon :hrid="row.id" :size="18" />
+                      <span>{{ monsterLabel(row.id) }}</span>
+                    </span>
                   </td>
                   <td>{{ row.valueText }}</td>
                   <td v-if="row.isDungeon">
@@ -4463,7 +4486,10 @@ function errorText(code: string) {
               class="booster-item"
               :class="{ 'is-overridden': isBoosterOverridden('guild', buff.hrid) }"
             >
-              <span class="scroll-name">{{ boosterLabel(buff) }}</span>
+              <span class="booster-name">
+                <ToolItemIcon :hrid="buff.labelHrid" :size="16" />
+                <span class="scroll-name">{{ boosterLabel(buff) }}</span>
+              </span>
               <input
                 class="tool-input is-sm booster-input"
                 type="number"
@@ -4491,7 +4517,10 @@ function errorText(code: string) {
               class="booster-item"
               :class="{ 'is-overridden': isBoosterOverridden('room', room.hrid) }"
             >
-              <span class="scroll-name">{{ boosterLabel(room) }}</span>
+              <span class="booster-name">
+                <ToolItemIcon :hrid="room.hrid" :size="16" />
+                <span class="scroll-name">{{ boosterLabel(room) }}</span>
+              </span>
               <input
                 class="tool-input is-sm booster-input"
                 type="number"
@@ -4533,6 +4562,7 @@ function errorText(code: string) {
                 :checked="isAchievementOn(detail.hrid)"
                 @change="toggleAchievement(detail.hrid)"
               >
+              <ToolItemIcon :hrid="detail.hrid" :size="14" />
               <span class="scroll-name">{{ t(detail.name) }}</span>
             </label>
           </div>
@@ -5105,11 +5135,29 @@ function errorText(code: string) {
 }
 
 .metric-name {
+  display: inline-flex;
+  gap: 7px;
+  align-items: center;
+  min-width: 0;
   overflow: hidden;
   color: var(--text-2);
   font-size: 12.5px;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.metric-name > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* 怪物名称：图标与文字同一基线 */
+.monster-title {
+  display: inline-flex;
+  gap: 6px;
+  align-items: center;
+  min-width: 0;
 }
 
 .metric-value {
@@ -5338,6 +5386,13 @@ function errorText(code: string) {
   border: 1px solid transparent;
   border-radius: 9px;
   background: color-mix(in srgb, var(--text) 2%, transparent);
+}
+
+.booster-name {
+  display: inline-flex;
+  gap: 7px;
+  align-items: center;
+  min-width: 0;
 }
 
 .booster-item.is-overridden {
