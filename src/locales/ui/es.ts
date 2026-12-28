@@ -253,7 +253,7 @@ export default {
   "左价": "Compra",
   "参考值": "Referencia",
   "公告": "Aviso",
-  "公告正文": "Mis conocimientos son limitados, así que es inevitable que haya errores. Si encuentras alguno, te agradeceré mucho que me contactes mediante el botón %about% de la esquina superior derecha.",
+  "公告正文": "Mis conocimientos son limitados, así que es inevitable que haya errores. Si encuentras alguno, te agradeceré mucho que me contactes mediante el botón %about% de la esquina superior derecha.\n\nSe ha corregido el problema por el que el script inyectado automáticamente por Cloudflare dejaba el motor inutilizable.",
   "点击图例中的": "Haga clic en",
   "可切换该曲线是否显示。": "de la leyenda para mostrar u ocultar esa curva.",
   "知道了": "Entendido",

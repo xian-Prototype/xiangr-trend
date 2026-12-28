@@ -289,7 +289,7 @@ export default {
   "左价": "Ask",
   "参考值": "Reference",
   "公告": "Announcement",
-  "公告正文": "My abilities are limited, so mistakes are unavoidable. If you spot one, I would be very grateful if you could let me know via the %about% button in the top-right corner.",
+  "公告正文": "My abilities are limited, so mistakes are unavoidable. If you spot one, I would be very grateful if you could let me know via the %about% button in the top-right corner.\n\nThe issue where Cloudflare's auto-injected script caused the engine to fail has been fixed.",
   "点击图例中的": "Click",
   "可切换该曲线是否显示。": "in the legend to hide or show that curve.",
   "知道了": "Got it",

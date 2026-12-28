@@ -159,6 +159,7 @@ onBeforeUnmount(() => {
   font-size: 14px;
   line-height: 1.95;
   letter-spacing: 0.01em;
+  white-space: pre-line;
 }
 
 /* 顶栏「关于」按钮同款圆形 i 图标，内嵌正文仅作位置示意，不可点击 */
