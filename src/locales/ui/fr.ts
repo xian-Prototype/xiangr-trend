@@ -253,7 +253,7 @@ export default {
   "左价": "Ask",
   "参考值": "Référence",
   "公告": "Annonce",
-  "公告正文": "Mes compétences étant limitées, des erreurs sont inévitables. Si vous en repérez une, je vous serais très reconnaissant de me contacter via le bouton %about% en haut à droite.\n\nLe problème où le script injecté automatiquement par Cloudflare rendait le moteur inutilisable a été corrigé.",
+  "公告正文": "Mes compétences étant limitées, des erreurs sont inévitables. Si vous en repérez une, je vous serais très reconnaissant de me contacter via le bouton %about% en haut à droite.\n\nLe problème où le script injecté automatiquement par Cloudflare rendait le moteur inutilisable a été corrigé. Si les erreurs persistent, appuyez une fois sur Ctrl + F5 pour forcer l'actualisation.",
   "点击图例中的": "Cliquez sur",
   "可切换该曲线是否显示。": "dans la légende pour masquer ou afficher cette courbe.",
   "知道了": "Compris",

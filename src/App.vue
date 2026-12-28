@@ -205,7 +205,7 @@ function setExpanded(value: boolean) {
 
 /* 公告：每次打开都显示；可选择 7 天内不再显示，公告内容更新（版本号变化）后无视该期限 */
 const NOTICE_KEY = "xiangr-trend:notice-snooze"
-const NOTICE_VERSION = "feedback-2026-12-v2"
+const NOTICE_VERSION = "feedback-2026-12-v3"
 const NOTICE_SNOOZE_MS = 7 * 24 * 60 * 60 * 1000
 const noticeOpen = ref(false)
 /** 圣诞树动画：由顶栏「圣诞」按钮触发，播完自动收起 */
