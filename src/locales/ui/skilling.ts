@@ -35,8 +35,10 @@ const zhCn: Record<string, string> = {
   "计算中": "计算中",
   "饮品": "饮品",
   "装备": "装备",
-  "#路线方案说明": "路线按等级区间合并展示：同一等级内的多次饮品续杯、换装等小段已汇总为一行，饮品与装备悬停可查看完整清单。表格自上而下就是下一阶段依次要做的事。",
-  "共 {0} 段": "共 {0} 段"
+  "#路线方案说明": "路线按等级区间合并展示：同一等级内的多次饮品续杯、换装已汇总为一行。饮品按瓶数、装备按强化等级完整展示；点击等级区间下的按钮可展开该区间内的每个具体阶段。表格自上而下就是下一阶段要做的事。",
+  "共 {0} 段": "共 {0} 段",
+  "展开 {0} 个阶段": "展开 {0} 个阶段",
+  "收起阶段": "收起阶段"
 }
 
 const zhTw: Record<string, string> = {
@@ -75,8 +77,10 @@ const zhTw: Record<string, string> = {
   "计算中": "計算中",
   "饮品": "飲品",
   "装备": "裝備",
-  "#路线方案说明": "路線按等級區間合併展示：同一等級內多次飲品續杯、換裝等小段已彙總為一行，飲品與裝備懸停可查看完整清單。表格自上而下就是下一階段依序要做的事。",
-  "共 {0} 段": "共 {0} 段"
+  "#路线方案说明": "路線按等級區間合併展示：同一等級內多次飲品續杯、換裝已彙總為一行。飲品按瓶數、裝備按強化等級完整展示；點擊等級區間下的按鈕可展開該區間內的每個具體階段。表格自上而下就是下一階段依序要做的事。",
+  "共 {0} 段": "共 {0} 段",
+  "展开 {0} 个阶段": "展開 {0} 個階段",
+  "收起阶段": "收合階段"
 }
 
 const en: Record<string, string> = {
@@ -115,8 +119,10 @@ const en: Record<string, string> = {
   "计算中": "Calculating",
   "饮品": "Drinks",
   "装备": "Equipment",
-  "#路线方案说明": "Rows are merged by level range: repeated drink renewals and gear swaps within the same level are folded into one row. Hover over drinks or equipment to see the full list. Read the table top to bottom as the next steps to take.",
-  "共 {0} 段": "{0} stages"
+  "#路线方案说明": "Rows are merged by level range: repeated drink renewals and gear swaps within the same level are folded into one row. Drinks are listed in full with bottle counts and equipment with enhancement levels; use the button under a level range to expand each stage within it. Read the table top to bottom as the next steps to take.",
+  "共 {0} 段": "{0} stages",
+  "展开 {0} 个阶段": "Show {0} stages",
+  "收起阶段": "Hide stages"
 }
 
 const ja: Record<string, string> = {
@@ -155,8 +161,10 @@ const ja: Record<string, string> = {
   "计算中": "計算中",
   "饮品": "飲み物",
   "装备": "装備",
-  "#路线方案说明": "ルートはレベル帯ごとにまとめて表示されます。同じレベル内の飲み物の追加購入や装備変更は 1 行に統合され、飲み物や装備にカーソルを合わせると全項目を確認できます。上から順に次にやることが並んでいます。",
-  "共 {0} 段": "全 {0} 段階"
+  "#路线方案说明": "ルートはレベル帯ごとにまとめて表示されます。同じレベル内の飲み物の追加購入や装備変更は 1 行に統合されました。飲み物は本数付き、装備は強化レベル付きで全項目を表示し、レベル帯の下のボタンでその帯の各段階を展開できます。上から順に次にやることが並んでいます。",
+  "共 {0} 段": "全 {0} 段階",
+  "展开 {0} 个阶段": "{0} 段階の内訳を表示",
+  "收起阶段": "内訳を閉じる"
 }
 
 const ko: Record<string, string> = {
@@ -195,8 +203,10 @@ const ko: Record<string, string> = {
   "计算中": "계산 중",
   "饮品": "음료",
   "装备": "장비",
-  "#路线方案说明": "루트는 레벨 구간별로 합쳐서 보여 줍니다. 같은 레벨 안에서 음료를 다시 마시거나 장비를 바꾸는 단계는 한 행으로 합쳐지며, 음료·장비에 마우스를 올리면 전체 목록을 볼 수 있습니다. 표의 위에서 아래가 다음에 할 일 순서입니다.",
-  "共 {0} 段": "총 {0}단계"
+  "#路线方案说明": "루트는 레벨 구간별로 합쳐서 보여 줍니다. 같은 레벨 안에서 음료를 다시 마시거나 장비를 바꾸는 단계는 한 행으로 합쳐지며, 음료는 병 수와 함께, 장비는 강화 레벨과 함께 전체 목록을 표시합니다. 레벨 구간 아래 버튼으로 구간 내 세부 단계를 펼칠 수 있습니다. 표의 위에서 아래가 다음에 할 일 순서입니다.",
+  "共 {0} 段": "총 {0}단계",
+  "展开 {0} 个阶段": "{0}단계 상세 보기",
+  "收起阶段": "상세 접기"
 }
 
 const fr: Record<string, string> = {
@@ -235,8 +245,10 @@ const fr: Record<string, string> = {
   "计算中": "Calcul en cours",
   "饮品": "Boissons",
   "装备": "Équipement",
-  "#路线方案说明": "Les lignes sont fusionnées par plage de niveaux : les rachats de boissons et changements d'équipement dans un même niveau sont regroupés sur une ligne. Survolez les boissons ou l'équipement pour voir la liste complète. Le tableau se lit de haut en bas comme les prochaines étapes.",
-  "共 {0} 段": "{0} étapes"
+  "#路线方案说明": "Les lignes sont fusionnées par plage de niveaux : les rachats de boissons et changements d'équipement dans un même niveau sont regroupés sur une ligne. Les boissons sont affichées en entier avec leur nombre de bouteilles, l'équipement avec son niveau d'amélioration ; le bouton sous une plage de niveaux déploie chaque étape qu'elle contient. Le tableau se lit de haut en bas comme les prochaines étapes.",
+  "共 {0} 段": "{0} étapes",
+  "展开 {0} 个阶段": "Afficher {0} étapes",
+  "收起阶段": "Masquer les étapes"
 }
 
 const es: Record<string, string> = {
@@ -275,8 +287,10 @@ const es: Record<string, string> = {
   "计算中": "Calculando",
   "饮品": "Bebidas",
   "装备": "Equipo",
-  "#路线方案说明": "Las filas se agrupan por rango de nivel: las recompras de bebidas y los cambios de equipo dentro de un mismo nivel se combinan en una fila. Pasa el cursor sobre bebidas o equipo para ver la lista completa. La tabla se lee de arriba abajo como los próximos pasos.",
-  "共 {0} 段": "{0} etapas"
+  "#路线方案说明": "Las filas se agrupan por rango de nivel: las recompras de bebidas y los cambios de equipo dentro de un mismo nivel se combinan en una fila. Las bebidas se muestran completas con su número de botellas y el equipo con su nivel de mejora; el botón bajo un rango de niveles despliega cada etapa que contiene. La tabla se lee de arriba abajo como los próximos pasos.",
+  "共 {0} 段": "{0} etapas",
+  "展开 {0} 个阶段": "Mostrar {0} etapas",
+  "收起阶段": "Ocultar etapas"
 }
 
 const pt: Record<string, string> = {
@@ -315,8 +329,10 @@ const pt: Record<string, string> = {
   "计算中": "Calculando",
   "饮品": "Bebidas",
   "装备": "Equipamento",
-  "#路线方案说明": "As linhas são agrupadas por faixa de nível: as recompras de bebidas e trocas de equipamento dentro de um mesmo nível são unidas numa linha. Passe o cursor sobre bebidas ou equipamento para ver a lista completa. A tabela é lida de cima para baixo como os próximos passos.",
-  "共 {0} 段": "{0} etapas"
+  "#路线方案说明": "As linhas são agrupadas por faixa de nível: as recompras de bebidas e trocas de equipamento dentro de um mesmo nível são unidas numa linha. As bebidas aparecem completas com o número de garrafas e o equipamento com o nível de aprimoramento; o botão abaixo de uma faixa de níveis expande cada etapa dela. A tabela é lida de cima para baixo como os próximos passos.",
+  "共 {0} 段": "{0} etapas",
+  "展开 {0} 个阶段": "Mostrar {0} etapas",
+  "收起阶段": "Ocultar etapas"
 }
 
 const ru: Record<string, string> = {
@@ -355,8 +371,10 @@ const ru: Record<string, string> = {
   "计算中": "Вычисление",
   "饮品": "Напитки",
   "装备": "Снаряжение",
-  "#路线方案说明": "Строки объединены по диапазону уровней: повторные закупки напитков и смены снаряжения в пределах одного уровня сведены в одну строку. Наведите курсор на напитки или снаряжение, чтобы увидеть полный список. Таблицу читайте сверху вниз как следующие шаги.",
-  "共 {0} 段": "{0} этапов"
+  "#路线方案说明": "Строки объединены по диапазону уровней: повторные закупки напитков и смены снаряжения в пределах одного уровня сведены в одну строку. Напитки показаны полностью с количеством бутылок, снаряжение — с уровнем улучшения; кнопка под диапазоном уровней раскрывает все этапы внутри него. Таблицу читайте сверху вниз как следующие шаги.",
+  "共 {0} 段": "{0} этапов",
+  "展开 {0} 个阶段": "Показать {0} этапов",
+  "收起阶段": "Скрыть этапы"
 }
 
 export default { zhCn, zhTw, en, ja, ko, fr, es, pt, ru }

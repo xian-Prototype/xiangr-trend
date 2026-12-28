@@ -204,16 +204,72 @@ function itemNameOf(hrid?: string) {
   return hrid ? gameStore.gameData?.itemDetailMap?.[hrid]?.name || "" : ""
 }
 
-/** 参考站会把规划器选中的饮品与装备列出来，这里同样展开，便于和参考站逐列对照 */
-function describeItemList(hrids: string[]) {
-  const list = hrids.filter(Boolean)
-  if (!list.length) {
-    return { text: "—", title: "" }
+/** 展开展示的饮品：同名合并数量（总共要准备的瓶数），不截断 */
+function drinkChips(phases: any[]) {
+  const totals = new Map<string, number>()
+  for (const phase of phases) {
+    for (const drink of phase?.drinks ?? []) {
+      const hrid = String(drink?.itemHrid || "")
+      if (!hrid) {
+        continue
+      }
+      const count = Math.max(0, Math.round(Number(drink?.count) || 0))
+      totals.set(hrid, (totals.get(hrid) || 0) + count)
+    }
   }
-  // 物品名走 t()，让饮品/装备跟随页面语言
-  const names = list.map(hrid => t(itemNameOf(hrid) || hrid))
-  const text = names.length > 2 ? `${names.slice(0, 2).join(" + ")} +${names.length - 2}` : names.join(" + ")
-  return { text, title: names.join(" + ") }
+  return Array.from(totals.entries()).map(([hrid, count]) => ({
+    key: hrid,
+    name: t(itemNameOf(hrid) || hrid),
+    count
+  }))
+}
+
+/** 展开展示的装备：保留强化等级（如 +7），与数量区分开 */
+function equipmentChips(phases: any[]) {
+  const entries = new Map<string, { key: string, name: string, boost: string }>()
+  for (const phase of phases) {
+    for (const item of phase?.equipment ?? []) {
+      const hrid = String(item?.itemHrid || "")
+      if (!hrid) {
+        continue
+      }
+      const level = Math.max(0, Math.trunc(Number(item?.enhancementLevel) || 0))
+      const key = `${hrid}@${level}`
+      if (!entries.has(key)) {
+        entries.set(key, {
+          key,
+          name: t(itemNameOf(hrid) || hrid),
+          boost: level > 0 ? `+${level}` : ""
+        })
+      }
+    }
+  }
+  return Array.from(entries.values())
+}
+
+/** 把每个原始小段展开成一行，供用户查看同等级内的具体步骤（续杯/换装顺序） */
+function buildPhaseRows(phases: any[], bandKey: string) {
+  return phases.map((phase, index) => {
+    const hours = Number(phase.durationHours) || 0
+    const netCost = Number(phase.netCost) || 0
+    const gainedExperience = Number(phase.gainedExperience) || 0
+    const icon = outputHridOf(phase.actionHrid)
+    return {
+      key: `${bandKey}-phase-${index}`,
+      icon,
+      name: t(phase.actionName || ""),
+      outputName: itemNameOf(icon),
+      fromLevel: Number(phase.fromLevel) || 0,
+      toLevel: Number(phase.toLevel) || 0,
+      drinks: drinkChips([phase]),
+      equipment: equipmentChips([phase]),
+      expPerHour: hours > 0 ? gainedExperience / hours : 0,
+      netPerHour: hours > 0 ? netCost / hours : 0,
+      netPerExp: gainedExperience > 0 ? netCost / gainedExperience : 0,
+      hours,
+      net: netCost
+    }
+  })
 }
 
 function uniqueList(values: Array<string | undefined>) {
@@ -348,34 +404,37 @@ onBeforeUnmount(() => {
   cancelSkillingRoute()
 })
 
+const expandedRows = ref<Record<string, boolean>>({})
+function toggleRow(key: string) {
+  expandedRows.value = { ...expandedRows.value, [key]: !expandedRows.value[key] }
+}
+
+watch(() => plan.value, () => {
+  expandedRows.value = {}
+})
+
 const rows = computed(() => {
   const segments = ((plan.value?.segments ?? []) as any[]).filter(Boolean)
   return groupSegmentsByLevel(segments).map((band, index) => {
     const phases = band.phases
+    const key = `${band.fromLevel}-${band.toLevel}-${index}`
     const hours = phases.reduce((sum, phase) => sum + (Number(phase.durationHours) || 0), 0)
     const netCost = phases.reduce((sum, phase) => sum + (Number(phase.netCost) || 0), 0)
     const gainedExperience = phases.reduce((sum, phase) => sum + (Number(phase.gainedExperience) || 0), 0)
     const actionNames = uniqueList(phases.map(phase => phase?.actionName))
     const primaryActionHrid = phases[0]?.actionHrid
     const icon = outputHridOf(primaryActionHrid)
-    const drinks = describeItemList(uniqueList(phases.flatMap(phase =>
-      (phase.drinks ?? []).map((drink: any) => drink?.itemHrid)
-    )))
-    const equipment = describeItemList(uniqueList(phases.flatMap(phase =>
-      (phase.equipment ?? []).map((item: any) => item?.itemHrid)
-    )))
     return {
-      key: `${band.fromLevel}-${band.toLevel}-${index}`,
+      key,
       icon,
       name: actionNames.map(name => t(name)).join(" / "),
       outputName: itemNameOf(icon),
       fromLevel: band.fromLevel,
       toLevel: band.toLevel,
       phaseCount: phases.length,
-      drinks: drinks.text,
-      drinksTitle: drinks.title,
-      equipment: equipment.text,
-      equipmentTitle: equipment.title,
+      phases: buildPhaseRows(phases, key),
+      drinks: drinkChips(phases),
+      equipment: equipmentChips(phases),
       expPerHour: hours > 0 ? gainedExperience / hours : 0,
       netPerHour: hours > 0 ? netCost / hours : 0,
       netPerExp: gainedExperience > 0 ? netCost / gainedExperience : 0,
@@ -608,42 +667,112 @@ function duration(hours: number) {
             </tr>
           </thead>
           <tbody>
-            <tr v-for="row in rows" :key="row.key">
-              <td>
-                <ToolItemIcon :hrid="row.icon" />
-              </td>
-              <td class="cell-name">
-                {{ row.name }}
-                <span class="cell-sub">{{ t(row.outputName) }}</span>
-              </td>
-              <td class="is-center is-num">
-                {{ row.fromLevel }}–{{ row.toLevel }}
-                <span v-if="row.phaseCount > 1" class="cell-sub phase-count">
-                  {{ t("共 {0} 段", [row.phaseCount]) }}
-                </span>
-              </td>
-              <td class="cell-sub" :title="row.drinksTitle">
-                {{ row.drinks }}
-              </td>
-              <td class="cell-sub" :title="row.equipmentTitle">
-                {{ row.equipment }}
-              </td>
-              <td class="is-right is-num">
-                {{ Format.number(row.expPerHour) }}
-              </td>
-              <td class="is-right is-num" :class="netClass(row.netPerHour)">
-                {{ Format.price(row.netPerHour) }}
-              </td>
-              <td class="is-right is-num" :class="netClass(row.netPerExp)">
-                {{ Format.number(row.netPerExp, 2) }}
-              </td>
-              <td class="is-right is-num">
-                {{ duration(row.hours) }}
-              </td>
-              <td class="is-right is-num" :class="netClass(row.net)">
-                {{ Format.price(row.net) }}
-              </td>
-            </tr>
+            <template v-for="row in rows" :key="row.key">
+              <tr class="route-row">
+                <td>
+                  <ToolItemIcon :hrid="row.icon" />
+                </td>
+                <td class="cell-name">
+                  {{ row.name }}
+                  <span class="cell-sub">{{ t(row.outputName) }}</span>
+                </td>
+                <td class="is-center is-num">
+                  <span class="range-label">{{ row.fromLevel }} → {{ row.toLevel }}</span>
+                  <button
+                    v-if="row.phaseCount > 1"
+                    type="button"
+                    class="phase-toggle"
+                    :aria-expanded="Boolean(expandedRows[row.key])"
+                    @click="toggleRow(row.key)"
+                  >
+                    {{ expandedRows[row.key] ? t("收起阶段") : t("展开 {0} 个阶段", [row.phaseCount]) }}
+                  </button>
+                </td>
+                <td>
+                  <div class="chip-list">
+                    <span v-for="drink in row.drinks" :key="drink.key" class="item-chip is-drink">
+                      {{ drink.name }}
+                      <span v-if="drink.count > 0" class="chip-count">×{{ Format.number(drink.count) }}</span>
+                    </span>
+                    <span v-if="!row.drinks.length" class="cell-muted">—</span>
+                  </div>
+                </td>
+                <td>
+                  <div class="chip-list">
+                    <span v-for="item in row.equipment" :key="item.key" class="item-chip">
+                      {{ item.name }}
+                      <span v-if="item.boost" class="chip-boost">{{ item.boost }}</span>
+                    </span>
+                    <span v-if="!row.equipment.length" class="cell-muted">—</span>
+                  </div>
+                </td>
+                <td class="is-right is-num">
+                  {{ Format.number(row.expPerHour) }}
+                </td>
+                <td class="is-right is-num" :class="netClass(row.netPerHour)">
+                  {{ Format.price(row.netPerHour) }}
+                </td>
+                <td class="is-right is-num" :class="netClass(row.netPerExp)">
+                  {{ Format.number(row.netPerExp, 2) }}
+                </td>
+                <td class="is-right is-num">
+                  {{ duration(row.hours) }}
+                </td>
+                <td class="is-right is-num" :class="netClass(row.net)">
+                  {{ Format.price(row.net) }}
+                </td>
+              </tr>
+              <template v-if="expandedRows[row.key]">
+                <tr v-for="(phase, phaseIndex) in row.phases" :key="phase.key" class="phase-row">
+                  <td>
+                    <div class="phase-indent">
+                      <span class="phase-index">{{ phaseIndex + 1 }}</span>
+                      <ToolItemIcon :hrid="phase.icon" />
+                    </div>
+                  </td>
+                  <td class="cell-name">
+                    <span class="phase-name">{{ phase.name }}</span>
+                    <span class="cell-sub">{{ t(phase.outputName) }}</span>
+                  </td>
+                  <td class="is-center is-num">
+                    {{ phase.fromLevel }}–{{ phase.toLevel }}
+                  </td>
+                  <td>
+                    <div class="chip-list">
+                      <span v-for="drink in phase.drinks" :key="drink.key" class="item-chip is-drink">
+                        {{ drink.name }}
+                        <span v-if="drink.count > 0" class="chip-count">×{{ Format.number(drink.count) }}</span>
+                      </span>
+                      <span v-if="!phase.drinks.length" class="cell-muted">—</span>
+                    </div>
+                  </td>
+                  <td>
+                    <div class="chip-list">
+                      <span v-for="item in phase.equipment" :key="item.key" class="item-chip">
+                        {{ item.name }}
+                        <span v-if="item.boost" class="chip-boost">{{ item.boost }}</span>
+                      </span>
+                      <span v-if="!phase.equipment.length" class="cell-muted">—</span>
+                    </div>
+                  </td>
+                  <td class="is-right is-num">
+                    {{ Format.number(phase.expPerHour) }}
+                  </td>
+                  <td class="is-right is-num" :class="netClass(phase.netPerHour)">
+                    {{ Format.price(phase.netPerHour) }}
+                  </td>
+                  <td class="is-right is-num" :class="netClass(phase.netPerExp)">
+                    {{ Format.number(phase.netPerExp, 2) }}
+                  </td>
+                  <td class="is-right is-num">
+                    {{ duration(phase.hours) }}
+                  </td>
+                  <td class="is-right is-num" :class="netClass(phase.net)">
+                    {{ Format.price(phase.net) }}
+                  </td>
+                </tr>
+              </template>
+            </template>
             <tr v-if="rows.length === 0">
               <td colspan="10" class="is-center tool-muted">
                 {{ loading ? t("计算中") : t("暂无数据") }}
@@ -758,9 +887,118 @@ function duration(hours: number) {
   font-size: 12px;
 }
 
-.phase-count {
+.range-label {
   display: block;
-  margin-top: 2px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.phase-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  margin-top: 4px;
+  padding: 2px 7px;
+  border: 1px solid color-mix(in srgb, var(--brass) 38%, var(--line));
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--brass) 9%, transparent);
+  color: var(--brass);
+  font-size: 11px;
+  line-height: 1.4;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: border-color 0.16s var(--ease), background 0.16s var(--ease);
+}
+
+.phase-toggle:hover,
+.phase-toggle:focus-visible {
+  border-color: var(--brass);
+  background: color-mix(in srgb, var(--brass) 18%, transparent);
+  outline: none;
+}
+
+.chip-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 6px;
+  align-items: center;
+}
+
+.item-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  max-width: 100%;
+  padding: 2px 7px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--surface-1);
+  color: var(--text-2);
+  font-size: 11.5px;
+  line-height: 1.45;
+  white-space: nowrap;
+}
+
+.item-chip.is-drink {
+  border-color: color-mix(in srgb, var(--brass) 38%, var(--line));
+  background: color-mix(in srgb, var(--brass) 8%, transparent);
+  color: var(--text);
+}
+
+.chip-count {
+  color: var(--text-3);
+  font-variant-numeric: tabular-nums;
+}
+
+.chip-boost {
+  color: var(--brass);
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+}
+
+.cell-muted {
+  color: var(--text-3);
+}
+
+.route-row > td {
+  vertical-align: top;
+}
+
+.phase-row > td {
+  background: color-mix(in srgb, var(--surface-1) 55%, transparent);
+  border-top-color: color-mix(in srgb, var(--line) 55%, transparent);
+  vertical-align: top;
+}
+
+.phase-row .cell-name,
+.phase-row .is-num {
+  color: var(--text-2);
+}
+
+.phase-indent {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  align-items: center;
+  padding-left: 6px;
+}
+
+.phase-index {
+  display: grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  border: 1px solid var(--line);
+  border-radius: 50%;
+  background: var(--surface-1);
+  color: var(--text-3);
+  font-size: 10px;
+  font-variant-numeric: tabular-nums;
+}
+
+.phase-name {
+  font-weight: 500;
+  color: var(--text);
 }
 
 .calc-error-detail {
