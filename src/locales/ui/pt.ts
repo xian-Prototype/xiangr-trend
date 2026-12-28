@@ -253,7 +253,7 @@ export default {
   "左价": "Compra",
   "参考值": "Referência",
   "公告": "Aviso",
-  "公告正文": "Minha capacidade é limitada, então erros são inevitáveis. Se você encontrar algum, agradeço muito se entrar em contato pelo botão %about% no canto superior direito.\n\nO problema em que o script injetado automaticamente pela Cloudflare deixava o motor indisponível foi corrigido. Se os erros continuarem, pressione Ctrl + F5 uma vez para forçar a atualização.",
+  "公告正文": "Minha capacidade é limitada, então erros são inevitáveis. Se você encontrar algum, agradeço muito se entrar em contato pelo botão %about% no canto superior direito.\n\nO problema em que o script injetado automaticamente pela %cf% deixava o motor indisponível foi corrigido. Se os erros continuarem, pressione Ctrl + F5 uma vez para forçar a atualização.",
   "点击图例中的": "Clique em",
   "可切换该曲线是否显示。": "na legenda para ocultar ou exibir essa curva.",
   "知道了": "Entendi",

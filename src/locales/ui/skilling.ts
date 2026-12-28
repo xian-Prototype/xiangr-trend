@@ -34,7 +34,9 @@ const zhCn: Record<string, string> = {
   "#技能路线说明": "逐级挑选最优动作：每比动作需求等级高 1 级，每小时动次数 +1%（等级效率），效率加成同样作用于动次数。最省钱取每点经验花费最低，最快取每小时经验最高，均衡在花费处于最低值 10% 以内时取最快的动作。材料按买入价、产物按卖出价扣税计入，采集类产物取掉落期望（含精华与稀有掉落）。装备、饮品与背包按角色快照（资产估值页导入）取用，未导入时按手填百分比计算。",
   "计算中": "计算中",
   "饮品": "饮品",
-  "装备": "装备"
+  "装备": "装备",
+  "#路线方案说明": "路线按等级区间合并展示：同一等级内的多次饮品续杯、换装等小段已汇总为一行，饮品与装备悬停可查看完整清单。表格自上而下就是下一阶段依次要做的事。",
+  "共 {0} 段": "共 {0} 段"
 }
 
 const zhTw: Record<string, string> = {
@@ -72,7 +74,9 @@ const zhTw: Record<string, string> = {
   "#技能路线说明": "逐級挑選最佳動作：每比動作需求等級高 1 級，每小時動作次數 +1%（等級效率），效率加成同樣作用於次數。最省錢取每點經驗花費最低，最快取每小時經驗最高，均衡在花費處於最低值 10% 以內時取最快的動作。材料以買入價、產物以賣出價扣稅計入，採集類產物取掉落期望值（含精華與稀有掉落）。裝備、飲品與背包依角色快照（資產估值頁匯入）取用，未匯入時按手填百分比計算。",
   "计算中": "計算中",
   "饮品": "飲品",
-  "装备": "裝備"
+  "装备": "裝備",
+  "#路线方案说明": "路線按等級區間合併展示：同一等級內多次飲品續杯、換裝等小段已彙總為一行，飲品與裝備懸停可查看完整清單。表格自上而下就是下一階段依序要做的事。",
+  "共 {0} 段": "共 {0} 段"
 }
 
 const en: Record<string, string> = {
@@ -110,7 +114,9 @@ const en: Record<string, string> = {
   "#技能路线说明": "The route is optimised level by level: every level above an action's requirement adds 1% actions per hour (level efficiency), and the efficiency bonus scales the same way. Cheapest minimises cost per EXP, Fastest maximises EXP per hour, Balanced picks the fastest action among those within 10% of the lowest cost. Materials use buy prices, products are valued after tax, and gathering uses drop expectations including essences and rare drops. Equipment, drinks and inventory come from the imported character snapshot; without one the manual percentages are used.",
   "计算中": "Calculating",
   "饮品": "Drinks",
-  "装备": "Equipment"
+  "装备": "Equipment",
+  "#路线方案说明": "Rows are merged by level range: repeated drink renewals and gear swaps within the same level are folded into one row. Hover over drinks or equipment to see the full list. Read the table top to bottom as the next steps to take.",
+  "共 {0} 段": "{0} stages"
 }
 
 const ja: Record<string, string> = {
@@ -148,7 +154,9 @@ const ja: Record<string, string> = {
   "#技能路线说明": "レベルごとに最良のアクションを選びます。動作の要求レベルより 1 レベル高いごとに 1 時間あたりの回数が 1% 増え（レベル効率）、効率ボーナスも同じく回数に掛かります。最安は経験値あたりコスト最小、最速は 1 時間あたり経験値最大、バランスはコストが最安の 10% 以内の範囲で最速のアクションを選びます。材料は買値、産物は税引き後の売値、採取はエッセンスとレアドロップを含む期待値で計算します。装備・飲品・バッグはキャラクタースナップショット（資産評価ページで取り込み）を使用し、未取り込み時は手入力の割合で計算します。",
   "计算中": "計算中",
   "饮品": "飲み物",
-  "装备": "装備"
+  "装备": "装備",
+  "#路线方案说明": "ルートはレベル帯ごとにまとめて表示されます。同じレベル内の飲み物の追加購入や装備変更は 1 行に統合され、飲み物や装備にカーソルを合わせると全項目を確認できます。上から順に次にやることが並んでいます。",
+  "共 {0} 段": "全 {0} 段階"
 }
 
 const ko: Record<string, string> = {
@@ -186,7 +194,9 @@ const ko: Record<string, string> = {
   "#技能路线说明": "레벨마다 최적 작업을 고릅니다. 작업 요구 레벨보다 1레벨 높을 때마다 시간당 작업 횟수가 1% 늘고(레벨 효율), 효율 보너스도 같은 방식으로 적용됩니다. 최저 비용은 경험치당 비용이 가장 낮은 것, 최고 속도는 시간당 경험치가 가장 높은 것, 균형은 비용이 최저의 10% 이내인 작업 중 가장 빠른 것을 뜻합니다. 재료는 매수가, 생산물은 세금을 뺀 매도가, 채집은 정수와 희귀 드롭을 포함한 기대값으로 계산합니다.장비·음료·가방은 캐릭터 스냅샷(자산 평가 페이지에서 가져오기)을 사용하며, 없으면 직접 입력한 비율로 계산합니다.",
   "计算中": "계산 중",
   "饮品": "음료",
-  "装备": "장비"
+  "装备": "장비",
+  "#路线方案说明": "루트는 레벨 구간별로 합쳐서 보여 줍니다. 같은 레벨 안에서 음료를 다시 마시거나 장비를 바꾸는 단계는 한 행으로 합쳐지며, 음료·장비에 마우스를 올리면 전체 목록을 볼 수 있습니다. 표의 위에서 아래가 다음에 할 일 순서입니다.",
+  "共 {0} 段": "총 {0}단계"
 }
 
 const fr: Record<string, string> = {
@@ -224,7 +234,9 @@ const fr: Record<string, string> = {
   "#技能路线说明": "Le parcours est optimisé niveau par niveau : chaque niveau au-dessus du niveau requis ajoute 1 % d'actions par heure (efficacité de niveau), et le bonus d'efficacité agit de la même façon. « Le moins cher » minimise le coût par EXP, « le plus rapide » maximise l'EXP horaire, « équilibré » retient l'action la plus rapide parmi celles à moins de 10 % du coût minimal. Matériaux au prix d'achat, produits après taxe, récolte à l'espérance de butin (essences et butins rares inclus). Equipement, boissons et inventaire proviennent de l'instantané de personnage importé ; sans lui, les pourcentages saisis manuellement sont utilisés.",
   "计算中": "Calcul en cours",
   "饮品": "Boissons",
-  "装备": "Équipement"
+  "装备": "Équipement",
+  "#路线方案说明": "Les lignes sont fusionnées par plage de niveaux : les rachats de boissons et changements d'équipement dans un même niveau sont regroupés sur une ligne. Survolez les boissons ou l'équipement pour voir la liste complète. Le tableau se lit de haut en bas comme les prochaines étapes.",
+  "共 {0} 段": "{0} étapes"
 }
 
 const es: Record<string, string> = {
@@ -262,7 +274,9 @@ const es: Record<string, string> = {
   "#技能路线说明": "La ruta se optimiza nivel a nivel: cada nivel por encima del requerido añade un 1 % de acciones por hora (eficiencia de nivel), y el bonus de eficiencia funciona igual. «Más barato» minimiza el coste por EXP, «más rápido» maximiza la EXP por hora y «equilibrado» elige la acción más rápida entre las que quedan a menos del 10 % del coste mínimo. Materiales a precio de compra, productos tras impuestos y recolección con la expectativa de botín (esencias y botín raro incluidos). El equipo, las bebidas y el inventario provienen de la instantánea del personaje importada; sin ella se usan los porcentajes introducidos manualmente.",
   "计算中": "Calculando",
   "饮品": "Bebidas",
-  "装备": "Equipo"
+  "装备": "Equipo",
+  "#路线方案说明": "Las filas se agrupan por rango de nivel: las recompras de bebidas y los cambios de equipo dentro de un mismo nivel se combinan en una fila. Pasa el cursor sobre bebidas o equipo para ver la lista completa. La tabla se lee de arriba abajo como los próximos pasos.",
+  "共 {0} 段": "{0} etapas"
 }
 
 const pt: Record<string, string> = {
@@ -300,7 +314,9 @@ const pt: Record<string, string> = {
   "#技能路线说明": "A rota é otimizada nível a nível: cada nível acima do exigido adiciona 1 % de ações por hora (eficiência de nível), e o bônus de eficiência atua da mesma forma. «Mais barato» minimiza o custo por EXP, «mais rápido» maximiza a EXP por hora e «equilibrado» escolhe a ação mais rápida entre as que ficam a menos de 10 % do custo mínimo. Materiais pelo preço de compra, produtos após imposto e coleta pela expectativa de drop (incluindo essências e drops raros). Equipamento, bebidas e inventário vêm do snapshot do personagem importado; sem ele, são usadas as porcentagens preenchidas manualmente.",
   "计算中": "Calculando",
   "饮品": "Bebidas",
-  "装备": "Equipamento"
+  "装备": "Equipamento",
+  "#路线方案说明": "As linhas são agrupadas por faixa de nível: as recompras de bebidas e trocas de equipamento dentro de um mesmo nível são unidas numa linha. Passe o cursor sobre bebidas ou equipamento para ver a lista completa. A tabela é lida de cima para baixo como os próximos passos.",
+  "共 {0} 段": "{0} etapas"
 }
 
 const ru: Record<string, string> = {
@@ -338,7 +354,9 @@ const ru: Record<string, string> = {
   "#技能路线说明": "Маршрут оптимизируется по уровням: каждый уровень сверх требуемого даёт +1 % действий в час (уровневая эффективность), бонус эффективности работает так же. «Дешевле всего» минимизирует затраты на опыт, «быстрее всего» максимизирует опыт в час, «баланс» выбирает самое быстрое действие среди тех, что укладываются в 10 % от минимальных затрат. Материалы по цене покупки, продукты после налога, добыча по ожидаемому дропу (включая эссенции и редкий дроп). Снаряжение, напитки и инвентарь берутся из снимка персонажа (импорт на странице оценки активов); без него используются введённые вручную проценты.",
   "计算中": "Вычисление",
   "饮品": "Напитки",
-  "装备": "Снаряжение"
+  "装备": "Снаряжение",
+  "#路线方案说明": "Строки объединены по диапазону уровней: повторные закупки напитков и смены снаряжения в пределах одного уровня сведены в одну строку. Наведите курсор на напитки или снаряжение, чтобы увидеть полный список. Таблицу читайте сверху вниз как следующие шаги.",
+  "共 {0} 段": "{0} этапов"
 }
 
 export default { zhCn, zhTw, en, ja, ko, fr, es, pt, ru }

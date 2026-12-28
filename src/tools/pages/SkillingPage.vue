@@ -205,14 +205,70 @@ function itemNameOf(hrid?: string) {
 }
 
 /** 参考站会把规划器选中的饮品与装备列出来，这里同样展开，便于和参考站逐列对照 */
-function describeItems(hrids: string[]) {
+function describeItemList(hrids: string[]) {
   const list = hrids.filter(Boolean)
   if (!list.length) {
-    return "—"
+    return { text: "—", title: "" }
   }
   // 物品名走 t()，让饮品/装备跟随页面语言
-  const names = list.slice(0, 2).map(hrid => t(itemNameOf(hrid) || hrid))
-  return list.length > 2 ? `${names.join(" + ")} +${list.length - 2}` : names.join(" + ")
+  const names = list.map(hrid => t(itemNameOf(hrid) || hrid))
+  const text = names.length > 2 ? `${names.slice(0, 2).join(" + ")} +${names.length - 2}` : names.join(" + ")
+  return { text, title: names.join(" + ") }
+}
+
+function uniqueList(values: Array<string | undefined>) {
+  const seen = new Set<string>()
+  const result: string[] = []
+  for (const value of values) {
+    if (!value || seen.has(value)) {
+      continue
+    }
+    seen.add(value)
+    result.push(value)
+  }
+  return result
+}
+
+/**
+ * 原始规划段会被饮品续杯、换装拆成很多小段（甚至同一等级出现多行），
+ * 这里按等级区间合并：同等级内的零进度小段并入相邻区间，同一区间多段汇总为一行，
+ * 让表格自上而下直接对应每个等级区间该做的事。
+ */
+function groupSegmentsByLevel(segments: any[]) {
+  const bands: Array<{ fromLevel: number, toLevel: number, phases: any[] }> = []
+  let pending: any[] = []
+  const pushBand = (band: { fromLevel: number, toLevel: number, phases: any[] }) => {
+    const previous = bands[bands.length - 1]
+    if (previous && previous.fromLevel === band.fromLevel && previous.toLevel === band.toLevel) {
+      previous.phases.push(...band.phases)
+      return
+    }
+    bands.push(band)
+  }
+  for (const segment of segments) {
+    const from = Number(segment?.fromLevel) || 0
+    const to = Number(segment?.toLevel) || 0
+    if (to > from) {
+      pushBand({ fromLevel: from, toLevel: to, phases: [...pending, segment] })
+      pending = []
+    } else {
+      pending.push(segment)
+    }
+  }
+  if (pending.length) {
+    const previous = bands[bands.length - 1]
+    if (previous) {
+      previous.phases.push(...pending)
+    } else {
+      const from = Number(pending[0]?.fromLevel) || 0
+      pushBand({
+        fromLevel: from,
+        toLevel: Number(pending[pending.length - 1]?.toLevel) || from,
+        phases: pending
+      })
+    }
+  }
+  return bands
 }
 
 const plan = ref<any>(null)
@@ -292,26 +348,42 @@ onBeforeUnmount(() => {
   cancelSkillingRoute()
 })
 
-const rows = computed(() => ((plan.value?.segments ?? []) as any[]).map((segment) => {
-  const icon = outputHridOf(segment.actionHrid)
-  const hours = Number(segment.durationHours) || 0
-  const netCost = Number(segment.netCost) || 0
-  return {
-    key: `${segment.actionHrid}-${segment.fromLevel}`,
-    icon,
-    name: segment.actionName,
-    outputName: itemNameOf(icon),
-    drinks: describeItems((segment.drinks ?? []).map((drink: any) => drink.itemHrid)),
-    equipment: describeItems((segment.equipment ?? []).map((item: any) => item.itemHrid)),
-    fromLevel: segment.fromLevel,
-    toLevel: segment.toLevel,
-    expPerHour: Number(segment.experiencePerHour) || 0,
-    netPerHour: hours > 0 ? netCost / hours : 0,
-    netPerExp: Number(segment.costPerExperience) || 0,
-    hours,
-    net: netCost
-  }
-}))
+const rows = computed(() => {
+  const segments = ((plan.value?.segments ?? []) as any[]).filter(Boolean)
+  return groupSegmentsByLevel(segments).map((band, index) => {
+    const phases = band.phases
+    const hours = phases.reduce((sum, phase) => sum + (Number(phase.durationHours) || 0), 0)
+    const netCost = phases.reduce((sum, phase) => sum + (Number(phase.netCost) || 0), 0)
+    const gainedExperience = phases.reduce((sum, phase) => sum + (Number(phase.gainedExperience) || 0), 0)
+    const actionNames = uniqueList(phases.map(phase => phase?.actionName))
+    const primaryActionHrid = phases[0]?.actionHrid
+    const icon = outputHridOf(primaryActionHrid)
+    const drinks = describeItemList(uniqueList(phases.flatMap(phase =>
+      (phase.drinks ?? []).map((drink: any) => drink?.itemHrid)
+    )))
+    const equipment = describeItemList(uniqueList(phases.flatMap(phase =>
+      (phase.equipment ?? []).map((item: any) => item?.itemHrid)
+    )))
+    return {
+      key: `${band.fromLevel}-${band.toLevel}-${index}`,
+      icon,
+      name: actionNames.map(name => t(name)).join(" / "),
+      outputName: itemNameOf(icon),
+      fromLevel: band.fromLevel,
+      toLevel: band.toLevel,
+      phaseCount: phases.length,
+      drinks: drinks.text,
+      drinksTitle: drinks.title,
+      equipment: equipment.text,
+      equipmentTitle: equipment.title,
+      expPerHour: hours > 0 ? gainedExperience / hours : 0,
+      netPerHour: hours > 0 ? netCost / hours : 0,
+      netPerExp: gainedExperience > 0 ? netCost / gainedExperience : 0,
+      hours,
+      net: netCost
+    }
+  })
+})
 
 const ranking = computed(() => ((plan.value?.alternatives ?? []) as any[]).slice(0, 12).map(item => {
   const hours = Number(item.durationHours) || 0
@@ -473,6 +545,7 @@ function duration(hours: number) {
       <div class="tool-card-head">
         <h2 class="tool-card-title">
           {{ t("路线方案") }}
+          <HelpTip :text="t('#路线方案说明')" />
         </h2>
         <span class="tool-tag is-brass">
           {{ t(SKILL_LABELS[params.skillHrid] || params.skillHrid) }} · {{ fromLevel }}–{{ toLevel }}
@@ -540,16 +613,19 @@ function duration(hours: number) {
                 <ToolItemIcon :hrid="row.icon" />
               </td>
               <td class="cell-name">
-                {{ t(row.name) }}
+                {{ row.name }}
                 <span class="cell-sub">{{ t(row.outputName) }}</span>
               </td>
               <td class="is-center is-num">
                 {{ row.fromLevel }}–{{ row.toLevel }}
+                <span v-if="row.phaseCount > 1" class="cell-sub phase-count">
+                  {{ t("共 {0} 段", [row.phaseCount]) }}
+                </span>
               </td>
-              <td class="cell-sub">
+              <td class="cell-sub" :title="row.drinksTitle">
                 {{ row.drinks }}
               </td>
-              <td class="cell-sub">
+              <td class="cell-sub" :title="row.equipmentTitle">
                 {{ row.equipment }}
               </td>
               <td class="is-right is-num">
@@ -680,6 +756,11 @@ function duration(hours: number) {
   margin: 8px 0 0;
   color: var(--tool-down, #d9534f);
   font-size: 12px;
+}
+
+.phase-count {
+  display: block;
+  margin-top: 2px;
 }
 
 .calc-error-detail {
