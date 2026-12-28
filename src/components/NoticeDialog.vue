@@ -6,6 +6,10 @@ const emit = defineEmits<{ close: []; snooze: [] }>()
 
 const t = useTrans()
 
+/** 公告正文里的占位符，渲染为顶栏同款「关于」图标（仅作示意，不可点击） */
+const ABOUT_TOKEN = "%about%"
+const bodyParts = computed(() => t("公告正文").split(ABOUT_TOKEN))
+
 const closeButton = ref<HTMLButtonElement>()
 
 function onKeydown(event: KeyboardEvent) {
@@ -50,9 +54,17 @@ onBeforeUnmount(() => {
             {{ t("公告") }}
           </p>
 
-          <p class="notice-text notice-greeting">
-            <span class="notice-greeting-emoji" aria-hidden="true">🎄</span>
-            <span class="notice-greeting-text">{{ t("公告正文") }}</span>
+          <p class="notice-body">
+            <template v-for="(part, index) in bodyParts" :key="index">
+              <span v-if="index > 0" class="notice-about" aria-hidden="true">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6">
+                  <circle cx="12" cy="12" r="9" />
+                  <path d="M12 11v5.5" stroke-linecap="round" />
+                  <circle cx="12" cy="7.7" r="1.05" fill="currentColor" stroke="none" />
+                </svg>
+              </span>
+              {{ part }}
+            </template>
           </p>
 
           <div class="notice-foot">
@@ -123,11 +135,11 @@ onBeforeUnmount(() => {
   display: flex;
   gap: 8px;
   align-items: center;
-  margin: 0 0 18px;
+  margin: 0 0 14px;
   color: var(--brass);
-  font-size: 10.5px;
+  font-size: 15px;
   font-weight: 600;
-  letter-spacing: 0.2em;
+  letter-spacing: 0.14em;
   text-transform: uppercase;
 }
 
@@ -140,46 +152,36 @@ onBeforeUnmount(() => {
   box-shadow: 0 0 10px color-mix(in srgb, var(--brass) 80%, transparent);
 }
 
-.notice-text {
-  margin: 0 0 12px;
-  color: var(--text-2);
-  font-size: 13.5px;
-  line-height: 1.78;
-}
-
-.notice-greeting {
-  display: flex;
-  gap: 12px;
-  align-items: center;
+.notice-body {
   margin: 2px 0 0;
-  font-size: 17px;
-  font-weight: 600;
-  line-height: 1.65;
+  color: color-mix(in srgb, var(--text) 78%, var(--text-2));
+  font-family: var(--font-display);
+  font-size: 14px;
+  line-height: 1.95;
+  letter-spacing: 0.01em;
 }
 
-.notice-greeting-emoji {
-  flex: none;
-  font-size: 26px;
-  line-height: 1;
-  filter: drop-shadow(0 0 10px color-mix(in srgb, #7bd6a0 55%, transparent));
-  animation: notice-emoji-float 3.2s ease-in-out infinite;
-}
-
-.notice-greeting-text {
-  white-space: pre-line;
-  background: linear-gradient(100deg, var(--party-1), var(--party-2) 32%, var(--party-3) 58%, var(--party-1) 82%);
-  background-size: 220% auto;
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
-  animation: notice-greeting-shine 4.5s linear infinite;
+/* 顶栏「关于」按钮同款圆形 i 图标，内嵌正文仅作位置示意，不可点击 */
+.notice-about {
+  display: inline-grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  margin: 0 5px;
+  border: 1px solid var(--line-strong);
+  border-radius: 8px;
+  background: var(--panel-2);
+  color: var(--text-2);
+  vertical-align: middle;
+  user-select: none;
+  cursor: default;
 }
 
 .notice-foot {
   display: flex;
   gap: 10px;
   justify-content: flex-end;
-  margin-top: 22px;
+  margin-top: 20px;
 }
 
 .notice-snooze {
@@ -215,23 +217,6 @@ onBeforeUnmount(() => {
   color: var(--text);
 }
 
-@keyframes notice-emoji-float {
-  0%,
-  100% {
-    transform: translateY(0) rotate(-3deg);
-  }
-
-  50% {
-    transform: translateY(-4px) rotate(3deg);
-  }
-}
-
-@keyframes notice-greeting-shine {
-  to {
-    background-position: -220% center;
-  }
-}
-
 .notice-enter-active {
   transition: opacity 0.2s var(--ease-out);
 }
@@ -264,23 +249,8 @@ onBeforeUnmount(() => {
     padding: 24px 20px 18px;
   }
 
-  .notice-text {
-    font-size: 13px;
-  }
-
-  .notice-greeting {
-    font-size: 15.5px;
-  }
-
-  .notice-greeting-emoji {
-    font-size: 23px;
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .notice-greeting-emoji,
-  .notice-greeting-text {
-    animation: none;
+  .notice-body {
+    font-size: 13.5px;
   }
 }
 </style>
